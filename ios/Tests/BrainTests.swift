@@ -108,7 +108,7 @@ struct BrainTests {
     func aSwipeDeletesALetterWithAllItsMarks(language: String, letters: String, letter: String) throws {
         let typist = try Typist(settings: #"{"language":"\#(language)","letters":{"\#(language)":"\#(letters)"}}"#)
         typist.field.text = letter + letter
-        typist.brain.sync(letter + letter)
+        typist.brain.sync(letter + letter, hasText: true)
         try typist.touch("space", dx: -60)
         #expect(typist.field.text == letter)
     }

@@ -17,6 +17,16 @@ export function timesOf(pairs: OwnPair[], hash: number): number {
   return known === undefined ? 0 : known[1];
 }
 
+/** Gives a hash the highest count, which never changes again by counting. */
+export function withMost(pairs: OwnPair[], hash: number): OwnPair[] {
+  return pairs.map(([other, times]): OwnPair => [other, other === hash ? MOST_TIMES : times]);
+}
+
+/** True for a hash with the highest count. */
+export function hasMost(pairs: OwnPair[], hash: number): boolean {
+  return timesOf(pairs, hash) === MOST_TIMES;
+}
+
 /** Takes back one count of a pair; one without counts leaves the list. */
 export function withoutPair(pairs: OwnPair[], hash: number): OwnPair[] {
   const lowered = pairs.map(([other, times]): OwnPair => [other, other === hash ? times - 1 : times]);

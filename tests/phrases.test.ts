@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changed, settingsPage } from '../entry/src/main/ets/engine/page';
+import { changed, phrasesPage, settingsPage } from '../entry/src/main/ets/engine/page';
 import { canCount, isPhrase, stopsOf, withPhrase } from '../entry/src/main/ets/engine/phrases';
 import { PLAIN_FIELD, TEXT_FIELD } from '../entry/src/main/ets/engine/session';
 import type { Settings } from '../entry/src/main/ets/engine/settings';
@@ -15,8 +15,8 @@ const on = (more: Partial<Settings>): Settings => ({ ...defaultSettings(), pinsP
 type Keyboard = ReturnType<typeof keyboard>;
 
 /** The app has this text before the cursor now. */
-function shows({ session, controller }: Keyboard, text: string): void {
-  session.sync(text);
+function shows({ session, controller }: Keyboard, text: string, hasText?: boolean): void {
+  session.sync(text, hasText);
   controller.refresh();
 }
 
@@ -50,6 +50,52 @@ test('a refused or ignored sentence is not offered again', () => {
   assert.ok(!ignored.bar().words.includes('No'));
   shows(ignored, '');
   assert.deepEqual(ignored.bar().words, []);
+});
+
+test('the question waits until the bar can show it, and capitals make no other sentence', () => {
+  const hidden = keyboard(on({ bar: 'off' }));
+  for (let i = 0; i < 3; i++) send(hidden, LATE);
+  hidden.controller.choose('bar', 0);
+  assert.deepEqual(send(hidden, LATE.toUpperCase()), ['Pin “RUNNING A BIT LATE”', 'No']);
+  hidden.controller.tapBar(0);
+  assert.deepEqual([send(hidden, LATE), send(hidden, LATE), send(hidden, LATE)].map((words) => words.includes('No')), [false, false, false]);
+  const { session, controller, bar } = keyboard(on({}));
+  const phone = { ...keyboard(on({})), session, controller, bar };
+  for (let i = 0; i < 2; i++) send(phone, LATE);
+  shows(phone, LATE);
+  bar();
+  shows(phone, '');
+  shows(phone, 'H');
+  bar();
+  assert.deepEqual(send(phone, LATE), [`Pin “${LATE}”`, 'No']);
+});
+
+test('a cursor at the start of a text neither sends it nor makes room for phrases', () => {
+  const phone = keyboard(on({ phrases: [WAY] }));
+  shows(phone, LATE);
+  shows(phone, '', true);
+  assert.deepEqual(phone.bar().words, []);
+  phone.controller.save();
+  assert.deepEqual(phone.saved().sentences, []);
+  shows(phone, '', false);
+  assert.deepEqual(phone.bar().words, ['On my way, ther…']);
+});
+
+test('all the text is known only in a text field that the app has shown', () => {
+  const { session } = keyboard(on({}));
+  assert.equal(session.wholeText(), null);
+  session.sync('Hello');
+  assert.equal(session.wholeText(), 'Hello');
+  session.start('', PLAIN_FIELD);
+  session.sync('Hello');
+  assert.equal(session.wholeText(), null);
+});
+
+test('sentences with numbers, and pinned ones, are not counted', () => {
+  const phone = keyboard(on({ phrases: [LATE] }));
+  ['My pin is 1234', LATE, LATE.toLowerCase()].forEach((text) => send(phone, text));
+  phone.controller.save();
+  assert.deepEqual(phone.saved().sentences, []);
 });
 
 test('only counts of hashes are saved, and turning it off forgets them but keeps the phrases', () => {
@@ -115,6 +161,30 @@ test('the start of a phrase offers its next words, and a tap writes up to that w
   assert.ok(!phone.bar().words.includes('ten '));
 });
 
+test('the last word of a phrase is offered alone, and a swipe after a part of a phrase writes a full stop', () => {
+  const phone = keyboard(on({ phrases: [WAY] }));
+  shows(phone, 'On my way, there in ');
+  assert.deepEqual(phone.bar(), { words: ['ten'], index: -1 });
+  shows(phone, 'On m');
+  phone.bar();
+  phone.controller.tapBar(0);
+  assert.equal(phone.session.swipeRight().insert, '. ');
+});
+
+test('shift counts for one letter, so it ends with a phrase, and capitals that are locked stay', () => {
+  const phone = keyboard(on({ phrases: [WAY] }));
+  shows(phone, 'On ');
+  phone.bar();
+  phone.session.tapShift();
+  phone.controller.tapBar(0);
+  assert.equal(phone.session.isUpper(), false);
+  phone.bar();
+  phone.session.tapShift();
+  phone.session.tapShift();
+  phone.controller.tapBar(0);
+  assert.equal(phone.session.isLocked(), true);
+});
+
 test('a letter that was touched before the tap keeps a phrase from being written', () => {
   const phone = keyboard(on({ phrases: [WAY] }));
   shows(phone, '');
@@ -141,12 +211,19 @@ test('the list of phrases pins what was written, and a tap on a phrase removes i
   phone.controller.choose('pin text', 0);
   assert.deepEqual([phone.saved().phrases, phone.notice()], [[LATE, WAY], `Pinned: ${LATE}`]);
   rows();
-  phone.controller.choose(`phrase ${WAY}`, 0);
+  const row = phone.page()?.sections.flatMap((section) => section.rows).find(({ title }) => title === WAY);
+  phone.controller.choose(row?.id ?? '', 0);
   assert.deepEqual(phone.saved().phrases, [LATE]);
   assert.deepEqual(phone.page()?.sections.flatMap((section) => section.rows.map(({ title }) => title)), ['Pin what you wrote', LATE]);
   shows(phone, 'Hello');
   phone.controller.choose('pin text', 0);
   assert.deepEqual([phone.saved().phrases, phone.notice()], [[LATE], EN.notices.writePhrase]);
+  phone.session.start('', PLAIN_FIELD);
+  shows(phone, WAY);
+  phone.controller.choose('pin text', 0);
+  assert.deepEqual(phone.saved().phrases, [LATE]);
+  const titles = [[], [WAY]].map((phrases) => phrasesPage(phrases, EN).sections[1].title);
+  assert.deepEqual(titles, [EN.phrases.none, EN.phrases.tapToRemove]);
 });
 
 test('the settings show the list of phrases only while they are on', () => {
@@ -161,7 +238,7 @@ test('the settings show the list of phrases only while they are on', () => {
 test('a phrase has at least two words on one line, and one with digits or an address is never counted', () => {
   for (const text of ['Hello', '', 'a\nb', 'x'.repeat(81), `${'word '.repeat(17)}`]) assert.ok(!isPhrase(text), text);
   for (const text of ['On it', LATE, 'x'.repeat(39) + ' ' + 'y'.repeat(40)]) assert.ok(isPhrase(text) && canCount(text), text);
-  for (const text of ['My pin is 1234', 'Mail me@home.org please', 'See http://x.org now']) assert.ok(isPhrase(text) && !canCount(text), text);
+  for (const text of ['My pin is 1234', 'Mail me@home.org please', 'See http://x.org now', 'see example.com now', 'pin １２３４ ok', 'رمزي ١٢٣٤']) assert.ok(isPhrase(text) && !canCount(text), text);
 });
 
 test('a phrase ends at each of its words, and a long one also at its end', () => {
@@ -174,7 +251,7 @@ test('a phrase ends at each of its words, and a long one also at its end', () =>
 });
 
 test('the newest phrase comes first, none comes twice, and twenty are kept', () => {
-  assert.deepEqual(withPhrase(['a b', 'c d'], 'c d'), ['c d', 'a b']);
+  assert.deepEqual(withPhrase(['a b', 'c d'], 'C d'), ['C d', 'a b']);
   const many = Array.from({ length: 20 }, (_, i) => `p ${i}`);
   assert.deepEqual([withPhrase(many, 'new one').length, withPhrase(many, 'new one')[0], withPhrase(many, 'new one')[19]], [20, 'new one', 'p 18']);
 });

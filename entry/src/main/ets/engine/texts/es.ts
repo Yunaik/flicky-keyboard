@@ -61,7 +61,7 @@ export const ES: Texts = {
   noWords: 'Aún no hay palabras tuyas',
   addWord: 'Añadir una palabra',
   phrases: {
-    ask: 'Fijar «{}»', refuse: 'Ahora no', add: 'Fijar lo que escribiste',
+    ask: 'Fijar «{}»', refuse: 'No', add: 'Fijar lo que escribiste',
     addHint: 'Escribe primero la frase en un campo de texto.', tapToRemove: 'Toca una frase para quitarla', none: 'Aún no hay frases',
   },
   myColour: 'Mi color',

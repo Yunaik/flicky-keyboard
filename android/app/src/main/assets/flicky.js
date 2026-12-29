@@ -998,13 +998,20 @@ const MOST_STOPS = 5;
 function isPhrase(text        )          {
   return text.length <= LONGEST_PHRASE && /^\S+( +\S+)+$/.test(text);
 }
+/** Digits of all the scripts on the keys, and what is written in addresses. */
+const NUMBER_OR_ADDRESS =
+  /[\d@\u0660-\u0669\u06f0-\u06f9\u0e50-\u0e59\u0ed0-\u0ed9\u0f20-\u0f29\u1040-\u1049\u17e0-\u17e9\u1810-\u1819\uff10-\uff19]|\S\.\S|:\/\//;
 /** Numbers and addresses may be secrets, so they are pinned only by hand. */
 function canCount(text        )          {
-  return isPhrase(text) && !/[\d@]|:\/\//.test(text);
+  return isPhrase(text) && !NUMBER_OR_ADDRESS.test(text);
+}
+/** True when a phrase is in the list, whatever its capitals. */
+function hasPhrase(phrases          , phrase        )          {
+  return phrases.some((other) => other.toLowerCase() === phrase.toLowerCase());
 }
 /** Puts a phrase first; the oldest one leaves a full list. */
 function withPhrase(phrases          , phrase        )           {
-  return [phrase, ...phrases.filter((other) => other !== phrase)].slice(0, MOST_PHRASES);
+  return [phrase, ...phrases.filter((other) => !hasPhrase([other], phrase))].slice(0, MOST_PHRASES);
 }
 /** True when a text has the first word of a phrase and the letters after it, whatever their capitals. */
 function begins(phrase        , text        )          {
@@ -1019,7 +1026,7 @@ function stopsOf(phrase        , text        )         {
   const last = left[left.length - 1];
   return [...left.slice(0, MOST_STOPS - 1), { label: `… ${last.label}`, text: last.text }];
 }
-return { isPhrase, canCount, withPhrase, stopsOf };
+return { isPhrase, canCount, hasPhrase, withPhrase, stopsOf };
 })();
 const part14 = (() => {
 /** The hash of two words that the user wrote one after the other, and how often. */
@@ -1036,6 +1043,14 @@ function timesOf(pairs           , hash        )         {
   const known = pairs.find(([other]) => other === hash);
   return known === undefined ? 0 : known[1];
 }
+/** Gives a hash the highest count, which never changes again by counting. */
+function withMost(pairs           , hash        )            {
+  return pairs.map(([other, times])          => [other, other === hash ? MOST_TIMES : times]);
+}
+/** True for a hash with the highest count. */
+function hasMost(pairs           , hash        )          {
+  return timesOf(pairs, hash) === MOST_TIMES;
+}
 /** Takes back one count of a pair; one without counts leaves the list. */
 function withoutPair(pairs           , hash        )            {
   const lowered = pairs.map(([other, times])          => [other, other === hash ? times - 1 : times]);
@@ -1046,7 +1061,7 @@ function withPair(pairs           , hash        )            {
   const times = Math.min(MOST_TIMES, timesOf(pairs, hash) + 1);
   return [...pairs.filter(([other]) => other !== hash), [hash, times]           ].slice(-MOST_PAIRS);
 }
-return { hashOf, timesOf, withoutPair, withPair };
+return { hashOf, timesOf, withMost, hasMost, withoutPair, withPair };
 })();
 const part15 = (() => {
 const { LANGUAGES } = part1;
@@ -2306,6 +2321,8 @@ class Session {
   /** before is all the text before the cursor, back to the start of the field. */
           isWhole = false;
           ready                                                                     = null;
+  /** The cursor is before all the text of a field that is not empty. */
+          isAtStart = false;
   /** The text of a field that the app has emptied, until the controller takes it. */
           sent                = null;
   constructor(engine              , library         , learned          , memory        ) {
@@ -2350,8 +2367,8 @@ class Session {
   isPrivate()          {
     return !this.rules.correct;
   }
-  /** Compares with the real text before the cursor and starts again when the app or the user changed it. */
-  sync(before        )       {
+  /** Compares with the real text before the cursor and starts again when it was changed; hasText says whether the field has any text. */
+  sync(before        , hasText          )       {
     if (!this.isWhole) this.reveal(before);
     const actual = contextOf(before);
     const isSame = this.isWhole ? actual === this.before : (this.before.length > 0 || actual.length === 0) && actual.endsWith(this.before);
@@ -2360,10 +2377,11 @@ class Session {
       this.before = actual;
       this.isLost = false;
     } else {
-      if (this.isWhole && before.length === 0 && !this.isPrivate()) this.sent = this.before.trim();
+      if (this.isWhole && before.length === 0 && hasText !== true && !this.isPrivate()) this.sent = this.before.trim();
       this.start(actual, this.rules);
     }
     this.isWhole = before.length < CONTEXT_LENGTH;
+    this.isAtStart = before.length === 0 && hasText === true;
     this.gone = '';
   }
   /** Takes the text that came into view because all the known text was deleted; undo stays possible. */
@@ -2380,9 +2398,10 @@ class Session {
     this.sent = null;
     return sent;
   }
-  /** All the text before the cursor, or null when it is private or its start is unknown. */
+  /** All the text before the cursor, or null when it is private, its start is unknown or other text follows an empty one. */
   wholeText()                {
-    return this.isWhole && !this.isPrivate() ? this.before : null;
+    const isPlace = this.isWhole && !this.isPrivate() && !(this.isAtStart && this.before.length === 0);
+    return isPlace ? this.before : null;
   }
   /** Writes a phrase in the place of its beginning, unless the text has changed since the phrase was offered. */
   writePhrase(phrase        , beginning        )       {
@@ -2390,7 +2409,7 @@ class Session {
     if (this.shift !== 'lock') this.shift = 'auto';
     this.letters = [];
     const edit = this.apply(replacement(beginning, phrase));
-    this.insertedTo = this.position();
+    if (/\S$/.test(phrase)) this.insertedTo = this.position();
     return edit;
   }
   hasText()          {
@@ -3178,8 +3197,8 @@ const { shifted } = part2;
 const { downloadsOf, megabytes } = part11;
 const { chosenLanguages, LANGUAGES } = part1;
 const { kept } = part12;
-const { canCount, isPhrase, stopsOf, withPhrase } = part13;
-const { hashOf, timesOf, withPair } = part14;
+const { canCount, hasPhrase, isPhrase, stopsOf, withPhrase } = part13;
+const { hashOf, hasMost, timesOf, withMost, withPair } = part14;
 const { aimedKey, centerOf, gridLayout, keyAt, letterLayout, symbolLayout } = part15;
 const {
   ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_PHRASES, PIN_TEXT, phraseOf, phrasesPage, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, SEARCH_EMOJI, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
@@ -3688,11 +3707,14 @@ class Controller {
     if (this.mark !== null) return { words: MARKS, index: this.mark };
     if (this.showsShortcutBar()) return { words: this.barShortcuts().map(([, shortcut]) => shortcutLabel(shortcut, this.texts)), index: -1 };
     if (this.showsOffers()) return { words: labelsOf(this.offers), index: -1 };
-    return this.settings.bar === 'suggestions' && this.showsBar() ? this.named(shown(this.options)) : NO_OPTIONS;
+    return this.showsWords() ? this.named(shown(this.options)) : NO_OPTIONS;
   }
   /** The name of a correction goes first. */
           showsOffers()          {
-    return this.offers.length > 0 && this.correctionName === null && this.settings.bar === 'suggestions' && this.showsBar();
+    return this.offers.length > 0 && this.correctionName === null && this.showsWords();
+  }
+          showsWords()          {
+    return this.settings.bar === 'suggestions' && this.showsBar();
   }
   /** The name of a correction stands in the place of its word, so that a tap can still choose the others. */
           named({ words, index }         )          {
@@ -3727,7 +3749,8 @@ class Controller {
       const shortcut = this.barShortcuts()[index]?.[1];
       return () => this.useShortcut(shortcut);
     }
-    return this.showsOffers() ? this.offers[index]?.use ?? (()       => {}) : this.drawnOption(index);
+    const offer = this.offers[index];
+    return this.showsOffers() ? () => offer?.use() : this.drawnOption(index);
   }
           drawnOption(index        )             {
     const { drawnWord } = this;
@@ -3760,11 +3783,12 @@ class Controller {
   /** Counts a sentence that was sent, and asks once whether to pin it. */
           countSent()       {
     const sent = this.session.takeSent();
-    if (sent === null || !this.settings.pinsPhrases || !canCount(sent) || this.settings.phrases.includes(sent)) return;
+    const { pinsPhrases, phrases } = this.settings;
+    if (sent === null || !pinsPhrases || !canCount(sent) || hasPhrase(phrases, sent)) return;
     const hash = hashOf(sent.toLowerCase());
     const sentences = withPair(this.settings.sentences, hash);
     this.settings = { ...this.settings, sentences };
-    if (timesOf(sentences, hash) === SENT_BEFORE_ASKING) this.asked = sent;
+    if (timesOf(sentences, hash) >= SENT_BEFORE_ASKING && !hasMost(sentences, hash)) this.asked = sent;
   }
   /** What the bar offers now, the most useful first. */
           findOffers()          {
@@ -3773,8 +3797,8 @@ class Controller {
     if (text !== '') this.asked = null;
     if (text === null) return next;
     if (text === '') return this.asked === null ? [...this.pinned(), ...next].slice(0, SHOWN_OFFERS) : this.question(this.asked);
-    const [stops = []] = this.settings.phrases.map((phrase) => stopsOf(phrase, text)).filter(({ length }) => length > 0);
-    return stops.length > 0 ? stops.map((stop) => this.phraseOffer(stop.label, stop.text, text)) : next;
+    const stops = this.settings.phrases.map((phrase) => stopsOf(phrase, text)).find(([first]) => first !== undefined);
+    return stops?.map((stop) => this.phraseOffer(stop.label, stop.text, text)) ?? next;
   }
           pinned()          {
     return this.settings.phrases.map((phrase) => this.phraseOffer(shorten(phrase, PHRASE_LABEL_LENGTH), phrase, ''));
@@ -3784,6 +3808,8 @@ class Controller {
   }
           question(sentence        )          {
     const { ask, refuse } = this.texts.phrases;
+    // A question that is drawn is not asked again.
+    if (this.showsWords()) this.settings = { ...this.settings, sentences: withMost(this.settings.sentences, hashOf(sentence.toLowerCase())) };
     return [
       { label: filled(ask, shorten(sentence, QUESTION_LABEL_LENGTH)), use: () => this.pin(sentence) },
       { label: refuse, use: () => { this.asked = null; } },
@@ -3796,9 +3822,9 @@ class Controller {
   }
   /** Pins the text before the cursor. */
           pinText()       {
-    const text = this.session.wholeText()?.trim() ?? '';
+    const text = this.session.wholeText();
     this.show('letters');
-    if (isPhrase(text)) this.pin(text);
+    if (text !== null && isPhrase(text.trim())) this.pin(text.trim());
     else this.flash(this.texts.notices.writePhrase, FLASH_MILLISECONDS);
   }
           drawOptions(options         )       {
@@ -4713,7 +4739,7 @@ const ES        = {
   noWords: 'Aún no hay palabras tuyas',
   addWord: 'Añadir una palabra',
   phrases: {
-    ask: 'Fijar «{}»', refuse: 'Ahora no', add: 'Fijar lo que escribiste',
+    ask: 'Fijar «{}»', refuse: 'No', add: 'Fijar lo que escribiste',
     addHint: 'Escribe primero la frase en un campo de texto.', tapToRemove: 'Toca una frase para quitarla', none: 'Aún no hay frases',
   },
   myColour: 'Mi color',
@@ -4897,7 +4923,7 @@ const IT        = {
   noWords: 'Ancora nessuna parola tua',
   addWord: 'Aggiungi una parola',
   phrases: {
-    ask: 'Fissa “{}”', refuse: 'Non ora', add: 'Fissa ciò che hai scritto',
+    ask: 'Fissa “{}”', refuse: 'No', add: 'Fissa ciò che hai scritto',
     addHint: 'Scrivi prima la frase in un campo di testo.', tapToRemove: 'Tocca una frase per rimuoverla', none: 'Ancora nessuna frase',
   },
   myColour: 'Il mio colore',
@@ -5149,11 +5175,11 @@ function wholeContext(known        , given        )         {
   return isPart ? known : given;
 }
 /** Gives the session the text that the app reports and returns all the text that is known now. */
-function report(session         , known        , given        , givesAllText         )         {
-  const text = givesAllText ? given : wholeContext(known, given);
+function report(session         , known        , given        , givesAllText         , hasText          )         {
+  const text = givesAllText || hasText === false ? given : wholeContext(known, given);
   // iOS shows the text before a line only when the cursor gets there.
   if (!givesAllText) session.reveal(text);
-  session.sync(text);
+  session.sync(text, hasText);
   return text;
 }
 /** How many characters an edit may delete; certain counts those at the end of known that iOS showed. */
@@ -5254,8 +5280,8 @@ function start(phone       , settings        , learned        , locale        , 
       session.start('', isText ? { ...TEXT_FIELD, capitalize: capitalizes } : PLAIN_FIELD);
       controller.open(layer);
     },
-    sync: (text) => {
-      known = report(session, known, text, phone.givesAllText === true);
+    sync: (text, hasText) => {
+      known = report(session, known, text, phone.givesAllText === true, hasText);
       certain = text.length;
       controller.refresh();
     },

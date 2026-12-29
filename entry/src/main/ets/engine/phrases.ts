@@ -13,14 +13,23 @@ export function isPhrase(text: string): boolean {
   return text.length <= LONGEST_PHRASE && /^\S+( +\S+)+$/.test(text);
 }
 
+/** Digits of all the scripts on the keys, and what is written in addresses. */
+const NUMBER_OR_ADDRESS =
+  /[\d@\u0660-\u0669\u06f0-\u06f9\u0e50-\u0e59\u0ed0-\u0ed9\u0f20-\u0f29\u1040-\u1049\u17e0-\u17e9\u1810-\u1819\uff10-\uff19]|\S\.\S|:\/\//;
+
 /** Numbers and addresses may be secrets, so they are pinned only by hand. */
 export function canCount(text: string): boolean {
-  return isPhrase(text) && !/[\d@]|:\/\//.test(text);
+  return isPhrase(text) && !NUMBER_OR_ADDRESS.test(text);
+}
+
+/** True when a phrase is in the list, whatever its capitals. */
+export function hasPhrase(phrases: string[], phrase: string): boolean {
+  return phrases.some((other) => other.toLowerCase() === phrase.toLowerCase());
 }
 
 /** Puts a phrase first; the oldest one leaves a full list. */
 export function withPhrase(phrases: string[], phrase: string): string[] {
-  return [phrase, ...phrases.filter((other) => other !== phrase)].slice(0, MOST_PHRASES);
+  return [phrase, ...phrases.filter((other) => !hasPhrase([other], phrase))].slice(0, MOST_PHRASES);
 }
 
 /** True when a text has the first word of a phrase and the letters after it, whatever their capitals. */

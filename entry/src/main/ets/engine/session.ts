@@ -236,6 +236,8 @@ export class Session {
   /** before is all the text before the cursor, back to the start of the field. */
   private isWhole = false;
   private ready: { word: string; previous: string | null; options: Options } | null = null;
+  /** The cursor is before all the text of a field that is not empty. */
+  private isAtStart = false;
   /** The text of a field that the app has emptied, until the controller takes it. */
   private sent: string | null = null;
 
@@ -286,8 +288,8 @@ export class Session {
     return !this.rules.correct;
   }
 
-  /** Compares with the real text before the cursor and starts again when the app or the user changed it. */
-  sync(before: string): void {
+  /** Compares with the real text before the cursor and starts again when it was changed; hasText says whether the field has any text. */
+  sync(before: string, hasText?: boolean): void {
     if (!this.isWhole) this.reveal(before);
     const actual = contextOf(before);
     const isSame = this.isWhole ? actual === this.before : (this.before.length > 0 || actual.length === 0) && actual.endsWith(this.before);
@@ -296,10 +298,11 @@ export class Session {
       this.before = actual;
       this.isLost = false;
     } else {
-      if (this.isWhole && before.length === 0 && !this.isPrivate()) this.sent = this.before.trim();
+      if (this.isWhole && before.length === 0 && hasText !== true && !this.isPrivate()) this.sent = this.before.trim();
       this.start(actual, this.rules);
     }
     this.isWhole = before.length < CONTEXT_LENGTH;
+    this.isAtStart = before.length === 0 && hasText === true;
     this.gone = '';
   }
 
@@ -319,9 +322,10 @@ export class Session {
     return sent;
   }
 
-  /** All the text before the cursor, or null when it is private or its start is unknown. */
+  /** All the text before the cursor, or null when it is private, its start is unknown or other text follows an empty one. */
   wholeText(): string | null {
-    return this.isWhole && !this.isPrivate() ? this.before : null;
+    const isPlace = this.isWhole && !this.isPrivate() && !(this.isAtStart && this.before.length === 0);
+    return isPlace ? this.before : null;
   }
 
   /** Writes a phrase in the place of its beginning, unless the text has changed since the phrase was offered. */
@@ -330,7 +334,7 @@ export class Session {
     if (this.shift !== 'lock') this.shift = 'auto';
     this.letters = [];
     const edit = this.apply(replacement(beginning, phrase));
-    this.insertedTo = this.position();
+    if (/\S$/.test(phrase)) this.insertedTo = this.position();
     return edit;
   }
 

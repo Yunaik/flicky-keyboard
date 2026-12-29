@@ -92,7 +92,7 @@ These things stay in the app's storage on the phone:
 | Average distance and number of touches per key, without text | Hold `123`, turn off Learn my touch |
 | Pairs of words that you wrote one after the other, as numbers made from their letters, only while Next words is on; at most 1,000. Someone with the stored file could test which pairs are in it | Hold `123`, turn off Next words |
 | The phrases you pinned, with their text | Hold `123`, Your phrases, tap the phrase |
-| How often you sent a sentence, with a number made from its letters, only while Pinned phrases is on; at most 1,000. Sentences with digits or addresses are left out. Someone with the stored file could test whether a sentence is in it | Hold `123`, turn off Pinned phrases |
+| How often you sent a sentence, with a number made from its letters, only while Pinned phrases is on; at most 1,000. Sentences with digits, an @ or a dot inside a word are left out. Someone with the stored file could test whether a sentence is in it | Hold `123`, turn off Pinned phrases |
 | Counts for the statistics: totals, and words per day for the last 30 days, without text | Delete the app's data |
 | The emoji you used last, at most 32 | Delete the app's data |
 | Your shortcuts, with their text | With no text before the cursor: hold `123`, New shortcut, tap the key |
@@ -116,7 +116,8 @@ keyboard fetches words only after you allow full access.
 - **It can offer the next word.** This is an experiment and off at first: hold `123`, Next words. In sentences that the word pairs
   were not counted from, the right word is one of the three in 28% of cases in English and 21% in German.
 - **It can keep your phrases.** This is an experiment too: hold `123`, Pinned phrases. Pinned phrases show above the keys in an
-  empty field and when you begin to write one. After you sent the same sentence three times, the keyboard asks whether to pin it.
+  empty field and when you begin to write one. After you sent the same sentence three times, the keyboard asks whether to pin it. A phrase
+  has at least two words with a space between them.
 - **It edits with swipes.** Right corrects, left deletes a word, and up or down changes the word. These gestures follow Fleksy.
 - **It has 32 languages and variants.** Korean, Thai, Lao, Khmer, Burmese, Tibetan and Mongolian have keys without correction.
 - **It fits foldables.** The keys split on a wide screen, and one-handed keys fit a large phone.

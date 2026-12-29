@@ -61,7 +61,7 @@ export const IT: Texts = {
   noWords: 'Ancora nessuna parola tua',
   addWord: 'Aggiungi una parola',
   phrases: {
-    ask: 'Fissa “{}”', refuse: 'Non ora', add: 'Fissa ciò che hai scritto',
+    ask: 'Fissa “{}”', refuse: 'No', add: 'Fissa ciò che hai scritto',
     addHint: 'Scrivi prima la frase in un campo di testo.', tapToRemove: 'Tocca una frase per rimuoverla', none: 'Ancora nessuna frase',
   },
   myColour: 'Il mio colore',

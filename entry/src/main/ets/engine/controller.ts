@@ -11,8 +11,8 @@ import { downloadsOf, megabytes } from './downloads';
 import type { Language } from './languages';
 import { chosenLanguages, LANGUAGES } from './languages';
 import { kept } from './kept';
-import { canCount, isPhrase, stopsOf, withPhrase } from './phrases';
-import { hashOf, timesOf, withPair } from './ownPairs';
+import { canCount, hasPhrase, isPhrase, stopsOf, withPhrase } from './phrases';
+import { hashOf, hasMost, timesOf, withMost, withPair } from './ownPairs';
 import type { Key, KeyKind, Layout, Point } from './layout';
 import { aimedKey, centerOf, gridLayout, keyAt, letterLayout, symbolLayout } from './layout';
 import type { Page } from './page';
@@ -663,12 +663,16 @@ export class Controller {
     if (this.mark !== null) return { words: MARKS, index: this.mark };
     if (this.showsShortcutBar()) return { words: this.barShortcuts().map(([, shortcut]) => shortcutLabel(shortcut, this.texts)), index: -1 };
     if (this.showsOffers()) return { words: labelsOf(this.offers), index: -1 };
-    return this.settings.bar === 'suggestions' && this.showsBar() ? this.named(shown(this.options)) : NO_OPTIONS;
+    return this.showsWords() ? this.named(shown(this.options)) : NO_OPTIONS;
   }
 
   /** The name of a correction goes first. */
   private showsOffers(): boolean {
-    return this.offers.length > 0 && this.correctionName === null && this.settings.bar === 'suggestions' && this.showsBar();
+    return this.offers.length > 0 && this.correctionName === null && this.showsWords();
+  }
+
+  private showsWords(): boolean {
+    return this.settings.bar === 'suggestions' && this.showsBar();
   }
 
   /** The name of a correction stands in the place of its word, so that a tap can still choose the others. */
@@ -708,7 +712,8 @@ export class Controller {
       const shortcut = this.barShortcuts()[index]?.[1];
       return () => this.useShortcut(shortcut);
     }
-    return this.showsOffers() ? this.offers[index]?.use ?? ((): void => {}) : this.drawnOption(index);
+    const offer = this.offers[index];
+    return this.showsOffers() ? () => offer?.use() : this.drawnOption(index);
   }
 
   private drawnOption(index: number): () => void {
@@ -745,11 +750,12 @@ export class Controller {
   /** Counts a sentence that was sent, and asks once whether to pin it. */
   private countSent(): void {
     const sent = this.session.takeSent();
-    if (sent === null || !this.settings.pinsPhrases || !canCount(sent) || this.settings.phrases.includes(sent)) return;
+    const { pinsPhrases, phrases } = this.settings;
+    if (sent === null || !pinsPhrases || !canCount(sent) || hasPhrase(phrases, sent)) return;
     const hash = hashOf(sent.toLowerCase());
     const sentences = withPair(this.settings.sentences, hash);
     this.settings = { ...this.settings, sentences };
-    if (timesOf(sentences, hash) === SENT_BEFORE_ASKING) this.asked = sent;
+    if (timesOf(sentences, hash) >= SENT_BEFORE_ASKING && !hasMost(sentences, hash)) this.asked = sent;
   }
 
   /** What the bar offers now, the most useful first. */
@@ -759,8 +765,8 @@ export class Controller {
     if (text !== '') this.asked = null;
     if (text === null) return next;
     if (text === '') return this.asked === null ? [...this.pinned(), ...next].slice(0, SHOWN_OFFERS) : this.question(this.asked);
-    const [stops = []] = this.settings.phrases.map((phrase) => stopsOf(phrase, text)).filter(({ length }) => length > 0);
-    return stops.length > 0 ? stops.map((stop) => this.phraseOffer(stop.label, stop.text, text)) : next;
+    const stops = this.settings.phrases.map((phrase) => stopsOf(phrase, text)).find(([first]) => first !== undefined);
+    return stops?.map((stop) => this.phraseOffer(stop.label, stop.text, text)) ?? next;
   }
 
   private pinned(): Offer[] {
@@ -773,6 +779,8 @@ export class Controller {
 
   private question(sentence: string): Offer[] {
     const { ask, refuse } = this.texts.phrases;
+    // A question that is drawn is not asked again.
+    if (this.showsWords()) this.settings = { ...this.settings, sentences: withMost(this.settings.sentences, hashOf(sentence.toLowerCase())) };
     return [
       { label: filled(ask, shorten(sentence, QUESTION_LABEL_LENGTH)), use: () => this.pin(sentence) },
       { label: refuse, use: () => { this.asked = null; } },
@@ -787,9 +795,9 @@ export class Controller {
 
   /** Pins the text before the cursor. */
   private pinText(): void {
-    const text = this.session.wholeText()?.trim() ?? '';
+    const text = this.session.wholeText();
     this.show('letters');
-    if (isPhrase(text)) this.pin(text);
+    if (text !== null && isPhrase(text.trim())) this.pin(text.trim());
     else this.flash(this.texts.notices.writePhrase, FLASH_MILLISECONDS);
   }
 
