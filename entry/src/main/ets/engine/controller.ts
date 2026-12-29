@@ -17,7 +17,8 @@ import type { Page } from './page';
 import {
   ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, SEARCH_EMOJI, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
 } from './page';
-import type { Commit, Edit, Session } from './session';
+import type { OwnPair } from './ownPairs';
+import type { Commit, DictionaryChange, Edit, Session } from './session';
 import { isWord } from './session';
 import type { Choice, Options } from './written';
 import { chosenWord } from './written';
@@ -339,6 +340,7 @@ export class Controller {
     this.draw = draw;
     session.setLanguage(this.settings.language);
     session.knowPairs(this.settings.ownPairs);
+    session.knowUses(this.settings.ownUses);
     this.shape = panelShape(settings, this.screen);
     this.layout = letterLayout(session.currentLanguage(), this.shape);
     const canRaise = (at: Point): boolean => this.layer === 'letters' && this.keyUnder(at).kind === 'letter';
@@ -559,7 +561,8 @@ export class Controller {
 
   /** Stores the statistics; the shell calls this when the keyboard closes. */
   save(): void {
-    this.settings = { ...this.settings, days: recentDays(this.settings.days, this.host.now()), ownPairs: this.session.ownPairs() };
+    this.session.countUses();
+    this.settings = { ...this.settings, days: recentDays(this.settings.days, this.host.now()), ownPairs: this.session.ownPairs(), ownUses: this.keptUses(this.settings) };
     this.host.save(this.settings);
   }
 
@@ -844,9 +847,15 @@ export class Controller {
     return this.screen.width >= WIDE;
   }
 
+  /** Nothing about words is stored while they are not learned. */
+  private keptUses({ learnsWords }: Settings): OwnPair[] {
+    return learnsWords ? this.session.ownUses() : [];
+  }
+
   private changeSettings(settings: Settings): void {
     const added = chosenLanguages(settings.letters).filter((language) => this.settings.letters[language] === undefined);
-    this.settings = { ...withChosenLanguage(settings), ownPairs: settings.suggestsNext ? this.session.ownPairs() : [] };
+    const ownPairs = settings.suggestsNext ? this.session.ownPairs() : [];
+    this.settings = { ...withChosenLanguage(settings), ownPairs, ownUses: this.keptUses(settings) };
     this.host.save(this.settings);
     this.rebuild();
     added.forEach((language) => this.askAgain(language));
@@ -1321,7 +1330,7 @@ export class Controller {
         this.deleteWord();
         return;
       case 'up':
-        this.writeWord(() => this.session.cycle(-1));
+        this.swipeBackToWord();
         return;
       case 'down':
         if (this.session.hasUnconverted()) {
@@ -1367,8 +1376,18 @@ export class Controller {
     }, CORRECTION_MILLISECONDS);
   }
 
+  /** Goes back one suggestion; on the own word, where none is left, it adds that word to the dictionary. */
+  private swipeBackToWord(): void {
+    const before = this.session.finished();
+    this.writeWord(() => this.session.cycle(-1));
+    if (before !== null && this.session.finished() === before) this.tellChange(this.session.addWritten());
+  }
+
   private teachWord(): void {
-    const change = this.session.teach();
+    this.tellChange(this.session.teach());
+  }
+
+  private tellChange(change: DictionaryChange | null): void {
     if (change !== null) this.flash(filled(change.isAdded ? this.texts.notices.added : this.texts.notices.forgot, change.word), FLASH_MILLISECONDS);
   }
 

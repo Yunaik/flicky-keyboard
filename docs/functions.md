@@ -25,7 +25,7 @@ the tests check ([`demos/functions.ts`](../demos/functions.ts)).
 | **Tap a suggestion**<br>Tap a word in the top bar | <img src="functions/pick.gif" width="260" alt="Tap a suggestion"> |
 | **Next words (experimental)**<br>Hold 123, Next words; tap a word in the top bar before you type one | <img src="functions/next-words.gif" width="260" alt="Next words (experimental)"> |
 | **Undo**<br>Swipe down on Z | <img src="functions/undo.gif" width="260" alt="Undo"> |
-| **Add a word to the dictionary**<br>Tap your own word in the top bar, or keep it twice | <img src="functions/learn.gif" width="260" alt="Add a word to the dictionary"> |
+| **Add a word to the dictionary**<br>Swipe up on your own word, tap it in the top bar, or keep it twice | <img src="functions/learn.gif" width="260" alt="Add a word to the dictionary"> |
 | **Undo a correction**<br>Swipe up for your own word; also after deleting back to it | <img src="functions/undo-correction.gif" width="260" alt="Undo a correction"> |
 | **Forget a word**<br>Tap your own word in the top bar again | <img src="functions/forget.gif" width="260" alt="Forget a word"> |
 | **Repeat a letter**<br>Swipe up and hold | <img src="functions/repeat.gif" width="260" alt="Repeat a letter"> |

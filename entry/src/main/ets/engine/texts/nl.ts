@@ -31,7 +31,7 @@ export const NL: Texts = {
     holdTime: { title: 'Vasthoudtijd', hint: 'Hoe lang een vinger rust voordat het als vasthouden telt. Met ‘lang’ duurt het ook langer voordat een veeg naar links meer woorden wist.', options: ['kort', 'normaal', 'lang'] },
     deleteSpeed: { title: 'Wissnelheid', hint: 'Hoe snel woorden verdwijnen zolang een veeg naar links blijft liggen. Normaal en snel versnellen, langzaam houdt één tempo.', options: ['langzaam', 'normaal', 'snel'] },
     holdsShortcut: { title: 'Vasthouden voor sneltekst', hint: 'Een letter vasthouden schrijft de sneltekst, net als omlaag vegen.', options: [] },
-    corrects: { title: 'Autocorrectie', hint: 'Verbetert een woord als je het afmaakt. Veeg omhoog voor je eigen woord en omlaag voor de volgende suggestie. Wis terug tot een woord om de suggesties ervan weer te zien. Tik in de balk op je eigen woord om het aan het woordenboek toe te voegen.', options: [] },
+    corrects: { title: 'Autocorrectie', hint: 'Verbetert een woord als je het afmaakt. Veeg omhoog voor je eigen woord en omlaag voor de volgende suggestie. Wis terug tot een woord om de suggesties ervan weer te zien. Veeg nog eens omhoog op je eigen woord, of tik het in de balk aan, om het aan het woordenboek toe te voegen.', options: [] },
     capitalizes: { title: 'Automatische hoofdletters', hint: 'Aan het begin van een zin.', options: [] },
     learnsWords: { title: 'Woorden leren', hint: 'Voegt een woord toe aan je woordenboek als je het twee keer hebt behouden.', options: [] },
     readsPrevious: { title: 'Vorig woord gebruiken', hint: 'Verbetert beter door naar het vorige woord te kijken.', options: [] },

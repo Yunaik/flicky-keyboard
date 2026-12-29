@@ -6,7 +6,7 @@ import { filesOf, LANGUAGES, USUAL_LETTERS } from './languages';
 import type { Point, Shape } from './layout';
 import { letterLayout } from './layout';
 import type { OwnPair } from './ownPairs';
-import { hashOf, timesOf, withoutPair, withPair } from './ownPairs';
+import { hashOf, timesOf, withoutPair, withPair, withTimes } from './ownPairs';
 import type { Candidate, Conversion, NativeEngine, TypedLetter, WordTables } from './wordbook';
 import { SENTENCE_START, WordBook } from './wordbook';
 import type { Choice, Options, Written } from './written';
@@ -192,7 +192,7 @@ export class Session {
   private readonly memory: Memory;
   private readonly learned: Set<string>;
   /** How often a word was kept, by useKey, because the start of a sentence gives it a capital. */
-  private readonly uses = new Map<string, number>();
+  private uses: OwnPair[] = [];
   /** Own words, as they are spelled, that only their uses brought into the dictionary. */
   private readonly learnedByUse = new Set<string>();
   private book: WordBook;
@@ -386,9 +386,19 @@ export class Session {
 
   setHabits({ corrects, capitalizes, learnsWords, readsPrevious, suggestsNext }: Habits): void {
     if (suggestsNext !== this.habits.suggestsNext) this.lastUnpaired = this.lastId;
+    if (!learnsWords && this.habits.learnsWords) this.uses = [];
     this.habits = { corrects, capitalizes, learnsWords, readsPrevious, suggestsNext };
     this.ready = null;
     if (!suggestsNext) this.forgetPairs();
+  }
+
+  /** How often the user kept each word, the newest last. */
+  ownUses(): OwnPair[] {
+    return this.uses;
+  }
+
+  knowUses(uses: OwnPair[]): void {
+    this.uses = uses;
   }
 
   /** The pairs of words that the user wrote, the newest last. */
@@ -591,11 +601,23 @@ export class Session {
 
   /** Moves a finished word that stayed as typed into or out of the dictionary. */
   teach(): DictionaryChange | null {
+    const word = this.ownAtCursor();
+    return word === null ? null : this.toggle(word);
+  }
+
+  /** Moves a finished word that stayed as typed into the dictionary; one that is there stays. */
+  addWritten(): DictionaryChange | null {
+    const word = this.ownAtCursor();
+    return word === null || this.isTaught(word.choice.typed) ? null : this.toggle(word);
+  }
+
+  /** The finished word before the cursor if it stayed as typed. */
+  private ownAtCursor(): Written | null {
     const word = this.mark === null ? this.wordAtCursor() : null;
     if (word === null || this.hasCharacters) return null;
     const { words, index, typed } = word.choice;
     const isOwn = words[index] === typed || (lower(words[index], this.language) === lower(typed, this.language) && this.isTaught(typed));
-    return isOwn ? this.toggle(word) : null;
+    return isOwn ? word : null;
   }
 
   /** The finished word that the bar shows and swipes up and down change, or null. */
@@ -891,23 +913,29 @@ export class Session {
 
   /** Counts the words that are finished; a word that a later swipe changes is counted again only if it was not kept yet. */
   private countWritten(): void {
-    for (const word of this.written) {
-      if (!word.isOpen) continue;
-      this.count(word.id, word.choice);
-      this.countPair(word);
-    }
+    this.countUses();
+    this.written.filter(({ isOpen }) => isOpen).forEach((word) => this.countPair(word));
     this.written = this.written.map((word) => (word.isOpen ? { ...word, isOpen: false } : word));
+  }
+
+  /** Counts the finished words that were kept; a later swipe can still take the last one back. */
+  countUses(): void {
+    this.written.filter(({ isOpen }) => isOpen).forEach(({ id, choice }) => this.count(id, choice));
   }
 
   /** A word that is kept as typed often enough is learned. */
   private count(id: number, choice: Choice): void {
     const word = chosenWord(choice);
-    if (!this.isLearning() || word !== choice.typed || this.kept.has(id)) return;
-    if (!this.needsTeaching(word, choice.best) || this.isAccentChoice(word, choice.best)) return;
+    if (!this.isLearning() || word !== choice.typed || this.kept.has(id) || !this.isCounted(word, choice.best)) return;
     this.kept.add(id);
     const uses = this.usesOf(word) + 1;
     this.setUses(word, uses);
     if (uses >= USES_BEFORE_LEARNING && this.habits.learnsWords && this.learn(word, choice.isAutoCapital)) this.learnedByUse.add(this.learnedWords()[0]);
+  }
+
+  /** True for a word that its uses can teach; one with digits may be a secret. */
+  private isCounted(word: string, best: string): boolean {
+    return !word.split('').some(isDigit) && this.needsTeaching(word, best) && !this.isAccentChoice(word, best);
   }
 
   /** Takes back one use, and the learning that needed it. */
@@ -935,12 +963,11 @@ export class Session {
   }
 
   private usesOf(word: string): number {
-    const uses = this.uses.get(useKey(word));
-    return uses === undefined ? 0 : uses;
+    return timesOf(this.uses, hashOf(useKey(word)));
   }
 
   private setUses(word: string, uses: number): void {
-    this.uses.set(useKey(word), uses);
+    this.uses = withTimes(this.uses, hashOf(useKey(word)), uses);
   }
 
   /** The words learned from the user, newest first. */
@@ -950,7 +977,7 @@ export class Session {
 
   forget(word: string): void {
     this.learned.delete(word);
-    this.uses.delete(useKey(word));
+    this.setUses(word, 0);
     this.book.forget(word);
     this.ready = null;
     this.memory.learned([...this.learned]);

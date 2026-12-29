@@ -31,7 +31,7 @@ export const IT: Texts = {
     holdTime: { title: 'Durata della pressione', hint: 'Quanto resta fermo il dito prima che conti come pressione. Con «lunga» aspetta di più anche prima di cancellare altre parole scorrendo a sinistra.', options: ['breve', 'normale', 'lunga'] },
     deleteSpeed: { title: 'Velocità di cancellazione', hint: 'Quanto in fretta spariscono le parole mentre il dito resta giù dopo uno scorrimento a sinistra. Normale e veloce accelerano, lenta tiene lo stesso passo.', options: ['lenta', 'normale', 'veloce'] },
     holdsShortcut: { title: 'Tieni premuto per la scorciatoia', hint: 'Tenere premuta una lettera scrive la sua scorciatoia, come scorrere in basso.', options: [] },
-    corrects: { title: 'Correzione automatica', hint: 'Corregge una parola quando la finisci. Scorri in alto per la tua parola e in basso per il suggerimento successivo. Cancella fino a una parola per rivedere i suoi suggerimenti. Tocca la tua parola nella barra per aggiungerla al dizionario.', options: [] },
+    corrects: { title: 'Correzione automatica', hint: 'Corregge una parola quando la finisci. Scorri in alto per la tua parola e in basso per il suggerimento successivo. Cancella fino a una parola per rivedere i suoi suggerimenti. Scorri di nuovo in alto sulla tua parola, o toccala nella barra, per aggiungerla al dizionario.', options: [] },
     capitalizes: { title: 'Maiuscole automatiche', hint: 'All’inizio di una frase.', options: [] },
     learnsWords: { title: 'Impara parole', hint: 'Aggiunge una parola al dizionario quando l’hai tenuta due volte.', options: [] },
     readsPrevious: { title: 'Usa la parola prima', hint: 'Corregge meglio guardando la parola precedente.', options: [] },

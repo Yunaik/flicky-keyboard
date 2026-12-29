@@ -99,6 +99,52 @@ test('the script for iOS is built from the current code', () => {
   assert.equal(readFileSync(SCRIPT, 'utf8'), bundle(BRIDGE, 'flicky'), 'run npm run ios');
 });
 
+/** Keeps a word in a keyboard that starts with what an earlier one stored, and closes it. */
+function keepOnce(word: string, { settings = '', learned = '' }: Record<string, string>): Record<string, string> {
+  const phone = new FakePhone(settings, learned);
+  phone.type(word);
+  phone.touch('g', 0, -45);
+  phone.keyboard.stop();
+  return { settings, learned, ...phone.kept };
+}
+
+test('a word that is kept once in each of two starts of the keyboard is learned', () => {
+  const first = keepOnce('zorgblat', {});
+  assert.equal(first.learned, '');
+  assert.equal(first.settings.toLowerCase().includes('zorgblat'), false);
+  assert.equal(keepOnce('zorgblat', first).learned, '["zorgblat"]');
+  assert.equal(keepOnce('flimsoid', first).learned, '');
+});
+
+test('stopping twice counts a word once', () => {
+  const phone = new FakePhone();
+  phone.type('zorgblat');
+  phone.touch('g', 0, -45);
+  phone.keyboard.stop();
+  phone.keyboard.stop();
+  assert.equal(phone.kept.learned, undefined);
+});
+
+test('settings without counts of kept words still work', () => {
+  const old = keepOnce('zorgblat', { settings: '{"letters":{"en":"qwerty"},"language":"en"}' });
+  assert.equal(keepOnce('zorgblat', old).learned, '["zorgblat"]');
+});
+
+test('turning off Learn words deletes the counts of kept words', () => {
+  const first = keepOnce('zorgblat', {});
+  assert.equal(JSON.parse(first.settings).ownUses.length, 1);
+  const phone = new FakePhone(first.settings);
+  phone.keyboard.choose('learnsWords', 0);
+  assert.deepEqual([JSON.parse(phone.kept.settings).learnsWords, JSON.parse(phone.kept.settings).ownUses], [false, []]);
+  phone.keyboard.choose('learnsWords', 1);
+  assert.deepEqual([JSON.parse(phone.kept.settings).learnsWords, JSON.parse(phone.kept.settings).ownUses], [true, []]);
+  phone.keyboard.choose('learnsWords', 0);
+  phone.type('zorgblat');
+  phone.touch('g', 0, -45);
+  phone.keyboard.stop();
+  assert.deepEqual(JSON.parse(phone.kept.settings).ownUses, []);
+});
+
 test('undo takes back the last 50 edits', () => {
   const phone = new FakePhone();
   phone.type('a'.repeat(60));

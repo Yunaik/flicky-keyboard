@@ -12,7 +12,7 @@ export const IT: GuideTexts = {
   steps: {
     correct: { title: 'Scrivi alla buona, scorri a destra', body: 'Tocca vicino alle lettere. Scorrere a destra scrive la parola che volevi e aggiunge uno spazio.' },
     others: { title: 'Un’altra parola? Scorri in basso', body: 'Ogni scorrimento in basso mette al suo posto il suggerimento successivo.' },
-    back: { title: 'Tieni la tua parola', body: 'Dopo una correzione scorri in alto per riavere la tua parola. Toccala sopra i tasti per aggiungerla al dizionario.' },
+    back: { title: 'Tieni la tua parola', body: 'Dopo una correzione scorri in alto per riavere la tua parola. Scorri di nuovo in alto, o toccala sopra i tasti, per aggiungerla al dizionario.' },
     delete: { title: 'Scorri a sinistra per cancellare', body: 'Uno scorrimento breve cancella una parola. Tieni giù il dito per cancellarne altre.' },
     emoji: { title: 'Le emoji sono sul tasto Cancella', body: 'Scorri a sinistra su quel tasto per aprirle. In alto va a capo.' },
     settings: { title: 'Tieni premuto 123 per le impostazioni', body: 'Lì trovi lingue, temi, dimensione dei tasti, suono e le tue statistiche.' },
@@ -60,7 +60,7 @@ export const IT: GuideTexts = {
       lines: [
         { sign: '→', title: 'Correggi e aggiungi uno spazio', body: 'Ancora a destra mette un punto. La barra spaziatrice fa lo stesso.' },
         { sign: '←', title: 'Cancella una parola', body: 'Resta giù per altre parole. Torna indietro per ripristinarle.' },
-        { sign: '↑', title: 'Suggerimento precedente', body: 'Dopo una correzione è la tua parola. Toccala sopra i tasti per aggiungerla al dizionario, e di nuovo per dimenticarla. Scorri in alto e tieni premuto per ripetere la lettera.' },
+        { sign: '↑', title: 'Suggerimento precedente', body: 'Dopo una correzione è la tua parola. Scorri di nuovo in alto, o toccala sopra i tasti, per aggiungerla al dizionario. Toccala ancora per dimenticarla. Scorri in alto e tieni premuto per ripetere la lettera.' },
         { sign: '↓', title: 'Suggerimento successivo', body: 'Alcune lettere fanno altro: X taglia, C copia, V incolla, Z annulla, e A seleziona tutto su HarmonyOS. L e H scrivono emoji.' },
         { sign: '⟷', title: 'Sposta il cursore', body: 'Tieni premuta una lettera, poi scorri di lato.' },
         { sign: 'à', title: 'Accenti', body: 'Tieni premuta una lettera e lascia: à, è, ì, ò e ù.' },

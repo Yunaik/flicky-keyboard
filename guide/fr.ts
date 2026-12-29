@@ -12,7 +12,7 @@ export const FR: GuideTexts = {
   steps: {
     correct: { title: 'Tapez à peu près, glissez à droite', body: 'Touchez près des lettres. Un glissement à droite écrit le mot voulu et ajoute une espace.' },
     others: { title: 'Un autre mot ? Glissez vers le bas', body: 'Chaque glissement vers le bas met la suggestion suivante à la place.' },
-    back: { title: 'Gardez votre mot', body: 'Après une correction, glissez vers le haut pour retrouver votre mot. Touchez-le au-dessus des touches pour l’ajouter au dictionnaire.' },
+    back: { title: 'Gardez votre mot', body: 'Après une correction, glissez vers le haut pour retrouver votre mot. Glissez encore vers le haut, ou touchez-le au-dessus des touches, pour l’ajouter au dictionnaire.' },
     delete: { title: 'Glissez à gauche pour effacer', body: 'Un court glissement efface un mot. Gardez le doigt posé pour en effacer d’autres.' },
     emoji: { title: 'Les emoji sont sur la touche Effacer', body: 'Glissez à gauche sur cette touche pour les ouvrir. Vers le haut, elle commence une nouvelle ligne.' },
     settings: { title: 'Maintenez 123 pour les réglages', body: 'Vous y trouvez les langues, les thèmes, la taille des touches, le son et vos statistiques.' },
@@ -60,7 +60,7 @@ export const FR: GuideTexts = {
       lines: [
         { sign: '→', title: 'Corriger et ajouter une espace', body: 'Encore à droite met un point. La barre d’espace fait pareil.' },
         { sign: '←', title: 'Effacer un mot', body: 'Restez posé pour d’autres mots. Revenez en arrière pour les rétablir.' },
-        { sign: '↑', title: 'Suggestion précédente', body: 'Après une correction, c’est votre propre mot. Touchez-le au-dessus des touches pour l’ajouter au dictionnaire, et encore une fois pour l’oublier. Glissez vers le haut et maintenez pour répéter la lettre.' },
+        { sign: '↑', title: 'Suggestion précédente', body: 'Après une correction, c’est votre propre mot. Glissez encore vers le haut, ou touchez-le au-dessus des touches, pour l’ajouter au dictionnaire. Touchez-le à nouveau pour l’oublier. Glissez vers le haut et maintenez pour répéter la lettre.' },
         { sign: '↓', title: 'Suggestion suivante', body: 'Certaines lettres font autre chose : X coupe, C copie, V colle, Z annule, et A sélectionne tout sur HarmonyOS. L et H écrivent des emojis.' },
         { sign: '⟷', title: 'Déplacer le curseur', body: 'Maintenez une lettre, puis glissez sur le côté.' },
         { sign: 'é', title: 'Accents', body: 'Maintenez une lettre et relâchez : é, à, ù, ç, î et ô.' },

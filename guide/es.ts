@@ -12,7 +12,7 @@ export const ES: GuideTexts = {
   steps: {
     correct: { title: 'Escribe sin apuntar, desliza a la derecha', body: 'Toca cerca de las letras. Al deslizar a la derecha se escribe la palabra que querías, con un espacio.' },
     others: { title: '¿Otra palabra? Desliza hacia abajo', body: 'Cada deslizamiento hacia abajo pone la siguiente sugerencia.' },
-    back: { title: 'Quédate con tu palabra', body: 'Tras una corrección, desliza hacia arriba para recuperar tu palabra. Tócala encima de las teclas para añadirla al diccionario.' },
+    back: { title: 'Quédate con tu palabra', body: 'Tras una corrección, desliza hacia arriba para recuperar tu palabra. Desliza otra vez hacia arriba, o tócala encima de las teclas, para añadirla al diccionario.' },
     delete: { title: 'Desliza a la izquierda para borrar', body: 'Un deslizamiento corto borra una palabra. Deja el dedo puesto para borrar más.' },
     emoji: { title: 'Los emojis están en la tecla Borrar', body: 'Desliza a la izquierda en esa tecla para abrirlos. Hacia arriba empieza una línea nueva.' },
     settings: { title: 'Mantén 123 para los ajustes', body: 'Ahí tienes idiomas, temas, tamaño de las teclas, sonido y tus estadísticas.' },
@@ -60,7 +60,7 @@ export const ES: GuideTexts = {
       lines: [
         { sign: '→', title: 'Corregir y añadir un espacio', body: 'Otra vez a la derecha pone un punto. La barra espaciadora hace lo mismo.' },
         { sign: '←', title: 'Borrar una palabra', body: 'Sigue pulsando para borrar más. Vuelve atrás para recuperarlas.' },
-        { sign: '↑', title: 'Sugerencia anterior', body: 'Tras una corrección es tu propia palabra. Tócala encima de las teclas para añadirla al diccionario, y otra vez para olvidarla. Desliza hacia arriba y mantén para repetir la letra.' },
+        { sign: '↑', title: 'Sugerencia anterior', body: 'Tras una corrección es tu propia palabra. Desliza otra vez hacia arriba, o tócala encima de las teclas, para añadirla al diccionario. Tócala de nuevo para olvidarla. Desliza hacia arriba y mantén para repetir la letra.' },
         { sign: '↓', title: 'Siguiente sugerencia', body: 'Algunas letras hacen otra cosa: X corta, C copia, V pega, Z deshace, y A selecciona todo en HarmonyOS. L y H escriben emojis.' },
         { sign: '⟷', title: 'Mover el cursor', body: 'Mantén una letra y desliza a un lado.' },
         { sign: 'ñ', title: 'Acentos', body: 'Mantén una letra y suelta: á, é, í, ó, ú y ñ.' },

@@ -31,7 +31,7 @@ export const EN: Texts = {
     holdTime: { title: 'Hold time', hint: 'How long a finger rests until it counts as held. Longer also waits longer before a swipe left deletes more words.', options: ['short', 'normal', 'long'] },
     deleteSpeed: { title: 'Delete speed', hint: 'How fast words go while a swipe left stays down. Normal and fast speed up; slow keeps one pace.', options: ['slow', 'normal', 'fast'] },
     holdsShortcut: { title: 'Hold for shortcut', hint: 'Holding a letter writes its shortcut, like a swipe down.', options: [] },
-    corrects: { title: 'Autocorrect', hint: 'Repairs a word when you finish it. Swipe up for your own word and down for the next suggestion. Delete back to a word to see its suggestions again. Tap your own word in the bar to add it to the dictionary.', options: [] },
+    corrects: { title: 'Autocorrect', hint: 'Repairs a word when you finish it. Swipe up for your own word and down for the next suggestion. Delete back to a word to see its suggestions again. Swipe up again on your own word, or tap it in the bar, to add it to the dictionary.', options: [] },
     capitalizes: { title: 'Automatic capitals', hint: 'At the start of a sentence.', options: [] },
     learnsWords: { title: 'Learn words', hint: 'Adds a word to your dictionary once you kept it twice.', options: [] },
     readsPrevious: { title: 'Use the word before', hint: 'Corrects better by looking at the previous word.', options: [] },

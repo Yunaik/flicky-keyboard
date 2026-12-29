@@ -116,6 +116,28 @@ final class KeyboardTests: XCTestCase {
         try open()
     }
 
+    func testASecondSwipeUpAddsTheOwnWord() throws {
+        try type("zorgblat")
+        try touch("g", dy: -60)
+        XCTAssertNil(UserDefaults.standard.string(forKey: "learned"))
+        // iOS reports the text between two swipes.
+        wait(0.2)
+        try touch("g", dy: -60)
+        XCTAssertEqual(field.text, "Zorgblat ")
+        XCTAssertEqual(UserDefaults.standard.string(forKey: "learned"), #"["zorgblat"]"#)
+    }
+
+    func testAWordKeptOnceInEachOfTwoKeyboardsIsLearned() throws {
+        for learned in [nil, #"["zorgblat"]"#] {
+            try type("zorgblat")
+            try touch("g", dy: -60)
+            keyboard.viewWillDisappear(false)
+            XCTAssertEqual(UserDefaults.standard.string(forKey: "learned"), learned)
+            close()
+            try open()
+        }
+    }
+
     func testANumberFieldOpensTheSymbols() {
         field.keyboardType = .phonePad
         keyboard.textDidChange(nil)

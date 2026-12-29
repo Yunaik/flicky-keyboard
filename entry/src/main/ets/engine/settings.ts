@@ -95,6 +95,8 @@ export interface Settings extends Look, Habits {
   days: Day[];
   /** What the session learned about the user's next words. */
   ownPairs: OwnPair[];
+  /** How often the user kept words that the keyboard did not know. */
+  ownUses: OwnPair[];
 }
 
 export interface Screen {
@@ -199,6 +201,7 @@ export function defaultSettings(): Settings {
     counts: { letters: 0, words: 0, corrected: 0, deletedWords: 0, shortcuts: 0, emoji: 0 },
     days: [],
     ownPairs: [],
+    ownUses: [],
   };
 }
 

@@ -4,6 +4,8 @@ import type { View } from '../entry/src/main/ets/engine/controller';
 import { Controller } from '../entry/src/main/ets/engine/controller';
 import { centerOf } from '../entry/src/main/ets/engine/layout';
 import { Session, TEXT_FIELD } from '../entry/src/main/ets/engine/session';
+import type { OwnPair } from '../entry/src/main/ets/engine/ownPairs';
+import { timesOf, withTimes } from '../entry/src/main/ets/engine/ownPairs';
 import type { Settings } from '../entry/src/main/ets/engine/settings';
 import { defaultSettings } from '../entry/src/main/ets/engine/settings';
 import { EN } from '../entry/src/main/ets/engine/texts/en';
@@ -74,6 +76,13 @@ test('what the keyboard stores does not grow over the years', () => {
   assert.equal(JSON.parse(diary.saved).counts.words, YEARS * 365);
   // Only the digits of the totals may still get longer.
   assert.ok(sizes[sizes.length - 1] - sizes[60] < 20, `${sizes[60]} to ${sizes[sizes.length - 1]} characters`);
+});
+
+test('the counts of kept words have a longest length, and the newest ones stay', () => {
+  let counts: OwnPair[] = [];
+  for (let word = 1; word <= 3000; word++) counts = withTimes(counts, word, 1);
+  assert.deepEqual([counts.length, counts[0], counts[999]], [1000, [2001, 1], [3000, 1]]);
+  assert.deepEqual([timesOf(withTimes(counts, 3000, 0), 3000), timesOf(withTimes(counts, 3000, -1), 3000)], [0, -1]);
 });
 
 test('typing stays as fast with years of statistics and thousands of learned words', (context) => {

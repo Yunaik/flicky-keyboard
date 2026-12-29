@@ -31,7 +31,7 @@ export const FR: Texts = {
     holdTime: { title: 'Durée de maintien', hint: 'Le temps à partir duquel un appui compte comme maintenu. « Longue » retarde aussi la suppression d’autres mots en glissant à gauche.', options: ['courte', 'normale', 'longue'] },
     deleteSpeed: { title: 'Vitesse d’effacement', hint: 'La vitesse à laquelle les mots s’effacent tant que le doigt reste posé après un glissement à gauche. Normale et rapide accélèrent, lente garde le même rythme.', options: ['lente', 'normale', 'rapide'] },
     holdsShortcut: { title: 'Maintenir pour le raccourci', hint: 'Maintenir une lettre écrit son raccourci, comme glisser vers le bas.', options: [] },
-    corrects: { title: 'Correction automatique', hint: 'Corrige un mot quand vous le terminez. Glissez vers le haut pour votre propre mot et vers le bas pour la suggestion suivante. Effacez jusqu’à un mot pour revoir ses suggestions. Touchez votre mot dans la barre pour l’ajouter au dictionnaire.', options: [] },
+    corrects: { title: 'Correction automatique', hint: 'Corrige un mot quand vous le terminez. Glissez vers le haut pour votre propre mot et vers le bas pour la suggestion suivante. Effacez jusqu’à un mot pour revoir ses suggestions. Glissez encore vers le haut sur votre mot, ou touchez-le dans la barre, pour l’ajouter au dictionnaire.', options: [] },
     capitalizes: { title: 'Majuscules automatiques', hint: 'Au début d’une phrase.', options: [] },
     learnsWords: { title: 'Apprendre des mots', hint: 'Ajoute un mot au dictionnaire quand vous l’avez gardé deux fois.', options: [] },
     readsPrevious: { title: 'Tenir compte du mot d’avant', hint: 'Corrige mieux en regardant le mot précédent.', options: [] },

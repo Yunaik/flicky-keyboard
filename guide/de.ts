@@ -12,7 +12,7 @@ export const DE: GuideTexts = {
   steps: {
     correct: { title: 'Ungenau tippen, nach rechts wischen', body: 'Tippe in die Nähe der Buchstaben. Wischen nach rechts schreibt das gemeinte Wort und setzt ein Leerzeichen.' },
     others: { title: 'Anderes Wort? Nach unten wischen', body: 'Jedes Wischen nach unten setzt den nächsten Vorschlag ein.' },
-    back: { title: 'Dein eigenes Wort behalten', body: 'Wische nach einer Korrektur nach oben, um dein Wort zurückzuholen. Tippe es über den Tasten an, um es ins Wörterbuch aufzunehmen.' },
+    back: { title: 'Dein eigenes Wort behalten', body: 'Wische nach einer Korrektur nach oben, um dein Wort zurückzuholen. Wische noch einmal nach oben oder tippe es über den Tasten an, um es ins Wörterbuch aufzunehmen.' },
     delete: { title: 'Zum Löschen nach links wischen', body: 'Kurzes Wischen löscht ein Wort. Lass den Finger liegen, um mehr zu löschen.' },
     emoji: { title: 'Emojis liegen auf der Löschtaste', body: 'Wische auf der Löschtaste nach links, um sie zu öffnen. Nach oben beginnt dort eine neue Zeile.' },
     settings: { title: 'Halte 123 für die Einstellungen', body: 'Dort findest du Sprachen, Designs, Tastengröße, Ton und deine Statistik.' },
@@ -60,7 +60,7 @@ export const DE: GuideTexts = {
       lines: [
         { sign: '→', title: 'Korrigieren und Leerzeichen', body: 'Noch einmal nach rechts setzt einen Punkt. Die Leertaste tut dasselbe.' },
         { sign: '←', title: 'Wort löschen', body: 'Liegen lassen löscht mehr Wörter. Zurückschieben holt sie wieder.' },
-        { sign: '↑', title: 'Voriger Vorschlag', body: 'Nach einer Korrektur ist das dein eigenes Wort. Tippe es über den Tasten an, um es ins Wörterbuch aufzunehmen, und noch einmal, um es zu vergessen. Nach oben wischen und halten wiederholt den Buchstaben.' },
+        { sign: '↑', title: 'Voriger Vorschlag', body: 'Nach einer Korrektur ist das dein eigenes Wort. Wische noch einmal nach oben oder tippe es über den Tasten an, um es ins Wörterbuch aufzunehmen. Tippe es erneut an, um es zu vergessen. Nach oben wischen und halten wiederholt den Buchstaben.' },
         { sign: '↓', title: 'Nächster Vorschlag', body: 'Manche Buchstaben können mehr: X schneidet aus, C kopiert, V fügt ein, Z macht rückgängig, und A wählt auf HarmonyOS alles aus. L und H schreiben Emojis.' },
         { sign: '⟷', title: 'Cursor bewegen', body: 'Halte einen Buchstaben und schiebe seitwärts.' },
         { sign: 'ä', title: 'Umlaute und Akzente', body: 'Halte einen Buchstaben und lass los: ä, ö, ü und ß.' },
