@@ -161,7 +161,7 @@ class KeyboardService : InputMethodService(), Phone, TouchTarget, EmojiTarget {
         val connection = currentInputConnection ?: return
         val text = connection.getTextBeforeCursor(CONTEXT_LENGTH, 0)
         // A slow app or a terminal gives nothing, which does not mean that its field is empty.
-        if (text != null) brain.sync(text.toString(), text.isNotEmpty() || hasTextFrom(connection)) else if (!hasText) brain.loseText()
+        if (text != null) brain.sync(text.toString(), hasOtherText(connection)) else if (!hasText) brain.loseText()
         hasText = text != null || hasText
         // Until the app reports a selection, all the text before the cursor says where the cursor is.
         if (!selection.isKnown && text != null && text.length < CONTEXT_LENGTH) {
@@ -169,8 +169,8 @@ class KeyboardService : InputMethodService(), Phone, TouchTarget, EmojiTarget {
         }
     }
 
-    /** True when text is selected or follows the cursor, so that a field without text before the cursor is not empty. */
-    private fun hasTextFrom(connection: InputConnection): Boolean =
+    /** True when text is selected or follows the cursor, so that the text before the cursor is not all of the field. */
+    private fun hasOtherText(connection: InputConnection): Boolean =
         !connection.getSelectedText(0).isNullOrEmpty() || !connection.getTextAfterCursor(1, 0).isNullOrEmpty()
 
     /** Tells the script the size of the screen, and the width of the panel once it has one. */

@@ -292,7 +292,7 @@ const systemDark = matchMedia('(prefers-color-scheme: dark)');
 systemDark.addEventListener('change', () => controller.setSystemDark(systemDark.matches));
 controller.setSystemDark(systemDark.matches);
 document.addEventListener('selectionchange', () => {
-  session.sync(field.value.slice(0, field.selectionStart), field.value.length > 0);
+  session.sync(field.value.slice(0, field.selectionStart), field.value.length > field.selectionStart);
   controller.refresh();
 });
 addEventListener('pagehide', () => controller.save());

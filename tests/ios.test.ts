@@ -443,7 +443,7 @@ test('a message that Return sent is noticed, and the empty field offers the pinn
     phone.runTimers();
     if (i === 0) assert.deepEqual(phone.view.options.words, ['On my way']);
     phone.text = 'See you soon';
-    phone.keyboard.sync(phone.text, true);
+    phone.keyboard.sync(phone.text, false);
     phone.touch('back', 0, -45);
     assert.equal(phone.text, 'See you soon\n');
   }
@@ -453,6 +453,23 @@ test('a message that Return sent is noticed, and the empty field offers the pinn
   phone.keyboard.sync('', true);
   phone.runTimers();
   assert.ok(!phone.view.options.words.includes('No'));
+});
+
+test('a message that is sent from its middle, or left for another field, is not counted', () => {
+  const phone = new FakePhone(JSON.stringify({ ...defaultSettings(), pinsPhrases: true }));
+  const leave: (() => void)[] = [
+    () => phone.keyboard.sync('See you', true),
+    () => phone.keyboard.enterField(true, true, 'letters'),
+  ];
+  for (const step of leave) for (let i = 0; i < 3; i++) {
+    phone.keyboard.sync('See you soon', false);
+    step();
+    phone.keyboard.sync('', false);
+    phone.runTimers();
+    assert.deepEqual(phone.view.options.words, []);
+  }
+  phone.keyboard.stop();
+  assert.deepEqual(JSON.parse(phone.kept.settings).sentences, []);
 });
 
 test('the feedback row is only text on iPhone, and New shortcut leads back to the keys', () => {

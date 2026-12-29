@@ -14,9 +14,9 @@ const on = (more: Partial<Settings>): Settings => ({ ...defaultSettings(), pinsP
 
 type Keyboard = ReturnType<typeof keyboard>;
 
-/** The app has this text before the cursor now. */
-function shows({ session, controller }: Keyboard, text: string, hasText?: boolean): void {
-  session.sync(text, hasText);
+/** The app has this text before the cursor now, and hasOther says whether it has more. */
+function shows({ session, controller }: Keyboard, text: string, hasOther?: boolean): void {
+  session.sync(text, hasOther);
   controller.refresh();
 }
 
@@ -79,6 +79,60 @@ test('a cursor at the start of a text neither sends it nor makes room for phrase
   assert.deepEqual(phone.saved().sentences, []);
   shows(phone, '', false);
   assert.deepEqual(phone.bar().words, ['On my way, ther…']);
+});
+
+test('a message that was sent with the cursor inside it is not counted, and with the cursor at its end it is', () => {
+  const phone = keyboard(on({}));
+  const sentences = (): number[] => { phone.controller.save(); return phone.saved().sentences.map(([, times]) => times); };
+  for (let i = 0; i < 3; i++) {
+    shows(phone, 'I will not pay Tom tomorrow', false);
+    shows(phone, 'I will', true);
+    shows(phone, '', false);
+    assert.deepEqual(phone.bar().words, []);
+  }
+  assert.deepEqual(sentences(), []);
+  shows(phone, 'I will', true);
+  shows(phone, 'I will not pay Tom tomorrow', false);
+  shows(phone, '', false);
+  phone.bar();
+  assert.deepEqual(sentences(), [1]);
+});
+
+test('text that is gone right after a deletion is not counted, and text that was written on is', () => {
+  const phone = keyboard(on({}));
+  for (let i = 0; i < 3; i++) {
+    shows(phone, 'See you soon', false);
+    phone.session.backspace();
+    shows(phone, '', false);
+    assert.deepEqual(phone.bar().words, []);
+  }
+  phone.controller.save();
+  assert.deepEqual(phone.saved().sentences, []);
+  shows(phone, 'See you soonn', false);
+  phone.session.backspace();
+  phone.session.typeSymbol('!');
+  shows(phone, '', false);
+  phone.bar();
+  phone.controller.save();
+  assert.deepEqual(phone.saved().sentences.map(([, times]) => times), [1]);
+});
+
+test('a question stays in its field, and a message sent just before the next field is counted but not asked about there', () => {
+  const phone = keyboard(on({}));
+  const enter = (): string[] => {
+    phone.session.start('', TEXT_FIELD);
+    phone.controller.open('letters');
+    shows(phone, '', false);
+    return phone.bar().words;
+  };
+  for (let i = 0; i < 3; i++) send(phone, LATE);
+  assert.ok(phone.bar().words.includes('No'));
+  assert.deepEqual(enter(), []);
+  for (let i = 0; i < 2; i++) send(phone, WAY);
+  shows(phone, WAY, false);
+  phone.session.sync('', false);
+  assert.deepEqual(enter(), []);
+  assert.deepEqual(send(phone, WAY), ['Pin “On my way, there in t…”', 'No']);
 });
 
 test('all the text is known only in a text field that the app has shown', () => {
@@ -226,10 +280,11 @@ test('the list of phrases pins what was written, and a tap on a phrase removes i
   assert.deepEqual(titles, [EN.phrases.none, EN.phrases.tapToRemove]);
 });
 
-test('the settings show the list of phrases only while they are on', () => {
+test('the settings show the list of phrases while they are on or some are stored', () => {
   const last = (settings: Settings): string[] => settingsPage(settings, 0, new Date(), EN, false).sections.slice(-1)[0].rows.map(({ title, value }) => `${title}: ${value}`);
   assert.deepEqual(last(defaultSettings()), ['Next words: off', 'Pinned phrases: off']);
   assert.deepEqual(last(on({ phrases: [WAY] })), ['Next words: off', 'Pinned phrases: on', 'Your phrases: 1']);
+  assert.deepEqual(last({ ...defaultSettings(), phrases: [WAY] }), ['Next words: off', 'Pinned phrases: off', 'Your phrases: 1']);
   const old = parseSettings(JSON.stringify({ theme: 'teal' }));
   assert.deepEqual([old.pinsPhrases, old.phrases, old.sentences], [false, [], []]);
   assert.equal(changed(defaultSettings(), 'pinsPhrases', 1)?.pinsPhrases, true);

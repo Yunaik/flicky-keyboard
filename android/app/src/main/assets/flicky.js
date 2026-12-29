@@ -1674,7 +1674,7 @@ function summary(settings          , now      , texts       )          {
 function experiments(settings          , texts       )          {
   const list = open(OPEN_PHRASES, texts.settings.phrases, String(settings.phrases.length));
   const rows = EXPERIMENTAL.map((choice) => rowOf(settings, choice, texts));
-  return { title: texts.sections.experimental, bars: [], rows: settings.pinsPhrases ? [...rows, list] : rows };
+  return { title: texts.sections.experimental, bars: [], rows: settings.pinsPhrases || settings.phrases.length > 0 ? [...rows, list] : rows };
 }
 function settingsPage(settings          , learned        , now      , texts       , opensApp         )       {
   const { sections, settings: rows } = texts;
@@ -2321,8 +2321,8 @@ class Session {
   /** before is all the text before the cursor, back to the start of the field. */
           isWhole = false;
           ready                                                                     = null;
-  /** The app says that the field has text, perhaps only after the cursor. */
-          fieldHasText = false;
+  /** The app says that the field has text beside before, such as after the cursor. */
+          hasOther = false;
   /** The text of a field that the app has emptied, until the controller takes it. */
           sent                = null;
   constructor(engine              , library         , learned          , memory        ) {
@@ -2367,8 +2367,8 @@ class Session {
   isPrivate()          {
     return !this.rules.correct;
   }
-  /** Compares with the real text before the cursor and starts again when it was changed; hasText says whether the field has any text. */
-  sync(before        , hasText          )       {
+  /** Compares with the real text before the cursor and starts again when it was changed; hasOther says whether the field has text beside it. */
+  sync(before        , hasOther          )       {
     if (!this.isWhole) this.reveal(before);
     const actual = contextOf(before);
     const isSame = this.isWhole ? actual === this.before : (this.before.length > 0 || actual.length === 0) && actual.endsWith(this.before);
@@ -2377,11 +2377,11 @@ class Session {
       this.before = actual;
       this.isLost = false;
     } else {
-      if (before.length === 0 && hasText !== true) this.keepSent();
+      if (before.length === 0 && hasOther !== true) this.keepSent();
       this.start(actual, this.rules);
     }
     this.isWhole = before.length < CONTEXT_LENGTH;
-    this.fieldHasText = hasText === true;
+    this.hasOther = hasOther === true;
     this.gone = '';
   }
   /** Takes the text that came into view because all the known text was deleted; undo stays possible. */
@@ -2392,9 +2392,11 @@ class Session {
     this.origin -= this.before.length;
     this.gone = '';
   }
-  /** Remembers the text of a field that the app empties now. */
+  /** Remembers the text of a field that the app empties now, if it was all the text. */
           keepSent()       {
-    if (this.isWhole && !this.isPrivate()) this.sent = this.before.trim();
+    // The app may delete more than the keyboard asked for, such as a selection.
+    const isDeleted = this.gone !== '';
+    if (this.isWhole && !this.hasOther && !isDeleted && !this.isPrivate()) this.sent = this.before.trim();
   }
   /** The text that was in the field when the app emptied it, as after sending a message; only once, or null. */
   takeSent()                {
@@ -2404,7 +2406,7 @@ class Session {
   }
   /** All the text before the cursor, or null when it is private, its start is unknown or other text follows an empty one. */
   wholeText()                {
-    const isPlace = this.isWhole && !this.isPrivate() && !(this.fieldHasText && this.before.length === 0);
+    const isPlace = this.isWhole && !this.isPrivate() && !(this.hasOther && this.before.length === 0);
     return isPlace ? this.before : null;
   }
   /** Writes a phrase in the place of its beginning, unless the text has changed since the phrase was offered. */
@@ -3474,6 +3476,9 @@ class Controller {
     this.search = null;
     this.notice = '';
     this.correctionName = null;
+    // A message that was sent just before still counts, but the question belongs to its field.
+    this.countSent();
+    this.asked = null;
     this.drawOptions(NO_OPTIONS);
     if (layer === 'themes') this.themeGroup = groupOf(this.settings.theme);
     if (this.session.hasNewWords()) this.session.reload();
@@ -5179,11 +5184,12 @@ function wholeContext(known        , given        )         {
   return isPart ? known : given;
 }
 /** Gives the session the text that the app reports and returns all the text that is known now. */
-function report(session         , known        , given        , givesAllText         , hasText          )         {
-  const text = givesAllText || hasText === false ? given : wholeContext(known, given);
+function report(session         , known        , given        , givesAllText         , hasOther          )         {
+  const isEmpty = given === '' && hasOther === false;
+  const text = givesAllText || isEmpty ? given : wholeContext(known, given);
   // iOS shows the text before a line only when the cursor gets there.
   if (!givesAllText) session.reveal(text);
-  session.sync(text, hasText);
+  session.sync(text, hasOther);
   return text;
 }
 /** How many characters an edit may delete; certain counts those at the end of known that iOS showed. */
@@ -5284,8 +5290,8 @@ function start(phone       , settings        , learned        , locale        , 
       session.start('', isText ? { ...TEXT_FIELD, capitalize: capitalizes } : PLAIN_FIELD);
       controller.open(layer);
     },
-    sync: (text, hasText) => {
-      known = report(session, known, text, phone.givesAllText === true, hasText);
+    sync: (text, hasOther) => {
+      known = report(session, known, text, phone.givesAllText === true, hasOther);
       certain = text.length;
       controller.refresh();
     },

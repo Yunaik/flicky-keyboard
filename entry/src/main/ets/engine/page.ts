@@ -204,7 +204,7 @@ function summary(settings: Settings, now: Date, texts: Texts): Section {
 function experiments(settings: Settings, texts: Texts): Section {
   const list = open(OPEN_PHRASES, texts.settings.phrases, String(settings.phrases.length));
   const rows = EXPERIMENTAL.map((choice) => rowOf(settings, choice, texts));
-  return { title: texts.sections.experimental, bars: [], rows: settings.pinsPhrases ? [...rows, list] : rows };
+  return { title: texts.sections.experimental, bars: [], rows: settings.pinsPhrases || settings.phrases.length > 0 ? [...rows, list] : rows };
 }
 
 export function settingsPage(settings: Settings, learned: number, now: Date, texts: Texts, opensApp: boolean): Page {

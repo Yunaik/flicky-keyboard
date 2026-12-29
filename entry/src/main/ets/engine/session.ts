@@ -236,8 +236,8 @@ export class Session {
   /** before is all the text before the cursor, back to the start of the field. */
   private isWhole = false;
   private ready: { word: string; previous: string | null; options: Options } | null = null;
-  /** The app says that the field has text, perhaps only after the cursor. */
-  private fieldHasText = false;
+  /** The app says that the field has text beside before, such as after the cursor. */
+  private hasOther = false;
   /** The text of a field that the app has emptied, until the controller takes it. */
   private sent: string | null = null;
 
@@ -288,8 +288,8 @@ export class Session {
     return !this.rules.correct;
   }
 
-  /** Compares with the real text before the cursor and starts again when it was changed; hasText says whether the field has any text. */
-  sync(before: string, hasText?: boolean): void {
+  /** Compares with the real text before the cursor and starts again when it was changed; hasOther says whether the field has text beside it. */
+  sync(before: string, hasOther?: boolean): void {
     if (!this.isWhole) this.reveal(before);
     const actual = contextOf(before);
     const isSame = this.isWhole ? actual === this.before : (this.before.length > 0 || actual.length === 0) && actual.endsWith(this.before);
@@ -298,11 +298,11 @@ export class Session {
       this.before = actual;
       this.isLost = false;
     } else {
-      if (before.length === 0 && hasText !== true) this.keepSent();
+      if (before.length === 0 && hasOther !== true) this.keepSent();
       this.start(actual, this.rules);
     }
     this.isWhole = before.length < CONTEXT_LENGTH;
-    this.fieldHasText = hasText === true;
+    this.hasOther = hasOther === true;
     this.gone = '';
   }
 
@@ -315,9 +315,11 @@ export class Session {
     this.gone = '';
   }
 
-  /** Remembers the text of a field that the app empties now. */
+  /** Remembers the text of a field that the app empties now, if it was all the text. */
   private keepSent(): void {
-    if (this.isWhole && !this.isPrivate()) this.sent = this.before.trim();
+    // The app may delete more than the keyboard asked for, such as a selection.
+    const isDeleted = this.gone !== '';
+    if (this.isWhole && !this.hasOther && !isDeleted && !this.isPrivate()) this.sent = this.before.trim();
   }
 
   /** The text that was in the field when the app emptied it, as after sending a message; only once, or null. */
@@ -329,7 +331,7 @@ export class Session {
 
   /** All the text before the cursor, or null when it is private, its start is unknown or other text follows an empty one. */
   wholeText(): string | null {
-    const isPlace = this.isWhole && !this.isPrivate() && !(this.fieldHasText && this.before.length === 0);
+    const isPlace = this.isWhole && !this.isPrivate() && !(this.hasOther && this.before.length === 0);
     return isPlace ? this.before : null;
   }
 

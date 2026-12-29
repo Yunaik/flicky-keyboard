@@ -46,8 +46,8 @@ export interface Phone extends NativeEngine {
 export interface Keyboard {
   /** capitalizes is false for a field that asks for no capitals. */
   enterField(isText: boolean, capitalizes: boolean, layer: Layer): void;
-  /** hasText is false for an empty field; without it an empty text may also stand before other text. */
-  sync(text: string, hasText?: boolean): void;
+  /** hasOther says whether the field has text beside this one, such as after the cursor; without it that is unknown. */
+  sync(text: string, hasOther?: boolean): void;
   /** The app does not give the text of its field. */
   loseText(): void;
   setScreen(width: number, height: number, isDark: boolean, isHalfFolded?: boolean): void;
@@ -79,11 +79,12 @@ export function wholeContext(known: string, given: string): string {
 }
 
 /** Gives the session the text that the app reports and returns all the text that is known now. */
-function report(session: Session, known: string, given: string, givesAllText: boolean, hasText?: boolean): string {
-  const text = givesAllText || hasText === false ? given : wholeContext(known, given);
+function report(session: Session, known: string, given: string, givesAllText: boolean, hasOther?: boolean): string {
+  const isEmpty = given === '' && hasOther === false;
+  const text = givesAllText || isEmpty ? given : wholeContext(known, given);
   // iOS shows the text before a line only when the cursor gets there.
   if (!givesAllText) session.reveal(text);
-  session.sync(text, hasText);
+  session.sync(text, hasOther);
   return text;
 }
 
@@ -190,8 +191,8 @@ export function start(phone: Phone, settings: string, learned: string, locale: s
       session.start('', isText ? { ...TEXT_FIELD, capitalize: capitalizes } : PLAIN_FIELD);
       controller.open(layer);
     },
-    sync: (text, hasText) => {
-      known = report(session, known, text, phone.givesAllText === true, hasText);
+    sync: (text, hasOther) => {
+      known = report(session, known, text, phone.givesAllText === true, hasOther);
       certain = text.length;
       controller.refresh();
     },

@@ -392,6 +392,9 @@ export class Controller {
     this.search = null;
     this.notice = '';
     this.correctionName = null;
+    // A message that was sent just before still counts, but the question belongs to its field.
+    this.countSent();
+    this.asked = null;
     this.drawOptions(NO_OPTIONS);
     if (layer === 'themes') this.themeGroup = groupOf(this.settings.theme);
     if (this.session.hasNewWords()) this.session.reload();

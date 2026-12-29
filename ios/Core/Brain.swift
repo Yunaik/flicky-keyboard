@@ -65,7 +65,7 @@ public final class Brain {
     public func isCurrent(settings: String, learned: String) -> Bool { stored == ["settings": settings, "learned": learned] }
 
     public func enterField(isText: Bool, capitalizes: Bool, layer: String) { send("enterField", isText, capitalizes, layer) }
-    public func sync(_ text: String, hasText: Bool) { send("sync", text, hasText) }
+    public func sync(_ text: String, hasOther: Bool) { send("sync", text, hasOther) }
     public func setScreen(_ size: CGSize, isDark: Bool) { send("setScreen", size.width, size.height, isDark) }
     public func down(_ id: Int, _ point: CGPoint, at seconds: TimeInterval) { send("down", id, point.x, point.y, seconds * 1000) }
     public func move(_ id: Int, _ point: CGPoint) { send("move", id, point.x, point.y) }

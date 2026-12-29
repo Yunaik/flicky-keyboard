@@ -130,7 +130,9 @@ class KeyboardViewController: UIInputViewController {
     }
 
     private func read() {
-        brain?.sync(textDocumentProxy.documentContextBeforeInput ?? "", hasText: textDocumentProxy.hasText)
+        let (proxy, before) = (textDocumentProxy, textDocumentProxy.documentContextBeforeInput)
+        let hasOther = hasOtherText(before: before, selected: proxy.selectedText, after: proxy.documentContextAfterInput, hasText: proxy.hasText)
+        brain?.sync(before ?? "", hasOther: hasOther)
     }
 
     private func showScreen(width: Double) {
