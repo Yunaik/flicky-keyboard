@@ -164,6 +164,14 @@ export const DEMOS: Demo[] = [
     ],
   },
   {
+    id: 'phrases', group: TYPING, title: 'Pinned phrases (experimental)', how: 'Hold 123, Pinned phrases; tap a phrase, or the word where it should end',
+    steps: [
+      ...word('see'), ...word('you'), ...word('soon'), ...set('Pinned phrases: on'), hold('layer'), choose('Your phrases'), choose('Pin what you wrote'),
+      expect({ notice: 'Pinned: See you soon' }), { do: 'sweep', key: 'g', words: 3 }, text(''), { do: 'bar', nth: 0 }, text('See you soon'),
+      { do: 'sweep', key: 'g', words: 3 }, ...word('see'), { do: 'bar', nth: 0 }, text('See you '),
+    ],
+  },
+  {
     id: 'undo', group: TYPING, title: 'Undo', how: 'Swipe down on Z',
     steps: [...word('good'), ...word('morning'), swipe('g', 'left'), text('Good '), swipe('z', 'down'), text('Good morning ')],
   },

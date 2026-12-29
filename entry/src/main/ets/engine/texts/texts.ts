@@ -3,7 +3,7 @@ import type { GroupName } from '../theme';
 /** The settings that have a title and an explanation, by the names of their rows. */
 export type SettingName = 'keyLayout' | 'scheme' | 'size' | 'lift' | 'hand' | 'highlightsRow' | 'popUps' | 'bottomRow' | 'action' | 'numberRow'
   | 'periodKey' | 'bar' | 'split' | 'sound' | 'vibration' | 'swipeReach' | 'holdTime' | 'deleteSpeed' | 'holdsShortcut' | 'corrects' | 'capitalizes' | 'learnsWords'
-  | 'readsPrevious' | 'touchZones' | 'learnsTouch' | 'suggestsNext' | 'skinTone' | 'theme' | 'languages' | 'shortcut' | 'words' | 'clips' | 'feedback';
+  | 'readsPrevious' | 'touchZones' | 'learnsTouch' | 'suggestsNext' | 'pinsPhrases' | 'phrases' | 'skinTone' | 'theme' | 'languages' | 'shortcut' | 'words' | 'clips' | 'feedback';
 
 export type SectionName = 'look' | 'keys' | 'touch' | 'typing' | 'emoji' | 'own' | 'experimental';
 
@@ -16,7 +16,7 @@ export type FetchProblem = 'wordsNeedAccess' | 'wordsOffline' | 'wordsNotFound' 
 /** What the bar above the keys says; {} stands for a word, a key or a theme. */
 export type NoticeName = 'theme' | 'nextColour' | 'nextPhoto' | 'clips' | 'talk' | 'agent' | 'spell' | 'newWord' | 'tapKey' | 'tapToRemove' | 'noShortcut'
   | 'backTo' | 'added' | 'forgot' | 'correctionOn' | 'correctionOff' | 'noPhoto' | 'needsAccess' | 'cannotSelect' | 'selectFirst' | 'emptyClipboard'
-  | 'pasteDenied' | 'pasteFailed' | 'pasteTooLate' | 'photoFailed' | 'fetching' | 'wordsReady' | FetchProblem;
+  | 'pasteDenied' | 'pasteFailed' | 'pasteTooLate' | 'photoFailed' | 'fetching' | 'wordsReady' | 'pinned' | 'writePhrase' | FetchProblem;
 
 export type KeyLabel = 'all' | 'cut' | 'copy' | 'paste' | 'undo' | 'holdToTalk' | 'done' | 'pasteButton';
 
@@ -56,6 +56,8 @@ export interface Texts {
   tapToForget: string;
   noWords: string;
   addWord: string;
+  /** {} stands for the sentence. */
+  phrases: { ask: string; refuse: string; add: string; addHint: string; tapToRemove: string; none: string };
   myColour: string;
   myPhoto: string;
   themeGroups: Record<GroupName, string>;

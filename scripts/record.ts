@@ -26,7 +26,7 @@ async function encode(folder: string, list: string, demo: Demo): Promise<void> {
     start('ffmpeg', ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', join(folder, 'list.txt'), ...args]);
   const scale = `scale=${2 * Math.round(width / 2)}:-2:flags=lanczos`;
   const palette = 'split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle';
-  await run('-vf', `fps=14,${scale},${palette}`, '-loop', '0', join(ROOT, videoOf(demo)));
+  await run('-vf', `fps=14,${scale},${palette}`, '-loop', '0', join(ROOT, 'docs', videoOf(demo)));
   await run('-vf', 'fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', join(WORK, `${demo.id}.mp4`));
 }
 

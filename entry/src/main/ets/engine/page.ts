@@ -52,6 +52,8 @@ export const OPEN_THEMES = 'themes';
 export const OPEN_WORDS = 'words';
 export const OPEN_STATISTICS = 'statistics';
 export const OPEN_CLIPS = 'clips';
+export const OPEN_PHRASES = 'phrases';
+export const PIN_TEXT = 'pin text';
 export const OPEN_LANGUAGES = 'languages';
 export const OPEN_APP = 'app';
 export const ADD_WORD = 'add word';
@@ -60,6 +62,7 @@ export const BACK_TO_SETTINGS = 'settings';
 export const BACK_TO_EMOJI = 'emoji';
 export const SEARCH_EMOJI = 'search emoji';
 const WORD = 'word ';
+const PHRASE = 'phrase ';
 const START = 'start ';
 
 interface Choice {
@@ -86,7 +89,7 @@ function choiceOf(id: SettingName, count: number, chosen: Choice['chosen'], chan
   };
 }
 
-function switchOf(id: Switch | 'learnsTouch', change: (isOn: boolean) => Partial<Settings>): Choice {
+function switchOf(id: Switch | 'learnsTouch' | 'pinsPhrases', change: (isOn: boolean) => Partial<Settings>): Choice {
   return { ...choiceOf(id, 2, (s) => (s[id] ? 1 : 0), (_s, option) => change(option === 1)), kind: 'switch', options: ({ offOn }) => offOn };
 }
 
@@ -144,7 +147,7 @@ const TYPING: Choice[] = [
   switchOf('learnsTouch', (isOn) => ({ learnsTouch: isOn, touch: noTouches() })),
 ];
 const EMOJI: Choice[] = [{ ...levelOf('skinTone', TONES.length), options: () => TONES.map((_, tone) => toned('👍', tone)) }];
-const EXPERIMENTAL: Choice[] = [flag('suggestsNext')];
+const EXPERIMENTAL: Choice[] = [flag('suggestsNext'), switchOf('pinsPhrases', (isOn) => ({ pinsPhrases: isOn, sentences: [] }))];
 const LANGUAGE_CHOICES: Choice[] = LANGUAGE_CODES.map(languageOf);
 const CHOICES: Choice[] = [...LANGUAGE_CHOICES, ...LOOK, ...KEYS, ...FEEL, ...TYPING, ...EMOJI, ...EXPERIMENTAL];
 
@@ -198,6 +201,12 @@ function summary(settings: Settings, now: Date, texts: Texts): Section {
   };
 }
 
+function experiments(settings: Settings, texts: Texts): Section {
+  const list = open(OPEN_PHRASES, texts.settings.phrases, String(settings.phrases.length));
+  const rows = EXPERIMENTAL.map((choice) => rowOf(settings, choice, texts));
+  return { title: texts.sections.experimental, bars: [], rows: settings.pinsPhrases || settings.phrases.length > 0 ? [...rows, list] : rows };
+}
+
 export function settingsPage(settings: Settings, learned: number, now: Date, texts: Texts, opensApp: boolean): Page {
   const { sections, settings: rows } = texts;
   const section = (title: string, choices: Choice[], more: Row[]): Section =>
@@ -215,7 +224,7 @@ export function settingsPage(settings: Settings, learned: number, now: Date, tex
         open(NEW_SHORTCUT, rows.shortcut, ''), open(OPEN_WORDS, rows.words, String(learned)), open(OPEN_CLIPS, rows.clips, String(settings.clips.length)),
         opensApp ? open(OPEN_APP, rows.feedback, '') : { ...info(rows.feedback.title, ''), hint: rows.feedback.hint },
       ]),
-      section(sections.experimental, EXPERIMENTAL, []),
+      experiments(settings, texts),
     ],
   };
 }
@@ -270,13 +279,29 @@ function alphabetical(words: string[]): string[] {
   return plain.sort((a, b) => order(a.letters, b.letters) || order(a.word, b.word)).map(({ word }) => word);
 }
 
+/** A row whose tap removes what it shows. */
+function removable(prefix: string, title: string): Row {
+  return { id: prefix + title, title, kind: 'word', value: '', options: [], hint: '' };
+}
+
+/** The pinned phrases, newest first. */
+export function phrasesPage(phrases: string[], { settings, phrases: texts }: Texts): Page {
+  const list: Section = { title: phrases.length > 0 ? texts.tapToRemove : texts.none, bars: [], rows: phrases.map((phrase) => removable(PHRASE, phrase)) };
+  return { title: settings.phrases.title, back: BACK_TO_SETTINGS, sections: [{ title: '', bars: [], rows: [open(PIN_TEXT, { ...bare(texts.add), hint: texts.addHint }, '')] }, list] };
+}
+
+/** The phrase of a row on the page of phrases. */
+export function phraseOf(id: string): string | undefined {
+  return id.startsWith(PHRASE) ? id.slice(PHRASE.length) : undefined;
+}
+
 /** The user's dictionary by first letter. */
 export function wordsPage(words: string[], texts: Texts): Page {
   const title = words.length > 0 ? texts.tapToForget : texts.noWords;
   const groups = new Map<string, Row[]>();
   for (const word of alphabetical(words)) {
     const letter = word.charAt(0).toUpperCase();
-    const row: Row = { id: WORD + word, title: word, kind: 'word', value: '', options: [], hint: '' };
+    const row = removable(WORD, word);
     const group = groups.get(letter);
     if (group === undefined) groups.set(letter, [row]);
     else group.push(row);

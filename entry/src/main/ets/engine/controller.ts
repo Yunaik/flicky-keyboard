@@ -1,7 +1,7 @@
 import type { Direction, Gesture, Schedule } from './gesture';
 import { GestureReader } from './gesture';
 import type { Face, FaceSettings } from './faces';
-import { actionFace, facesOf, shortcutLabel } from './faces';
+import { actionFace, facesOf, shorten, shortcutLabel } from './faces';
 import type { Scene } from './faces';
 import type { MeantTouch } from './hotspots';
 import { meantPoint, withTouches } from './hotspots';
@@ -11,11 +11,13 @@ import { downloadsOf, megabytes } from './downloads';
 import type { Language } from './languages';
 import { chosenLanguages, LANGUAGES } from './languages';
 import { kept } from './kept';
+import { canCount, hasPhrase, isPhrase, stopsOf, withPhrase } from './phrases';
+import { hashOf, hasMost, timesOf, withMost, withPair } from './ownPairs';
 import type { Key, KeyKind, Layout, Point } from './layout';
 import { aimedKey, centerOf, gridLayout, keyAt, letterLayout, symbolLayout } from './layout';
 import type { Page } from './page';
 import {
-  ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, SEARCH_EMOJI, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
+  ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_PHRASES, PIN_TEXT, phraseOf, phrasesPage, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, SEARCH_EMOJI, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
 } from './page';
 import type { OwnPair } from './ownPairs';
 import type { Commit, DictionaryChange, Edit, Session } from './session';
@@ -67,7 +69,7 @@ export type Click = 'letter' | 'delete' | 'other';
 /** The keys on which a swipe to the left goes on deleting. */
 const SWEPT: Key['kind'][] = ['letter', 'space', 'extra'];
 
-export type Layer = 'letters' | 'symbols' | 'emoji' | 'settings' | 'themes' | 'clips' | 'words' | 'statistics' | 'languages' | 'characters' | 'start';
+export type Layer = 'letters' | 'symbols' | 'emoji' | 'settings' | 'themes' | 'clips' | 'words' | 'phrases' | 'statistics' | 'languages' | 'characters' | 'start';
 
 /** What the emoji panel shows besides the groups of emoji. */
 export interface EmojiPanel {
@@ -139,7 +141,7 @@ const BOX_GAP = 3;
 const TALLEST_BOARD = 0.58;
 const BOX_LAYERS: Layer[] = ['themes', 'clips', 'characters'];
 /** The height that the pages and the emoji take when the screen has room. */
-const PANEL_HEIGHTS: Partial<Record<Layer, number>> = { settings: 460, words: 460, statistics: 460, languages: 460, emoji: 320, start: 360 };
+const PANEL_HEIGHTS: Partial<Record<Layer, number>> = { settings: 460, words: 460, phrases: 460, statistics: 460, languages: 460, emoji: 320, start: 360 };
 /** Pages whose settings change the keys; they stand above the keys on a screen with room for them. */
 const PREVIEW_LAYERS: Layer[] = ['settings', 'languages'];
 const TALLEST_PAGE = 360;
@@ -168,7 +170,7 @@ const FELT: Gesture['type'][] = ['press', 'swipe', 'twoFingers', 'hold', 'raise'
 const CLICKS: Partial<Record<KeyKind, Click>> = { letter: 'letter', digit: 'letter', period: 'letter', back: 'delete' };
 /** The rows of the settings that open another panel. */
 const PANELS: Partial<Record<string, Layer>> = {
-  [OPEN_THEMES]: 'themes', [OPEN_WORDS]: 'words', [OPEN_STATISTICS]: 'statistics', [OPEN_CLIPS]: 'clips', [OPEN_LANGUAGES]: 'languages', [BACK_TO_SETTINGS]: 'settings',
+  [OPEN_THEMES]: 'themes', [OPEN_WORDS]: 'words', [OPEN_STATISTICS]: 'statistics', [OPEN_CLIPS]: 'clips', [OPEN_PHRASES]: 'phrases', [OPEN_LANGUAGES]: 'languages', [BACK_TO_SETTINGS]: 'settings',
   [BACK_TO_EMOJI]: 'emoji', [DONE]: 'letters',
 };
 const PASTE = 'Paste';
@@ -184,6 +186,22 @@ const FLASH_MILLISECONDS = 1500;
 const CORRECTION_MILLISECONDS = 900;
 /** The width of a letter at the smallest size that is easy to read. */
 const NAME_LETTER_WIDTH = 7;
+
+/** Something the bar offers in the place of the options, with what a tap does. */
+interface Offer {
+  label: string;
+  use: () => void;
+}
+
+const SHOWN_OFFERS = 3;
+/** How often a sentence is sent before the bar offers to pin it. */
+const SENT_BEFORE_ASKING = 3;
+const PHRASE_LABEL_LENGTH = 16;
+const QUESTION_LABEL_LENGTH = 22;
+
+function labelsOf(offers: Offer[]): string[] {
+  return offers.map(({ label }) => label);
+}
 
 /** The options that fit in the bar, moved so that the chosen one is among them. */
 function shown({ words, index }: Options): Options {
@@ -211,8 +229,10 @@ export class Controller {
   private options: Options = NO_OPTIONS;
   /** The finished word whose options are in the bar, or null while the word is not written yet. */
   private drawnWord: Choice | null = null;
-  /** Words that may come next; they take the place of the options. */
-  private next: string[] = [];
+  /** Next words and phrases; they take the place of the options. */
+  private offers: Offer[] = [];
+  /** A sentence that the bar offers to pin. */
+  private asked: string | null = null;
   private notice = '';
   private isPeeking = false;
   private page: Page | null = null;
@@ -262,6 +282,7 @@ export class Controller {
     clips: () => this.clipBoxes(),
     characters: () => this.characterBoxes(),
     words: () => EMPTY,
+    phrases: () => EMPTY,
     statistics: () => EMPTY,
     languages: () => this.keysUnderPage(),
     start: () => EMPTY,
@@ -270,6 +291,7 @@ export class Controller {
     settings: () => settingsPage(this.settings, this.session.learnedWords().length, this.host.now(), this.texts, this.host.openApp !== undefined),
     statistics: () => statisticsPage(this.settings, this.session.learnedWords().length, this.host.now(), this.texts),
     words: () => wordsPage(this.session.learnedWords(), this.texts),
+    phrases: () => phrasesPage(this.settings.phrases, this.texts),
     languages: () => languagesPage(this.settings, this.texts),
     start: () => this.startPage(),
   };
@@ -282,7 +304,7 @@ export class Controller {
     back: () => this.host.edit(this.session.backspace()),
     shift: () => this.session.tapShift(),
     space: () => this.writeWord(() => this.session.swipeRight()),
-    layer: () => this.show(this.layer === 'letters' ? 'symbols' : 'letters'),
+    layer: () => this.show(this.showsLetters() ? 'symbols' : 'letters'),
     action: () => this.actions[this.settings.action](),
     clip: (key) => this.host.edit(this.session.insert(key.label)),
     character: (key) => this.pickCharacters(this.layout.keys.indexOf(key)),
@@ -300,12 +322,13 @@ export class Controller {
     [ADD_WORD]: () => this.startSpelling(),
     [SEARCH_EMOJI]: () => this.startSearch(),
     [OPEN_APP]: () => this.host.openApp?.(),
+    [PIN_TEXT]: () => this.pinText(),
   };
   private readonly actions: Record<ActionName, () => void> = {
     agent: () => { this.notice = this.texts.notices.agent; },
     enter: () => this.enter(),
     emoji: () => this.show('emoji'),
-    symbols: () => this.show(this.layer === 'letters' ? 'symbols' : 'letters'),
+    symbols: () => this.show(this.showsLetters() ? 'symbols' : 'letters'),
     undo: () => this.undo(),
     language: () => this.changeLanguage(),
     clipboard: () => this.show('clips'),
@@ -324,7 +347,7 @@ export class Controller {
   };
   private readonly holds: Partial<Record<KeyKind, () => void>> = {
     shift: () => this.toggleCorrection(),
-    back: () => { this.isPeeking = this.layer === 'letters'; },
+    back: () => { this.isPeeking = this.showsLetters(); },
     space: () => { this.notice = this.texts.notices.talk; },
     layer: () => this.show('settings'),
     action: () => this.show('settings'),
@@ -343,7 +366,7 @@ export class Controller {
     session.knowUses(this.settings.ownUses);
     this.shape = panelShape(settings, this.screen);
     this.layout = letterLayout(session.currentLanguage(), this.shape);
-    const canRaise = (at: Point): boolean => this.layer === 'letters' && this.keyUnder(at).kind === 'letter';
+    const canRaise = (at: Point): boolean => this.showsLetters() && this.keyUnder(at).kind === 'letter';
     this.gestures = new GestureReader(schedule, canRaise, (gesture) => this.onGesture(gesture));
   }
 
@@ -371,6 +394,9 @@ export class Controller {
     this.search = null;
     this.notice = '';
     this.correctionName = null;
+    // A message that was sent just before still counts, but the question belongs to its field.
+    this.countSent();
+    this.asked = null;
     this.drawOptions(NO_OPTIONS);
     if (layer === 'themes') this.themeGroup = groupOf(this.settings.theme);
     if (this.session.hasNewWords()) this.session.reload();
@@ -381,7 +407,6 @@ export class Controller {
   }
 
   down(id: number, x: number, y: number, time: number): void {
-    if (this.pageHeight() > 0) return;
     this.gestures.down(id, { x, y }, time);
   }
 
@@ -401,13 +426,15 @@ export class Controller {
   choose(row: string, option: number): void {
     this.feedback('other');
     const word = wordOf(row);
+    const phrase = phraseOf(row);
     const panel = PANELS[row];
     const first = startLanguageOf(row);
     const start = this.starts[row];
     if (word !== undefined) {
       this.session.forget(word);
       this.show('words');
-    } else if (panel !== undefined) this.open(panel);
+    } else if (phrase !== undefined) this.changeSettings({ ...this.settings, phrases: this.settings.phrases.filter((other) => other !== phrase) });
+    else if (panel !== undefined) this.open(panel);
     else if (first !== undefined) this.startIn(first);
     else if (start !== undefined) start();
     else this.changeSettings(changed(this.settings, row, option) ?? this.settings);
@@ -512,7 +539,7 @@ export class Controller {
 
   /** What a bar for suggestions says while the keyboard cannot correct and has no choice of words to show. */
   private idleNotice({ words }: Options): string {
-    if (this.settings.bar !== 'suggestions' || this.search !== null || this.layer !== 'letters') return '';
+    if (this.settings.bar !== 'suggestions' || this.search !== null || !this.showsLetters()) return '';
     const isIdle = words.length === 0 || (words.length === 1 && this.session.finished() !== null);
     return isIdle && this.session.lacksWords() ? this.missingNotice() : '';
   }
@@ -617,7 +644,7 @@ export class Controller {
   /** Passwords show no pop-ups, because people nearby can read them. */
   private popUp(): PopUp | null {
     const key = this.pressed;
-    if (key?.kind !== 'letter' || this.layer !== 'letters' || !this.settings.popUps || this.session.isPrivate()) return null;
+    if (key?.kind !== 'letter' || !this.showsLetters() || !this.settings.popUps || this.session.isPrivate()) return null;
     const unit = this.keysWidth() / this.layout.columns;
     const width = Math.max(POP_UP_WIDTH, key.w * unit);
     const middle = this.keysLeft() + (key.x + key.w / 2) * unit;
@@ -640,13 +667,17 @@ export class Controller {
     if (this.search !== null) return { words: this.search.found.map((emoji) => toned(emoji, this.settings.skinTone)), index: -1 };
     if (this.mark !== null) return { words: MARKS, index: this.mark };
     if (this.showsShortcutBar()) return { words: this.barShortcuts().map(([, shortcut]) => shortcutLabel(shortcut, this.texts)), index: -1 };
-    if (this.showsNext()) return { words: this.next, index: -1 };
-    return this.settings.bar === 'suggestions' && this.showsBar() ? this.named(shown(this.options)) : NO_OPTIONS;
+    if (this.showsOffers()) return { words: labelsOf(this.offers), index: -1 };
+    return this.showsWords() ? this.named(shown(this.options)) : NO_OPTIONS;
   }
 
   /** The name of a correction goes first. */
-  private showsNext(): boolean {
-    return this.next.length > 0 && this.correctionName === null && this.settings.bar === 'suggestions' && this.showsBar();
+  private showsOffers(): boolean {
+    return this.offers.length > 0 && this.correctionName === null && this.showsWords();
+  }
+
+  private showsWords(): boolean {
+    return this.settings.bar === 'suggestions' && this.writesText();
   }
 
   /** The name of a correction stands in the place of its word, so that a tap can still choose the others. */
@@ -657,7 +688,7 @@ export class Controller {
   }
 
   private showsShortcutBar(): boolean {
-    return this.settings.bar === 'shortcuts' && this.showsBar() && this.mark === null;
+    return this.settings.bar === 'shortcuts' && this.writesText() && this.mark === null;
   }
 
   /** Undo and the user's texts first, because the edit actions are easy to remember. */
@@ -669,7 +700,7 @@ export class Controller {
 
   /** A tap on the bar: writes the suggestion or uses the shortcut that is drawn there, after the keys touched before. */
   tapBar(index: number): void {
-    if (this.spelling !== null || this.assigning !== null || this.mark !== null || this.pageHeight() > 0) return;
+    if (this.spelling !== null || this.assigning !== null || this.mark !== null) return;
     const use = this.drawnInBar(index);
     this.gestures.completeOpen();
     this.writeHeldLetter();
@@ -686,11 +717,8 @@ export class Controller {
       const shortcut = this.barShortcuts()[index]?.[1];
       return () => this.useShortcut(shortcut);
     }
-    if (this.showsNext()) {
-      const next = this.next[index];
-      return () => this.writeWord(() => this.session.writeNext(next));
-    }
-    return this.drawnOption(index);
+    const offer = this.offers[index];
+    return this.showsOffers() ? () => offer?.use() : this.drawnOption(index);
   }
 
   private drawnOption(index: number): () => void {
@@ -715,24 +743,81 @@ export class Controller {
       this.cancelRank = this.schedule(() => this.rank(), SEARCH_MILLISECONDS);
       return;
     }
-    const [options, next] = [this.session.options(), this.session.nextWords()];
-    const isSame = options.index === this.options.index && options.words.join(' ') === this.options.words.join(' ') && next.join(' ') === this.next.join(' ');
+    this.countSent();
+    const [options, offers] = [this.session.options(), this.findOffers()];
+    const isSame = options.index === this.options.index && options.words.join(' ') === this.options.words.join(' ')
+      && labelsOf(offers).join('\n') === labelsOf(this.offers).join('\n');
     this.drawOptions(options);
-    this.next = next;
+    this.offers = offers;
     if (!isSame) this.refresh();
+  }
+
+  /** Counts a sentence that was sent, and asks once whether to pin it. */
+  private countSent(): void {
+    const sent = this.session.takeSent();
+    const { pinsPhrases, phrases } = this.settings;
+    if (sent === null || !pinsPhrases || !canCount(sent) || hasPhrase(phrases, sent)) return;
+    const hash = hashOf(sent.toLowerCase());
+    const sentences = withPair(this.settings.sentences, hash);
+    this.settings = { ...this.settings, sentences };
+    if (timesOf(sentences, hash) >= SENT_BEFORE_ASKING && !hasMost(sentences, hash)) this.asked = sent;
+  }
+
+  /** What the bar offers now, the most useful first. */
+  private findOffers(): Offer[] {
+    const next = this.session.nextWords().map((word): Offer => ({ label: word, use: () => this.writeWord(() => this.session.writeNext(word)) }));
+    const text = this.settings.pinsPhrases ? this.session.wholeText() : null;
+    if (text !== '') this.asked = null;
+    if (text === null) return next;
+    if (text === '') return this.asked === null ? [...this.pinned(), ...next].slice(0, SHOWN_OFFERS) : this.question(this.asked);
+    const stops = this.settings.phrases.map((phrase) => stopsOf(phrase, text)).find(([first]) => first !== undefined);
+    return stops === undefined ? next : stops.map((stop) => this.phraseOffer(stop.label, stop.text, text));
+  }
+
+  private pinned(): Offer[] {
+    return this.settings.phrases.map((phrase) => this.phraseOffer(shorten(phrase, PHRASE_LABEL_LENGTH), phrase, ''));
+  }
+
+  private phraseOffer(label: string, phrase: string, beginning: string): Offer {
+    return { label, use: () => this.host.edit(this.session.writePhrase(phrase, beginning)) };
+  }
+
+  private question(sentence: string): Offer[] {
+    const { ask, refuse } = this.texts.phrases;
+    // A question that is drawn is not asked again.
+    if (this.showsWords()) this.settings = { ...this.settings, sentences: withMost(this.settings.sentences, hashOf(sentence.toLowerCase())) };
+    return [
+      { label: filled(ask, shorten(sentence, QUESTION_LABEL_LENGTH)), use: () => this.pin(sentence) },
+      { label: refuse, use: () => { this.asked = null; } },
+    ];
+  }
+
+  private pin(phrase: string): void {
+    this.asked = null;
+    this.changeSettings({ ...this.settings, phrases: withPhrase(this.settings.phrases, phrase) });
+    this.flash(filled(this.texts.notices.pinned, shorten(phrase, QUESTION_LABEL_LENGTH)), FLASH_MILLISECONDS);
+  }
+
+  /** Pins the text before the cursor. */
+  private pinText(): void {
+    const text = this.session.wholeText();
+    this.show('letters');
+    if (text !== null && isPhrase(text.trim())) this.pin(text.trim());
+    else this.flash(this.texts.notices.writePhrase, FLASH_MILLISECONDS);
   }
 
   private drawOptions(options: Options): void {
     this.options = options;
-    this.next = [];
+    this.offers = [];
     this.drawnWord = this.session.finished();
   }
 
   private hasActionInBar(): boolean {
-    return !this.settings.bottomRow && this.settings.barAction && this.search === null && this.showsBar();
+    return !this.settings.bottomRow && this.settings.barAction && this.search === null && this.writesText();
   }
 
-  private showsBar(): boolean {
+  /** True while the keys write into the text field, also below a page. */
+  private writesText(): boolean {
     return TYPING_LAYERS.includes(this.layer) || this.pageHeight() > 0;
   }
 
@@ -796,6 +881,8 @@ export class Controller {
     else this.emoji ??= this.emojiPanel();
     const notice = this.notices[layer]?.();
     if (notice !== undefined) this.notice = notice;
+    // A page moves or covers the keys under fingers that are still down.
+    if (this.page !== null) this.dropTouches();
   }
 
   /** A panel is at least as high as the letters, so that opening a short one does not move the keyboard. */
@@ -886,7 +973,7 @@ export class Controller {
 
   /** Where a touch was meant, once the keyboard knows this person's aim. */
   private meant(at: Point): Point {
-    if (this.layer !== 'letters' || !this.settings.learnsTouch) return at;
+    if (!this.showsLetters() || !this.settings.learnsTouch) return at;
     return meantPoint(this.settings.touch, at, (point) => keyAt(this.layout, point).label);
   }
 
@@ -894,7 +981,7 @@ export class Controller {
   private touchedKey(point: Point): Key {
     if (this.isOnAction(point)) return ACTION_KEY;
     const at = this.meant(this.unitPoint(point));
-    const isTyping = this.layer === 'letters' && this.assigning === null && !this.isComposing() && this.settings.touchZones && !this.session.isPrivate();
+    const isTyping = this.showsLetters() && this.assigning === null && !this.isComposing() && this.settings.touchZones && !this.session.isPrivate();
     return isTyping ? aimedKey(this.layout, at, this.session.nextLetters(), this.session.isFinished()) : keyAt(this.layout, at);
   }
 
@@ -905,9 +992,9 @@ export class Controller {
     return !this.layout.keys.some((key) => x >= key.x && x <= key.x + key.w && y >= key.y && y <= key.y + 1);
   }
 
-  /** False while a page covers the keys or stands above them. */
+  /** False while a page covers the keys. */
   private takesTouches(): boolean {
-    return this.layout.keys.length > 0 && this.pageHeight() === 0;
+    return this.layout !== EMPTY;
   }
 
   private onGesture(gesture: Gesture): void {
@@ -998,7 +1085,7 @@ export class Controller {
 
   /** Symbols get no shortcuts, because swipes on them mean other things. */
   private chooseKeyByTap(key: Key, at: Point, text: string): void {
-    if (key.kind === 'letter' && this.layer === 'letters') this.assign(key.label, text);
+    if (key.kind === 'letter' && this.showsLetters()) this.assign(key.label, text);
     if (key.kind === 'back') this.assigning = null;
     if (key.kind === 'layer' || (key.kind === 'action' && KEEPS_TEXT.includes(this.settings.action))) this.taps[key.kind](key, at);
   }
@@ -1058,7 +1145,7 @@ export class Controller {
         this.spellBack(word);
         return;
       case 'layer':
-        this.show(this.layer === 'letters' ? 'symbols' : 'letters');
+        this.show(this.showsLetters() ? 'symbols' : 'letters');
         return;
       case 'space':
         this.endSpelling(true);
@@ -1142,7 +1229,7 @@ export class Controller {
   }
 
   private hold(key: Key): void {
-    const shortcut = key.kind === 'letter' && this.layer === 'letters' ? this.settings.shortcuts[key.label] : undefined;
+    const shortcut = this.showsLetters() ? this.settings.shortcuts[key.label] : undefined;
     this.isShortcutHeld = this.settings.holdsShortcut && shortcut !== undefined;
     if (this.isShortcutHeld) this.useShortcut(shortcut);
     else this.holds[key.kind]?.();
@@ -1151,14 +1238,14 @@ export class Controller {
 
   /** There is no capital ß at the start of a word. */
   private otherLetter(letter: string): string | null {
-    if (this.layer !== 'letters') return null;
+    if (!this.showsLetters()) return null;
     const other = LANGUAGES[this.session.currentLanguage()].heldLetters[letter] ?? null;
     return other === 'ß' && this.looksUpper() ? null : other;
   }
 
   /** A swipe to the left that goes on deletes further words; going back brings them back. */
   private sweep(key: Key, steps: number): void {
-    if (!TYPING_LAYERS.includes(this.layer) || !SWEPT.includes(key.kind)) return;
+    if (!this.writesText() || !SWEPT.includes(key.kind)) return;
     const before = this.swept;
     if (steps > 0) this.sweepOn(steps);
     else this.sweepBack(-steps);
@@ -1238,7 +1325,7 @@ export class Controller {
     this.swept = 0;
     this.pressed = key;
     this.correctionName = null;
-    if (TYPING_LAYERS.includes(this.layer)) this.notice = '';
+    if (this.writesText()) this.notice = '';
   }
 
   /** True for a point beside keys that were moved to one side. */
@@ -1311,7 +1398,7 @@ export class Controller {
   }
 
   private swipe(key: Key, direction: Direction): void {
-    if (TYPING_LAYERS.includes(this.layer)) this.swipes[key.kind]?.(key, direction);
+    if (this.writesText()) this.swipes[key.kind]?.(key, direction);
     else this.swipePanel(key, direction);
   }
 
@@ -1337,7 +1424,7 @@ export class Controller {
           this.show('characters');
           return;
         }
-        this.useShortcut(this.layer === 'letters' ? this.settings.shortcuts[key.label] : undefined);
+        this.useShortcut(this.showsLetters() ? this.settings.shortcuts[key.label] : undefined);
     }
   }
 
@@ -1426,7 +1513,7 @@ export class Controller {
     const chosen = chosenLanguages(this.settings.letters);
     const next = chosen.indexOf(this.settings.language) + 1;
     this.changeSettings({ ...this.settings, language: chosen[next % chosen.length] });
-    this.show('letters');
+    if (!this.showsLetters()) this.show('letters');
     this.askAgain(this.session.currentLanguage());
   }
 

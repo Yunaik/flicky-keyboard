@@ -108,7 +108,7 @@ struct BrainTests {
     func aSwipeDeletesALetterWithAllItsMarks(language: String, letters: String, letter: String) throws {
         let typist = try Typist(settings: #"{"language":"\#(language)","letters":{"\#(language)":"\#(letters)"}}"#)
         typist.field.text = letter + letter
-        typist.brain.sync(letter + letter)
+        typist.brain.sync(letter + letter, hasOther: false)
         try typist.touch("space", dx: -60)
         #expect(typist.field.text == letter)
     }
@@ -287,6 +287,14 @@ struct PartTests {
         #expect(deletions(units: 3, before: "one", hasSelection: true, isReplacing: false) == 1)
         #expect(deletions(units: 3, before: "one", hasSelection: true, isReplacing: true) == 4)
         #expect(deletions(units: 0, before: "one", hasSelection: true, isReplacing: true) == 0)
+    }
+
+    @Test(arguments: [
+        ("See you", nil, nil, true, false), (nil, nil, nil, false, false), ("", "", "", false, false),
+        ("See", nil, " you", true, true), ("See ", "you", nil, true, true), (nil, "See you", nil, true, true), (nil, nil, nil, true, true),
+    ] as [(String?, String?, String?, Bool, Bool)])
+    func seesTextBesideTheOneBeforeTheCursor(before: String?, selected: String?, after: String?, hasText: Bool, expected: Bool) {
+        #expect(hasOtherText(before: before, selected: selected, after: after, hasText: hasText) == expected)
     }
 
     @Test func readsColours() {

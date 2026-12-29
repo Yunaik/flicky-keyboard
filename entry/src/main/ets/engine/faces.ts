@@ -57,7 +57,8 @@ const PANEL_KINDS: KeyKind[] = [...BOXES, 'clip', 'paste', 'character'];
 /** How much of the letter colour fills a box in themes without key shapes. */
 const BOX_FILL = 0.1;
 
-function shorten(text: string, length: number): string {
+/** A text on one line, cut after so many characters. */
+export function shorten(text: string, length: number): string {
   const letters = graphemes(text.replace(/\s+/g, ' '));
   return letters.length > length ? `${letters.slice(0, length - 1).join('')}…` : letters.join('');
 }

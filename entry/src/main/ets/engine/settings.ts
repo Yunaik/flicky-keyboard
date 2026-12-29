@@ -97,6 +97,12 @@ export interface Settings extends Look, Habits {
   ownPairs: OwnPair[];
   /** How often the user kept words that the keyboard did not know. */
   ownUses: OwnPair[];
+  /** Offers phrases that the user pinned, and to pin a sentence that is sent often. */
+  pinsPhrases: boolean;
+  /** Pinned phrases, newest first. */
+  phrases: string[];
+  /** The hashes of sentences that were sent, and how often. */
+  sentences: OwnPair[];
 }
 
 export interface Screen {
@@ -202,6 +208,9 @@ export function defaultSettings(): Settings {
     days: [],
     ownPairs: [],
     ownUses: [],
+    pinsPhrases: false,
+    phrases: [],
+    sentences: [],
   };
 }
 
