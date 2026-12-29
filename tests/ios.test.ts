@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import type { View } from '../entry/src/main/ets/engine/controller';
 import { isBundled } from '../entry/src/main/ets/engine/downloads';
+import { hashOf } from '../entry/src/main/ets/engine/ownPairs';
 import type { Keyboard, Phone } from '../bridge/bridge';
 import { wholeContext } from '../bridge/bridge';
 import { bundle } from '../scripts/bundle';
@@ -154,6 +155,29 @@ test('words that are kept while Learn words is off leave no count when it is tur
   phone.type('a');
   phone.keyboard.choose('learnsWords', 1);
   assert.deepEqual([JSON.parse(phone.kept.settings).learnsWords, JSON.parse(phone.kept.settings).ownUses], [true, []]);
+});
+
+test('the word before Learn words is turned on leaves no count, and the next one does', () => {
+  const phone = new FakePhone('{"learnsWords":false}');
+  phone.type('zorgblat');
+  phone.touch('g', 0, -45);
+  phone.keyboard.choose('learnsWords', 1);
+  phone.keyboard.stop();
+  assert.deepEqual(JSON.parse(phone.kept.settings).ownUses, []);
+  phone.keyboard.choose('done', 0);
+  phone.type('flimsoid');
+  phone.touch('g', 0, -45);
+  phone.keyboard.stop();
+  assert.deepEqual(JSON.parse(phone.kept.settings).ownUses, [[hashOf('flimsoid'), 1]]);
+});
+
+test('a kept word counts also when another setting changes before the next word', () => {
+  const phone = new FakePhone();
+  phone.type('zorgblat');
+  phone.touch('g', 0, -45);
+  phone.keyboard.choose('popUps', 0);
+  phone.keyboard.stop();
+  assert.deepEqual(JSON.parse(phone.kept.settings).ownUses, [[hashOf('zorgblat'), 1]]);
 });
 
 for (const end of [[], ['a', 'back'], ['back']]) test(`a word that is forgotten with a tap and then ${JSON.stringify(end)} is learned when it is kept twice more`, () => {

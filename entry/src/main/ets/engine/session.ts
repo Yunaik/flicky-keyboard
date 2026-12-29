@@ -387,6 +387,8 @@ export class Session {
   setHabits({ corrects, capitalizes, learnsWords, readsPrevious, suggestsNext }: Habits): void {
     if (suggestsNext !== this.habits.suggestsNext) this.lastUnpaired = this.lastId;
     if (!learnsWords && this.habits.learnsWords) this.uses = [];
+    // Words that were written while words were not learned never count.
+    if (learnsWords && !this.habits.learnsWords) this.written.forEach(({ id }) => this.kept.add(id));
     this.habits = { corrects, capitalizes, learnsWords, readsPrevious, suggestsNext };
     this.ready = null;
     if (!suggestsNext) this.forgetPairs();
