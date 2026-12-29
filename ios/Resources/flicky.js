@@ -2321,8 +2321,8 @@ class Session {
   /** before is all the text before the cursor, back to the start of the field. */
           isWhole = false;
           ready                                                                     = null;
-  /** The cursor is before all the text of a field that is not empty. */
-          isAtStart = false;
+  /** The app says that the field has text, perhaps only after the cursor. */
+          fieldHasText = false;
   /** The text of a field that the app has emptied, until the controller takes it. */
           sent                = null;
   constructor(engine              , library         , learned          , memory        ) {
@@ -2377,11 +2377,11 @@ class Session {
       this.before = actual;
       this.isLost = false;
     } else {
-      if (this.isWhole && before.length === 0 && hasText !== true && !this.isPrivate()) this.sent = this.before.trim();
+      if (before.length === 0 && hasText !== true) this.keepSent();
       this.start(actual, this.rules);
     }
     this.isWhole = before.length < CONTEXT_LENGTH;
-    this.isAtStart = before.length === 0 && hasText === true;
+    this.fieldHasText = hasText === true;
     this.gone = '';
   }
   /** Takes the text that came into view because all the known text was deleted; undo stays possible. */
@@ -2392,6 +2392,10 @@ class Session {
     this.origin -= this.before.length;
     this.gone = '';
   }
+  /** Remembers the text of a field that the app empties now. */
+          keepSent()       {
+    if (this.isWhole && !this.isPrivate()) this.sent = this.before.trim();
+  }
   /** The text that was in the field when the app emptied it, as after sending a message; only once, or null. */
   takeSent()                {
     const { sent } = this;
@@ -2400,7 +2404,7 @@ class Session {
   }
   /** All the text before the cursor, or null when it is private, its start is unknown or other text follows an empty one. */
   wholeText()                {
-    const isPlace = this.isWhole && !this.isPrivate() && !(this.isAtStart && this.before.length === 0);
+    const isPlace = this.isWhole && !this.isPrivate() && !(this.fieldHasText && this.before.length === 0);
     return isPlace ? this.before : null;
   }
   /** Writes a phrase in the place of its beginning, unless the text has changed since the phrase was offered. */
@@ -3798,7 +3802,7 @@ class Controller {
     if (text === null) return next;
     if (text === '') return this.asked === null ? [...this.pinned(), ...next].slice(0, SHOWN_OFFERS) : this.question(this.asked);
     const stops = this.settings.phrases.map((phrase) => stopsOf(phrase, text)).find(([first]) => first !== undefined);
-    return stops?.map((stop) => this.phraseOffer(stop.label, stop.text, text)) ?? next;
+    return stops === undefined ? next : stops.map((stop) => this.phraseOffer(stop.label, stop.text, text));
   }
           pinned()          {
     return this.settings.phrases.map((phrase) => this.phraseOffer(shorten(phrase, PHRASE_LABEL_LENGTH), phrase, ''));

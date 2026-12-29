@@ -236,8 +236,8 @@ export class Session {
   /** before is all the text before the cursor, back to the start of the field. */
   private isWhole = false;
   private ready: { word: string; previous: string | null; options: Options } | null = null;
-  /** The cursor is before all the text of a field that is not empty. */
-  private isAtStart = false;
+  /** The app says that the field has text, perhaps only after the cursor. */
+  private fieldHasText = false;
   /** The text of a field that the app has emptied, until the controller takes it. */
   private sent: string | null = null;
 
@@ -298,11 +298,11 @@ export class Session {
       this.before = actual;
       this.isLost = false;
     } else {
-      if (this.isWhole && before.length === 0 && hasText !== true && !this.isPrivate()) this.sent = this.before.trim();
+      if (before.length === 0 && hasText !== true) this.keepSent();
       this.start(actual, this.rules);
     }
     this.isWhole = before.length < CONTEXT_LENGTH;
-    this.isAtStart = before.length === 0 && hasText === true;
+    this.fieldHasText = hasText === true;
     this.gone = '';
   }
 
@@ -315,6 +315,11 @@ export class Session {
     this.gone = '';
   }
 
+  /** Remembers the text of a field that the app empties now. */
+  private keepSent(): void {
+    if (this.isWhole && !this.isPrivate()) this.sent = this.before.trim();
+  }
+
   /** The text that was in the field when the app emptied it, as after sending a message; only once, or null. */
   takeSent(): string | null {
     const { sent } = this;
@@ -324,7 +329,7 @@ export class Session {
 
   /** All the text before the cursor, or null when it is private, its start is unknown or other text follows an empty one. */
   wholeText(): string | null {
-    const isPlace = this.isWhole && !this.isPrivate() && !(this.isAtStart && this.before.length === 0);
+    const isPlace = this.isWhole && !this.isPrivate() && !(this.fieldHasText && this.before.length === 0);
     return isPlace ? this.before : null;
   }
 

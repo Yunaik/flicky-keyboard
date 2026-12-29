@@ -766,7 +766,7 @@ export class Controller {
     if (text === null) return next;
     if (text === '') return this.asked === null ? [...this.pinned(), ...next].slice(0, SHOWN_OFFERS) : this.question(this.asked);
     const stops = this.settings.phrases.map((phrase) => stopsOf(phrase, text)).find(([first]) => first !== undefined);
-    return stops?.map((stop) => this.phraseOffer(stop.label, stop.text, text)) ?? next;
+    return stops === undefined ? next : stops.map((stop) => this.phraseOffer(stop.label, stop.text, text));
   }
 
   private pinned(): Offer[] {
