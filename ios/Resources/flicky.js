@@ -85,6 +85,7 @@ class GestureReader {
           startTimer(finger        , type                  )       {
     finger.cancelTimer = this.schedule(() => {
       this.openFingers().filter((other) => other !== finger).forEach((other) => this.complete(other));
+      if (!this.isDown(finger)) return;
       finger.state = type === 'hold' ? 'holding' : 'finished';
       this.emit({ type, at: finger.start });
     }, this.feel.holdMilliseconds);
@@ -4265,7 +4266,7 @@ class Controller {
     const chosen = chosenLanguages(this.settings.letters);
     const next = chosen.indexOf(this.settings.language) + 1;
     this.changeSettings({ ...this.settings, language: chosen[next % chosen.length] });
-    this.show('letters');
+    if (!this.showsLetters()) this.show('letters');
     this.askAgain(this.session.currentLanguage());
   }
           swipeLayer(direction           )       {

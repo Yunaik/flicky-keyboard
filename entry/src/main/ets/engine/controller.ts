@@ -1409,7 +1409,7 @@ export class Controller {
     const chosen = chosenLanguages(this.settings.letters);
     const next = chosen.indexOf(this.settings.language) + 1;
     this.changeSettings({ ...this.settings, language: chosen[next % chosen.length] });
-    this.show('letters');
+    if (!this.showsLetters()) this.show('letters');
     this.askAgain(this.session.currentLanguage());
   }
 

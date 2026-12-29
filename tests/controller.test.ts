@@ -2507,6 +2507,37 @@ test('a held letter uses its shortcut below the settings when the user wants tha
   assert.deepEqual([calls, text], [['selectAll'], '']);
 });
 
+for (const [name, dy] of [['held', 0], ['swiped up and held', -40]] as const) {
+  test(`a letter that is ${name} while the action key opens the settings leaves nothing behind`, () => {
+    keysUnderPage = true;
+    start({ ...defaultSettings(), language: 'de', letters: { de: 'qwertz' }, action: 'settings' });
+    keysUnderPage = false;
+    const [x, y] = place('a');
+    press(0, [x, y]);
+    if (dy !== 0) controller.move(0, x, y + dy);
+    advance(5);
+    press(1, place('action'));
+    advance(1000);
+    controller.up(0);
+    controller.up(1);
+    advance(1000);
+    assert.deepEqual([text, view.page?.title], ['', 'Settings']);
+    tap('b');
+    assert.equal(text, 'B');
+  });
+}
+
+test('a swipe to the next language below the settings leaves them open', () => {
+  keysUnderPage = true;
+  start(withGerman());
+  keysUnderPage = false;
+  controller.open('settings');
+  swipe('shift', 0, -40);
+  assert.deepEqual([saved.language, view.page?.title], ['de', 'Settings']);
+  tap('z');
+  assert.equal(text, 'Z');
+});
+
 test('settings of the bar show at once below the settings', () => {
   startWithKeysUnderPage(PHONE);
   type('hwllo');
