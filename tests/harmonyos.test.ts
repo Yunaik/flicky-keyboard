@@ -80,6 +80,17 @@ test('touches write corrected text into the app', async () => {
   assert.equal(client.text, '');
 });
 
+test('the settings field of the app opens the settings, and the keys below them write into it', async () => {
+  const client = new TextClient(ime.PATTERN_TEXT, ime.ENTER_KEY_TYPE_PREVIOUS);
+  client.attribute = { ...client.attribute, bundleName: 'app.flicky.keyboard' };
+  send('inputStart', keyboard, client);
+  await settle();
+  assert.equal(view.page?.title, 'Settings');
+  await type('hwllo');
+  await touch('g', 60);
+  assert.deepEqual([client.text, view.page?.title], ['Hello ', 'Settings']);
+});
+
 test('text and capitals continue what the field already has', async () => {
   const client = new TextClient(ime.PATTERN_TEXT, ime.ENTER_KEY_TYPE_NEWLINE);
   client.text = 'I like hwll';

@@ -2390,15 +2390,152 @@ test('settings cover the keys on a screen without room, in other pages, and in a
   assert.deepEqual([view.pageHeight, view.layout.keys], [0, []]);
 });
 
-test('touches on the keys and the bar below the settings write nothing and leave the settings open', () => {
-  startWithKeysUnderPage(PHONE);
-  type('hwllo');
-  const before = text;
+for (const layer of ['settings', 'languages'] as const) {
+  test(`the keys below the ${layer} write, correct and delete, and the page stays open`, () => {
+    startWithKeysUnderPage(PHONE);
+    controller.open(layer);
+    const { page } = view;
+    tap(...'hwllo');
+    assert.equal(text, 'Hwllo');
+    swipe('g', 60, 0);
+    assert.equal(text, 'Hello ');
+    tap(...'wrold');
+    swipe('g', 60, 0);
+    assert.equal(text, 'Hello world ');
+    swipe('g', -60, 0);
+    tap('back');
+    assert.deepEqual([text, view.page?.title], ['Hello', page?.title]);
+  });
+}
+
+test('below the settings a pressed letter pops up, a held one gives its other letter, and shortcuts work', () => {
+  keysUnderPage = true;
+  start({ ...defaultSettings(), language: 'de', letters: { de: 'qwertz' } });
+  keysUnderPage = false;
   controller.open('settings');
-  const { page } = view;
-  tap('h', 'back', 'layer');
-  controller.tapBar(1);
-  assert.deepEqual([text, view.page?.title], [before, page?.title]);
+  press(0, place('a'));
+  assert.equal(view.popUp?.label, 'A');
+  advance(400);
+  controller.up(0);
+  assert.equal(text, 'Ä');
+  swipe('a', 0, 40);
+  assert.deepEqual(calls, ['selectAll']);
+  assert.equal(view.page?.title, 'Settings');
+});
+
+test('a tap on the bar below the settings writes the suggestion', () => {
+  startWithKeysUnderPage(PHONE);
+  controller.open('settings');
+  tap(...'hwllo');
+  controller.tapBar(view.options.words.indexOf('Hello'));
+  assert.deepEqual([text.trim(), view.page?.title], ['Hello', 'Settings']);
+});
+
+test('the 123 key below the settings opens the symbols in one tap', () => {
+  startWithKeysUnderPage(PHONE);
+  controller.open('settings');
+  tap('layer');
+  assert.deepEqual([view.page, view.layout.keys.some(({ label }) => label === '7')], [null, true]);
+});
+
+test('a finger that is down while a setting changes the size of the keys writes nothing', () => {
+  startWithKeysUnderPage(PHONE);
+  controller.open('settings');
+  press(0, place('g'));
+  choose('Number row', 'on');
+  controller.up(0);
+  assert.deepEqual([text, view.pressed], ['', null]);
+  tap('g');
+  assert.equal(text, 'G');
+});
+
+test('a letter that is down while another finger opens the symbols still takes effect', () => {
+  press(0, place('layer'));
+  advance(5);
+  press(1, place('g'));
+  controller.up(0);
+  assert.match(labels(), /7/);
+  controller.up(1);
+  assert.equal(text.length, 1);
+});
+
+test('a swipe up on backspace takes effect before the finger lifts', () => {
+  const [x, y] = place('back');
+  press(0, [x, y]);
+  controller.move(0, x, y - 40);
+  assert.deepEqual(calls, ['enter']);
+  controller.up(0);
+});
+
+test('a swipe on a digit changes nothing, also below the settings', () => {
+  startWithKeysUnderPage(PHONE);
+  controller.open('settings');
+  choose('Number row', 'on');
+  swipe('5', 60, 0);
+  assert.deepEqual([text, calls], ['', []]);
+});
+
+test('a finger that stays down after a swipe left below the settings deletes more words', () => {
+  startWithKeysUnderPage(PHONE);
+  controller.open('settings');
+  type('one', 'two', 'three');
+  const [x, y] = place('l');
+  press(0, [x, y]);
+  controller.move(0, x - 60, y);
+  advance(3000);
+  controller.up(0);
+  assert.deepEqual([text, view.page?.title], ['', 'Settings']);
+});
+
+test('a swipe left on the 123 key deletes no words, however long the finger stays', () => {
+  type('hello', 'world');
+  const [x, y] = place('layer');
+  press(0, [x, y]);
+  controller.move(0, x - 60, y);
+  advance(3000);
+  controller.up(0);
+  assert.equal(text, 'Hello world ');
+});
+
+test('a held letter uses its shortcut below the settings when the user wants that', () => {
+  keysUnderPage = true;
+  start({ ...defaultSettings(), holdsShortcut: true });
+  keysUnderPage = false;
+  controller.open('settings');
+  hold('a');
+  controller.up(0);
+  assert.deepEqual([calls, text], [['selectAll'], '']);
+});
+
+for (const [name, dy] of [['held', 0], ['swiped up and held', -40]] as const) {
+  test(`a letter that is ${name} while the action key opens the settings leaves nothing behind`, () => {
+    keysUnderPage = true;
+    start({ ...defaultSettings(), language: 'de', letters: { de: 'qwertz' }, action: 'settings' });
+    keysUnderPage = false;
+    const [x, y] = place('a');
+    press(0, [x, y]);
+    if (dy !== 0) controller.move(0, x, y + dy);
+    advance(5);
+    press(1, place('action'));
+    advance(1000);
+    controller.up(0);
+    controller.up(1);
+    advance(1000);
+    assert.deepEqual([text, view.page?.title], ['', 'Settings']);
+    tap('b');
+    assert.equal(text, 'B');
+  });
+}
+
+test('a swipe to the next language below the settings leaves them open', () => {
+  keysUnderPage = true;
+  start(withGerman());
+  keysUnderPage = false;
+  controller.open('settings');
+  swipe('shift', 0, -40);
+  assert.deepEqual([saved.language, view.page?.title], ['de', 'Settings']);
+  tap('z');
+  assert.equal(text, 'Z');
 });
 
 test('settings of the bar show at once below the settings', () => {

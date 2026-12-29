@@ -143,6 +143,7 @@ export class GestureReader {
   private startTimer(finger: Finger, type: 'hold' | 'raise'): void {
     finger.cancelTimer = this.schedule(() => {
       this.openFingers().filter((other) => other !== finger).forEach((other) => this.complete(other));
+      if (!this.isDown(finger)) return;
       finger.state = type === 'hold' ? 'holding' : 'finished';
       this.emit({ type, at: finger.start });
     }, this.feel.holdMilliseconds);
