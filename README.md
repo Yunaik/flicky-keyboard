@@ -2,7 +2,7 @@
 
 <p align="center">An open source keyboard for Android, iPhone and HarmonyOS that corrects rough typing with a swipe.</p>
 
-<p align="center"><img src="docs/banner.svg" width="100%" alt="Flicky Keyboard. Swipe to correct rough typing. A key for your own AI agent."></p>
+<p align="center"><img src="docs/banner.svg" width="100%" alt="Flicky Keyboard. Swipe to correct rough typing. A key for your own AI agent. Swipe left deletes a word, swipe right fixes the word."></p>
 
 <p align="center">
   <a href="https://github.com/Yunaik/flicky-keyboard/actions/workflows/ci.yml"><img src="https://github.com/Yunaik/flicky-keyboard/actions/workflows/ci.yml/badge.svg" alt="Tests"></a>
