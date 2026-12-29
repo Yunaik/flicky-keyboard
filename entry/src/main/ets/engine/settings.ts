@@ -95,6 +95,12 @@ export interface Settings extends Look, Habits {
   days: Day[];
   /** What the session learned about the user's next words. */
   ownPairs: OwnPair[];
+  /** Offers phrases that the user pinned, and to pin a sentence that is sent often. */
+  pinsPhrases: boolean;
+  /** Pinned phrases, newest first. */
+  phrases: string[];
+  /** The hashes of sentences that were sent, and how often. */
+  sentences: OwnPair[];
 }
 
 export interface Screen {
@@ -199,6 +205,9 @@ export function defaultSettings(): Settings {
     counts: { letters: 0, words: 0, corrected: 0, deletedWords: 0, shortcuts: 0, emoji: 0 },
     days: [],
     ownPairs: [],
+    pinsPhrases: false,
+    phrases: [],
+    sentences: [],
   };
 }
 

@@ -774,6 +774,7 @@ const BOXES            = ['theme', 'group', 'setting'];
 const PANEL_KINDS            = [...BOXES, 'clip', 'paste', 'character'];
 /** How much of the letter colour fills a box in themes without key shapes. */
 const BOX_FILL = 0.1;
+/** A text on one line, cut after so many characters. */
 function shorten(text        , length        )         {
   const letters = graphemes(text.replace(/\s+/g, ' '));
   return letters.length > length ? `${letters.slice(0, length - 1).join('')}…` : letters.join('');
@@ -862,7 +863,7 @@ function facesOf(layout        , palette         , scene       )         {
     return { label, icon: ICONS[key.kind]?.(scene) ?? '', size: sizeOf(key.kind, label), ...colors };
   });
 }
-return { shortcutLabel, actionFace, facesOf };
+return { shorten, shortcutLabel, actionFace, facesOf };
 })();
 const part9 = (() => {
 /** The mean distance between touches and what they were meant for, in key sizes, and how many touches it is from. */
@@ -989,6 +990,65 @@ function kept                                  (make                            
 return { kept };
 })();
 const part13 = (() => {
+/** A place where a phrase can end: the word that is shown for it, and the phrase up to there. */
+const LONGEST_PHRASE = 80;
+const MOST_PHRASES = 20;
+const MOST_STOPS = 5;
+/** A phrase has at least two words on one line. */
+function isPhrase(text        )          {
+  return text.length <= LONGEST_PHRASE && /^\S+( +\S+)+$/.test(text);
+}
+/** Numbers and addresses may be secrets, so they are pinned only by hand. */
+function canCount(text        )          {
+  return isPhrase(text) && !/[\d@]|:\/\//.test(text);
+}
+/** Puts a phrase first; the oldest one leaves a full list. */
+function withPhrase(phrases          , phrase        )           {
+  return [phrase, ...phrases.filter((other) => other !== phrase)].slice(0, MOST_PHRASES);
+}
+/** True when a text has the first word of a phrase and the letters after it, whatever their capitals. */
+function begins(phrase        , text        )          {
+  return /\S\s/.test(text) && phrase.slice(0, text.length).toLowerCase() === text.toLowerCase();
+}
+/** Where a phrase can end after a text that begins it; the last place in a long list is the end of the phrase. */
+function stopsOf(phrase        , text        )         {
+  if (!begins(phrase, text)) return [];
+  const stops = [...phrase.matchAll(/\S+/g)].map(({ 0: label, index })       => ({ label, text: phrase.slice(0, index + label.length + 1) }));
+  const left = stops.filter((stop) => stop.text.trimEnd().length > text.length);
+  if (left.length <= MOST_STOPS) return left;
+  const last = left[left.length - 1];
+  return [...left.slice(0, MOST_STOPS - 1), { label: `… ${last.label}`, text: last.text }];
+}
+return { isPhrase, canCount, withPhrase, stopsOf };
+})();
+const part14 = (() => {
+/** The hash of two words that the user wrote one after the other, and how often. */
+const MOST_PAIRS = 1000;
+const MOST_TIMES = 255;
+/** The 32-bit FNV-1a hash of core/src/pairs.rs. */
+function hashOf(text        )         {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return hash >>> 0;
+}
+/** How often the user wrote a pair. */
+function timesOf(pairs           , hash        )         {
+  const known = pairs.find(([other]) => other === hash);
+  return known === undefined ? 0 : known[1];
+}
+/** Takes back one count of a pair; one without counts leaves the list. */
+function withoutPair(pairs           , hash        )            {
+  const lowered = pairs.map(([other, times])          => [other, other === hash ? times - 1 : times]);
+  return lowered.filter(([, times]) => times > 0);
+}
+/** Counts a pair and puts it last; the pair that was written the longest time ago leaves a full list. */
+function withPair(pairs           , hash        )            {
+  const times = Math.min(MOST_TIMES, timesOf(pairs, hash) + 1);
+  return [...pairs.filter(([other]) => other !== hash), [hash, times]           ].slice(-MOST_PAIRS);
+}
+return { hashOf, timesOf, withoutPair, withPair };
+})();
+const part15 = (() => {
 const { LANGUAGES } = part1;
 /** A key rectangle; one unit is a letter key wide in x and a row high in y. */
 /** The letters of one script. */
@@ -1183,7 +1243,7 @@ function letterKeyAt(layout        , point       , next                     )   
 }
 return { ARRANGEMENTS, arrangementsOf, letterLayout, symbolLayout, gridLayout, centerOf, keyAt, aimedKey, letterKeyAt };
 })();
-const part14 = (() => {
+const part16 = (() => {
 /** Written by scripts/build-emoji.ts from Unicode's emoji-test.txt. */
 const EMOJI_GROUPS               = [
   {
@@ -1231,11 +1291,11 @@ const EMOJI_GROUPS               = [
 const TONED              = new Set('👋 🤚 🖐️ ✋ 🖖 🫱 🫲 🫳 🫴 🫷 🫸 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 🫵 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦵 🦶 👂 🦻 👃 👶 🧒 👦 👧 🧑 👱 👨 🧔 🧔‍♂️ 🧔‍♀️ 👨‍🦰 👨‍🦱 👨‍🦳 👨‍🦲 👩 👩‍🦰 🧑‍🦰 👩‍🦱 🧑‍🦱 👩‍🦳 🧑‍🦳 👩‍🦲 🧑‍🦲 👱‍♀️ 👱‍♂️ 🧓 👴 👵 🙍 🙍‍♂️ 🙍‍♀️ 🙎 🙎‍♂️ 🙎‍♀️ 🙅 🙅‍♂️ 🙅‍♀️ 🙆 🙆‍♂️ 🙆‍♀️ 💁 💁‍♂️ 💁‍♀️ 🙋 🙋‍♂️ 🙋‍♀️ 🧏 🧏‍♂️ 🧏‍♀️ 🙇 🙇‍♂️ 🙇‍♀️ 🤦 🤦‍♂️ 🤦‍♀️ 🤷 🤷‍♂️ 🤷‍♀️ 🧑‍⚕️ 👨‍⚕️ 👩‍⚕️ 🧑‍🎓 👨‍🎓 👩‍🎓 🧑‍🏫 👨‍🏫 👩‍🏫 🧑‍⚖️ 👨‍⚖️ 👩‍⚖️ 🧑‍🌾 👨‍🌾 👩‍🌾 🧑‍🍳 👨‍🍳 👩‍🍳 🧑‍🔧 👨‍🔧 👩‍🔧 🧑‍🏭 👨‍🏭 👩‍🏭 🧑‍💼 👨‍💼 👩‍💼 🧑‍🔬 👨‍🔬 👩‍🔬 🧑‍💻 👨‍💻 👩‍💻 🧑‍🎤 👨‍🎤 👩‍🎤 🧑‍🎨 👨‍🎨 👩‍🎨 🧑‍✈️ 👨‍✈️ 👩‍✈️ 🧑‍🚀 👨‍🚀 👩‍🚀 🧑‍🚒 👨‍🚒 👩‍🚒 👮 👮‍♂️ 👮‍♀️ 🕵️ 🕵️‍♂️ 🕵️‍♀️ 💂 💂‍♂️ 💂‍♀️ 🥷 👷 👷‍♂️ 👷‍♀️ 🫅 🤴 👸 👳 👳‍♂️ 👳‍♀️ 👲 🧕 🤵 🤵‍♂️ 🤵‍♀️ 👰 👰‍♂️ 👰‍♀️ 🤰 🫃 🫄 🤱 👩‍🍼 👨‍🍼 🧑‍🍼 👼 🎅 🤶 🧑‍🎄 🦸 🦸‍♂️ 🦸‍♀️ 🦹 🦹‍♂️ 🦹‍♀️ 🧙 🧙‍♂️ 🧙‍♀️ 🧚 🧚‍♂️ 🧚‍♀️ 🧛 🧛‍♂️ 🧛‍♀️ 🧜 🧜‍♂️ 🧜‍♀️ 🧝 🧝‍♂️ 🧝‍♀️ 💆 💆‍♂️ 💆‍♀️ 💇 💇‍♂️ 💇‍♀️ 🚶 🚶‍♂️ 🚶‍♀️ 🚶‍➡️ 🚶‍♀️‍➡️ 🚶‍♂️‍➡️ 🧍 🧍‍♂️ 🧍‍♀️ 🧎 🧎‍♂️ 🧎‍♀️ 🧎‍➡️ 🧎‍♀️‍➡️ 🧎‍♂️‍➡️ 🧑‍🦯 🧑‍🦯‍➡️ 👨‍🦯 👨‍🦯‍➡️ 👩‍🦯 👩‍🦯‍➡️ 🧑‍🦼 🧑‍🦼‍➡️ 👨‍🦼 👨‍🦼‍➡️ 👩‍🦼 👩‍🦼‍➡️ 🧑‍🦽 🧑‍🦽‍➡️ 👨‍🦽 👨‍🦽‍➡️ 👩‍🦽 👩‍🦽‍➡️ 🏃 🏃‍♂️ 🏃‍♀️ 🏃‍➡️ 🏃‍♀️‍➡️ 🏃‍♂️‍➡️ 💃 🕺 🕴️ 🧖 🧖‍♂️ 🧖‍♀️ 🧗 🧗‍♂️ 🧗‍♀️ 🏇 🏂 🏌️ 🏌️‍♂️ 🏌️‍♀️ 🏄 🏄‍♂️ 🏄‍♀️ 🚣 🚣‍♂️ 🚣‍♀️ 🏊 🏊‍♂️ 🏊‍♀️ ⛹️ ⛹️‍♂️ ⛹️‍♀️ 🏋️ 🏋️‍♂️ 🏋️‍♀️ 🚴 🚴‍♂️ 🚴‍♀️ 🚵 🚵‍♂️ 🚵‍♀️ 🤸 🤸‍♂️ 🤸‍♀️ 🤽 🤽‍♂️ 🤽‍♀️ 🤾 🤾‍♂️ 🤾‍♀️ 🤹 🤹‍♂️ 🤹‍♀️ 🧘 🧘‍♂️ 🧘‍♀️ 🛀 🛌 👭 👫 👬 💏 💑'.split(' '));
 return { EMOJI_GROUPS, TONED };
 })();
-const part15 = (() => {
+const part17 = (() => {
 const { chosenLanguages, LANGUAGE_CODES, LANGUAGES, USUAL_LETTERS } = part1;
-const { arrangementsOf } = part13;
+const { arrangementsOf } = part15;
 const { NORMAL_FEEL } = part0;
-const { TONED } = part14;
+const { TONED } = part16;
 const { noTouches } = part9;
 const { KEY_LAYOUTS, SCHEME_NAMES, THEME_NAMES } = part6;
 const EDIT_ACTIONS               = ['selectAll', 'cut', 'copy', 'paste'];
@@ -1338,6 +1398,9 @@ function defaultSettings()           {
     counts: { letters: 0, words: 0, corrected: 0, deletedWords: 0, shortcuts: 0, emoji: 0 },
     days: [],
     ownPairs: [],
+    pinsPhrases: false,
+    phrases: [],
+    sentences: [],
   };
 }
 function isKnown(shortcut          )          {
@@ -1461,13 +1524,13 @@ function withClip(settings          , text        )           {
 }
 return { BAR_NAMES, SPLIT_NAMES, HAND_NAMES, VIBRATION_NAMES, ACTION_NAMES, isSameScreen, TONES, WIDE, STRIP_HEIGHT, TALLEST_PANEL, NAVIGATION_SPACE, SIZE_NAMES, SWIPE_NAMES, HOLD_NAMES, DELETE_NAMES, LIFT_NAMES, defaultSettings, parseSettings, startedIn, withChosenLanguage, toned, withRecentEmoji, dayName, recentDays, withWord, letterRows, panelShape, tallestRow, liftHeight, feelOf, withClip };
 })();
-const part16 = (() => {
+const part18 = (() => {
 const { noTouches } = part9;
 const { chosenLanguages, LANGUAGE_CODES, LANGUAGES } = part1;
-const { arrangementsOf } = part13;
+const { arrangementsOf } = part15;
 const {
   ACTION_NAMES, BAR_NAMES, dayName, DELETE_NAMES, HAND_NAMES, HOLD_NAMES, LIFT_NAMES, recentDays, SIZE_NAMES, SPLIT_NAMES, SWIPE_NAMES, TONES, toned, VIBRATION_NAMES,
-} = part15;
+} = part17;
 const { themeTitle } = part7;
 const { KEY_LAYOUTS, SCHEME_NAMES } = part6;
 /**
@@ -1479,6 +1542,8 @@ const OPEN_THEMES = 'themes';
 const OPEN_WORDS = 'words';
 const OPEN_STATISTICS = 'statistics';
 const OPEN_CLIPS = 'clips';
+const OPEN_PHRASES = 'phrases';
+const PIN_TEXT = 'pin text';
 const OPEN_LANGUAGES = 'languages';
 const OPEN_APP = 'app';
 const ADD_WORD = 'add word';
@@ -1487,6 +1552,7 @@ const BACK_TO_SETTINGS = 'settings';
 const BACK_TO_EMOJI = 'emoji';
 const SEARCH_EMOJI = 'search emoji';
 const WORD = 'word ';
+const PHRASE = 'phrase ';
 const START = 'start ';
 function choiceOf(id             , count        , chosen                  , change                  )         {
   return {
@@ -1494,7 +1560,7 @@ function choiceOf(id             , count        , chosen                  , chan
     title: ({ settings }) => settings[id].title, hint: ({ settings }) => settings[id].hint, options: ({ settings }) => settings[id].options,
   };
 }
-function switchOf(id                        , change                                      )         {
+function switchOf(id                                        , change                                      )         {
   return { ...choiceOf(id, 2, (s) => (s[id] ? 1 : 0), (_s, option) => change(option === 1)), kind: 'switch', options: ({ offOn }) => offOn };
 }
 function flag(field        )         {
@@ -1546,7 +1612,7 @@ const TYPING           = [
   switchOf('learnsTouch', (isOn) => ({ learnsTouch: isOn, touch: noTouches() })),
 ];
 const EMOJI           = [{ ...levelOf('skinTone', TONES.length), options: () => TONES.map((_, tone) => toned('👍', tone)) }];
-const EXPERIMENTAL           = [flag('suggestsNext')];
+const EXPERIMENTAL           = [flag('suggestsNext'), switchOf('pinsPhrases', (isOn) => ({ pinsPhrases: isOn, sentences: [] }))];
 const LANGUAGE_CHOICES           = LANGUAGE_CODES.map(languageOf);
 const CHOICES           = [...LANGUAGE_CHOICES, ...LOOK, ...KEYS, ...FEEL, ...TYPING, ...EMOJI, ...EXPERIMENTAL];
 function rowOf(settings          , choice        , texts       )      {
@@ -1590,6 +1656,11 @@ function summary(settings          , now      , texts       )          {
     ],
   };
 }
+function experiments(settings          , texts       )          {
+  const list = open(OPEN_PHRASES, texts.settings.phrases, String(settings.phrases.length));
+  const rows = EXPERIMENTAL.map((choice) => rowOf(settings, choice, texts));
+  return { title: texts.sections.experimental, bars: [], rows: settings.pinsPhrases ? [...rows, list] : rows };
+}
 function settingsPage(settings          , learned        , now      , texts       , opensApp         )       {
   const { sections, settings: rows } = texts;
   const section = (title        , choices          , more       )          =>
@@ -1607,7 +1678,7 @@ function settingsPage(settings          , learned        , now      , texts     
         open(NEW_SHORTCUT, rows.shortcut, ''), open(OPEN_WORDS, rows.words, String(learned)), open(OPEN_CLIPS, rows.clips, String(settings.clips.length)),
         opensApp ? open(OPEN_APP, rows.feedback, '') : { ...info(rows.feedback.title, ''), hint: rows.feedback.hint },
       ]),
-      section(sections.experimental, EXPERIMENTAL, []),
+      experiments(settings, texts),
     ],
   };
 }
@@ -1655,13 +1726,26 @@ function alphabetical(words          )           {
   const order = (a        , b        )         => (a < b ? -1 : a > b ? 1 : 0);
   return plain.sort((a, b) => order(a.letters, b.letters) || order(a.word, b.word)).map(({ word }) => word);
 }
+/** A row whose tap removes what it shows. */
+function removable(prefix        , title        )      {
+  return { id: prefix + title, title, kind: 'word', value: '', options: [], hint: '' };
+}
+/** The pinned phrases, newest first. */
+function phrasesPage(phrases          , { settings, phrases: texts }       )       {
+  const list          = { title: phrases.length > 0 ? texts.tapToRemove : texts.none, bars: [], rows: phrases.map((phrase) => removable(PHRASE, phrase)) };
+  return { title: settings.phrases.title, back: BACK_TO_SETTINGS, sections: [{ title: '', bars: [], rows: [open(PIN_TEXT, { ...bare(texts.add), hint: texts.addHint }, '')] }, list] };
+}
+/** The phrase of a row on the page of phrases. */
+function phraseOf(id        )                     {
+  return id.startsWith(PHRASE) ? id.slice(PHRASE.length) : undefined;
+}
 /** The user's dictionary by first letter. */
 function wordsPage(words          , texts       )       {
   const title = words.length > 0 ? texts.tapToForget : texts.noWords;
   const groups = new Map               ();
   for (const word of alphabetical(words)) {
     const letter = word.charAt(0).toUpperCase();
-    const row      = { id: WORD + word, title: word, kind: 'word', value: '', options: [], hint: '' };
+    const row = removable(WORD, word);
     const group = groups.get(letter);
     if (group === undefined) groups.set(letter, [row]);
     else group.push(row);
@@ -1679,9 +1763,9 @@ function changed(settings          , id        , option        )                
   if (choice === undefined || option < 0 || option >= choice.count) return undefined;
   return { ...settings, ...choice.change(settings, option) };
 }
-return { DONE, OPEN_THEMES, OPEN_WORDS, OPEN_STATISTICS, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_APP, ADD_WORD, NEW_SHORTCUT, BACK_TO_SETTINGS, BACK_TO_EMOJI, SEARCH_EMOJI, settingsPage, statisticsPage, languagesPage, startPage, startLanguageOf, wordsPage, wordOf, changed };
+return { DONE, OPEN_THEMES, OPEN_WORDS, OPEN_STATISTICS, OPEN_CLIPS, OPEN_PHRASES, PIN_TEXT, OPEN_LANGUAGES, OPEN_APP, ADD_WORD, NEW_SHORTCUT, BACK_TO_SETTINGS, BACK_TO_EMOJI, SEARCH_EMOJI, settingsPage, statisticsPage, languagesPage, startPage, startLanguageOf, phrasesPage, phraseOf, wordsPage, wordOf, changed };
 })();
-const part17 = (() => {
+const part19 = (() => {
 /** Joins a typed letter with the word before the cursor and gives the whole new word. */
 const SYLLABLES = 0xac00;
 const LAST_SYLLABLE = 0xd7a3;
@@ -1891,36 +1975,9 @@ function katakana(text        )         {
 const COMPOSERS                                                  = { hangul, telex, romaji };
 return { withoutLastJamo, finishedKana, katakana, COMPOSERS };
 })();
-const part18 = (() => {
-/** The hash of two words that the user wrote one after the other, and how often. */
-const MOST_PAIRS = 1000;
-const MOST_TIMES = 255;
-/** The 32-bit FNV-1a hash of core/src/pairs.rs. */
-function hashOf(text        )         {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
-  return hash >>> 0;
-}
-/** How often the user wrote a pair. */
-function timesOf(pairs           , hash        )         {
-  const known = pairs.find(([other]) => other === hash);
-  return known === undefined ? 0 : known[1];
-}
-/** Takes back one count of a pair; one without counts leaves the list. */
-function withoutPair(pairs           , hash        )            {
-  const lowered = pairs.map(([other, times])          => [other, other === hash ? times - 1 : times]);
-  return lowered.filter(([, times]) => times > 0);
-}
-/** Counts a pair and puts it last; the pair that was written the longest time ago leaves a full list. */
-function withPair(pairs           , hash        )            {
-  const times = Math.min(MOST_TIMES, timesOf(pairs, hash) + 1);
-  return [...pairs.filter(([other]) => other !== hash), [hash, times]           ].slice(-MOST_PAIRS);
-}
-return { hashOf, timesOf, withoutPair, withPair };
-})();
-const part19 = (() => {
+const part20 = (() => {
 const { lower } = part2;
-const { centerOf } = part13;
+const { centerOf } = part15;
 /** The Rust engine as the phones and the WebAssembly build offer it; core/src/engine.rs has the questions and tables. */
 /** The files of a language; null for one that it does not have. */
 /** A typed letter; point is null when only the text is known. */
@@ -2066,7 +2123,7 @@ class WordBook {
 }
 return { SENTENCE_START, WordBook };
 })();
-const part20 = (() => {
+const part21 = (() => {
 /** The options of a finished word, the letters that were typed for it and the word the keyboard would write. */
 /** A finished word in the text. */
 /** The typed word first and then the others, best first; the index is that of the best one. */
@@ -2089,15 +2146,15 @@ function isBetween(text        )          {
 }
 return { ownFirst, chosenWord, untouched, isBetween };
 })();
-const part21 = (() => {
+const part22 = (() => {
 const { capitalize, lower, shifted, upper, withoutAccents } = part2;
-const { COMPOSERS, finishedKana, katakana, withoutLastJamo } = part17;
+const { COMPOSERS, finishedKana, katakana, withoutLastJamo } = part19;
 const { lastGrapheme } = part3;
 const { filesOf, LANGUAGES, USUAL_LETTERS } = part1;
-const { letterLayout } = part13;
-const { hashOf, timesOf, withoutPair, withPair } = part18;
-const { SENTENCE_START, WordBook } = part19;
-const { isBetween, ownFirst, untouched, chosenWord } = part20;
+const { letterLayout } = part15;
+const { hashOf, timesOf, withoutPair, withPair } = part14;
+const { SENTENCE_START, WordBook } = part20;
+const { isBetween, ownFirst, untouched, chosenWord } = part21;
 /** A change at the cursor: remove UTF-16 units before it, then insert text. */
 /** What the session knows about the text before the cursor beside the text itself. */
 /** Takes an edit back; known is from before the edit. */
@@ -2249,6 +2306,8 @@ class Session {
   /** before is all the text before the cursor, back to the start of the field. */
           isWhole = false;
           ready                                                                     = null;
+  /** The text of a field that the app has emptied, until the controller takes it. */
+          sent                = null;
   constructor(engine              , library         , learned          , memory        ) {
     this.engine = engine;
     this.library = library;
@@ -2300,7 +2359,10 @@ class Session {
       this.origin -= actual.length - this.before.length;
       this.before = actual;
       this.isLost = false;
-    } else this.start(actual, this.rules);
+    } else {
+      if (this.isWhole && before.length === 0 && !this.isPrivate()) this.sent = this.before.trim();
+      this.start(actual, this.rules);
+    }
     this.isWhole = before.length < CONTEXT_LENGTH;
     this.gone = '';
   }
@@ -2311,6 +2373,25 @@ class Session {
     this.before = contextOf(before);
     this.origin -= this.before.length;
     this.gone = '';
+  }
+  /** The text that was in the field when the app emptied it, as after sending a message; only once, or null. */
+  takeSent()                {
+    const { sent } = this;
+    this.sent = null;
+    return sent;
+  }
+  /** All the text before the cursor, or null when it is private or its start is unknown. */
+  wholeText()                {
+    return this.isWhole && !this.isPrivate() ? this.before : null;
+  }
+  /** Writes a phrase in the place of its beginning, unless the text has changed since the phrase was offered. */
+  writePhrase(phrase        , beginning        )       {
+    if (this.wholeText() !== beginning) return NO_EDIT;
+    if (this.shift !== 'lock') this.shift = 'auto';
+    this.letters = [];
+    const edit = this.apply(replacement(beginning, phrase));
+    this.insertedTo = this.position();
+    return edit;
   }
   hasText()          {
     return this.before.length > 0;
@@ -3041,9 +3122,9 @@ class Session {
 }
 return { TEXT_FIELD, PLAIN_FIELD, CONTEXT_LENGTH, isWord, Session };
 })();
-const part22 = (() => {
+const part23 = (() => {
 const { withoutAccents } = part2;
-const { EMOJI_GROUPS } = part14;
+const { EMOJI_GROUPS } = part16;
 /** Words that people type for emoji whose Unicode names say something else. */
 const MEANINGS = new Map(Object.entries          ({
   angry: ['enraged', 'angry', 'pouting'], beach: ['beach', 'umbrella on ground'], bike: ['bicycle'], bye: ['waving hand'], car: ['automobile', 'car'],
@@ -3078,7 +3159,7 @@ function findEmoji(text        , recent          , most        )           {
 }
 return { findEmoji };
 })();
-const part23 = (() => {
+const part24 = (() => {
 /** The settings that have a title and an explanation, by the names of their rows. */
 /** Why the words of a language did not come. */
 /** What the bar above the keys says; {} stands for a word, a key or a theme. */
@@ -3089,25 +3170,27 @@ function filled(text        , value        )         {
 }
 return { filled };
 })();
-const part24 = (() => {
+const part25 = (() => {
 const { GestureReader } = part0;
-const { actionFace, facesOf, shortcutLabel } = part8;
+const { actionFace, facesOf, shorten, shortcutLabel } = part8;
 const { meantPoint, withTouches } = part9;
 const { shifted } = part2;
 const { downloadsOf, megabytes } = part11;
 const { chosenLanguages, LANGUAGES } = part1;
 const { kept } = part12;
-const { aimedKey, centerOf, gridLayout, keyAt, letterLayout, symbolLayout } = part13;
+const { canCount, isPhrase, stopsOf, withPhrase } = part13;
+const { hashOf, timesOf, withPair } = part14;
+const { aimedKey, centerOf, gridLayout, keyAt, letterLayout, symbolLayout } = part15;
 const {
-  ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, SEARCH_EMOJI, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
-} = part16;
-const { isWord } = part21;
-const { chosenWord } = part20;
+  ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_PHRASES, PIN_TEXT, phraseOf, phrasesPage, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, SEARCH_EMOJI, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
+} = part18;
+const { isWord } = part22;
+const { chosenWord } = part21;
 const {
   feelOf, isSameScreen, letterRows, liftHeight, NAVIGATION_SPACE, panelShape, recentDays, startedIn, STRIP_HEIGHT, TALLEST_PANEL, tallestRow, toned, WIDE, withChosenLanguage, withClip, withRecentEmoji, withWord,
-} = part15;
-const { findEmoji } = part22;
-const { filled } = part23;
+} = part17;
+const { findEmoji } = part23;
+const { filled } = part24;
 const { themeTitle } = part7;
 const { groupOf, HUE_STEP, paletteFor, THEME_GROUPS, themeLabel, themeNamed } = part6;
 /** The app side of the keyboard: a HarmonyOS input client or a test field. */
@@ -3129,7 +3212,7 @@ const BOX_GAP = 3;
 const TALLEST_BOARD = 0.58;
 const BOX_LAYERS          = ['themes', 'clips', 'characters'];
 /** The height that the pages and the emoji take when the screen has room. */
-const PANEL_HEIGHTS                                 = { settings: 460, words: 460, statistics: 460, languages: 460, emoji: 320, start: 360 };
+const PANEL_HEIGHTS                                 = { settings: 460, words: 460, phrases: 460, statistics: 460, languages: 460, emoji: 320, start: 360 };
 /** Pages whose settings change the keys; they stand above the keys on a screen with room for them. */
 const PREVIEW_LAYERS          = ['settings', 'languages'];
 const TALLEST_PAGE = 360;
@@ -3158,7 +3241,7 @@ const FELT                    = ['press', 'swipe', 'twoFingers', 'hold', 'raise'
 const CLICKS                                  = { letter: 'letter', digit: 'letter', period: 'letter', back: 'delete' };
 /** The rows of the settings that open another panel. */
 const PANELS                                 = {
-  [OPEN_THEMES]: 'themes', [OPEN_WORDS]: 'words', [OPEN_STATISTICS]: 'statistics', [OPEN_CLIPS]: 'clips', [OPEN_LANGUAGES]: 'languages', [BACK_TO_SETTINGS]: 'settings',
+  [OPEN_THEMES]: 'themes', [OPEN_WORDS]: 'words', [OPEN_STATISTICS]: 'statistics', [OPEN_CLIPS]: 'clips', [OPEN_PHRASES]: 'phrases', [OPEN_LANGUAGES]: 'languages', [BACK_TO_SETTINGS]: 'settings',
   [BACK_TO_EMOJI]: 'emoji', [DONE]: 'letters',
 };
 const PASTE = 'Paste';
@@ -3174,6 +3257,15 @@ const FLASH_MILLISECONDS = 1500;
 const CORRECTION_MILLISECONDS = 900;
 /** The width of a letter at the smallest size that is easy to read. */
 const NAME_LETTER_WIDTH = 7;
+/** Something the bar offers in the place of the options, with what a tap does. */
+const SHOWN_OFFERS = 3;
+/** How often a sentence is sent before the bar offers to pin it. */
+const SENT_BEFORE_ASKING = 3;
+const PHRASE_LABEL_LENGTH = 16;
+const QUESTION_LABEL_LENGTH = 22;
+function labelsOf(offers         )           {
+  return offers.map(({ label }) => label);
+}
 /** The options that fit in the bar, moved so that the chosen one is among them. */
 function shown({ words, index }         )          {
   const start = Math.max(0, index - SHOWN_OPTIONS + 1);
@@ -3199,8 +3291,10 @@ class Controller {
           options          = NO_OPTIONS;
   /** The finished word whose options are in the bar, or null while the word is not written yet. */
           drawnWord                = null;
-  /** Words that may come next; they take the place of the options. */
-          next           = [];
+  /** Next words and phrases; they take the place of the options. */
+          offers          = [];
+  /** A sentence that the bar offers to pin. */
+          asked                = null;
           notice = '';
           isPeeking = false;
           page              = null;
@@ -3250,6 +3344,7 @@ class Controller {
     clips: () => this.clipBoxes(),
     characters: () => this.characterBoxes(),
     words: () => EMPTY,
+    phrases: () => EMPTY,
     statistics: () => EMPTY,
     languages: () => this.keysUnderPage(),
     start: () => EMPTY,
@@ -3258,6 +3353,7 @@ class Controller {
     settings: () => settingsPage(this.settings, this.session.learnedWords().length, this.host.now(), this.texts, this.host.openApp !== undefined),
     statistics: () => statisticsPage(this.settings, this.session.learnedWords().length, this.host.now(), this.texts),
     words: () => wordsPage(this.session.learnedWords(), this.texts),
+    phrases: () => phrasesPage(this.settings.phrases, this.texts),
     languages: () => languagesPage(this.settings, this.texts),
     start: () => this.startPage(),
   };
@@ -3288,6 +3384,7 @@ class Controller {
     [ADD_WORD]: () => this.startSpelling(),
     [SEARCH_EMOJI]: () => this.startSearch(),
     [OPEN_APP]: () => this.host.openApp?.(),
+    [PIN_TEXT]: () => this.pinText(),
   };
                    actions                                 = {
     agent: () => { this.notice = this.texts.notices.agent; },
@@ -3379,13 +3476,15 @@ class Controller {
   choose(row        , option        )       {
     this.feedback('other');
     const word = wordOf(row);
+    const phrase = phraseOf(row);
     const panel = PANELS[row];
     const first = startLanguageOf(row);
     const start = this.starts[row];
     if (word !== undefined) {
       this.session.forget(word);
       this.show('words');
-    } else if (panel !== undefined) this.open(panel);
+    } else if (phrase !== undefined) this.changeSettings({ ...this.settings, phrases: this.settings.phrases.filter((other) => other !== phrase) });
+    else if (panel !== undefined) this.open(panel);
     else if (first !== undefined) this.startIn(first);
     else if (start !== undefined) start();
     else this.changeSettings(changed(this.settings, row, option) ?? this.settings);
@@ -3588,12 +3687,12 @@ class Controller {
     if (this.search !== null) return { words: this.search.found.map((emoji) => toned(emoji, this.settings.skinTone)), index: -1 };
     if (this.mark !== null) return { words: MARKS, index: this.mark };
     if (this.showsShortcutBar()) return { words: this.barShortcuts().map(([, shortcut]) => shortcutLabel(shortcut, this.texts)), index: -1 };
-    if (this.showsNext()) return { words: this.next, index: -1 };
+    if (this.showsOffers()) return { words: labelsOf(this.offers), index: -1 };
     return this.settings.bar === 'suggestions' && this.showsBar() ? this.named(shown(this.options)) : NO_OPTIONS;
   }
   /** The name of a correction goes first. */
-          showsNext()          {
-    return this.next.length > 0 && this.correctionName === null && this.settings.bar === 'suggestions' && this.showsBar();
+          showsOffers()          {
+    return this.offers.length > 0 && this.correctionName === null && this.settings.bar === 'suggestions' && this.showsBar();
   }
   /** The name of a correction stands in the place of its word, so that a tap can still choose the others. */
           named({ words, index }         )          {
@@ -3628,11 +3727,7 @@ class Controller {
       const shortcut = this.barShortcuts()[index]?.[1];
       return () => this.useShortcut(shortcut);
     }
-    if (this.showsNext()) {
-      const next = this.next[index];
-      return () => this.writeWord(() => this.session.writeNext(next));
-    }
-    return this.drawnOption(index);
+    return this.showsOffers() ? this.offers[index]?.use ?? (()       => {}) : this.drawnOption(index);
   }
           drawnOption(index        )             {
     const { drawnWord } = this;
@@ -3654,15 +3749,61 @@ class Controller {
       this.cancelRank = this.schedule(() => this.rank(), SEARCH_MILLISECONDS);
       return;
     }
-    const [options, next] = [this.session.options(), this.session.nextWords()];
-    const isSame = options.index === this.options.index && options.words.join(' ') === this.options.words.join(' ') && next.join(' ') === this.next.join(' ');
+    this.countSent();
+    const [options, offers] = [this.session.options(), this.findOffers()];
+    const isSame = options.index === this.options.index && options.words.join(' ') === this.options.words.join(' ')
+      && labelsOf(offers).join('\n') === labelsOf(this.offers).join('\n');
     this.drawOptions(options);
-    this.next = next;
+    this.offers = offers;
     if (!isSame) this.refresh();
+  }
+  /** Counts a sentence that was sent, and asks once whether to pin it. */
+          countSent()       {
+    const sent = this.session.takeSent();
+    if (sent === null || !this.settings.pinsPhrases || !canCount(sent) || this.settings.phrases.includes(sent)) return;
+    const hash = hashOf(sent.toLowerCase());
+    const sentences = withPair(this.settings.sentences, hash);
+    this.settings = { ...this.settings, sentences };
+    if (timesOf(sentences, hash) === SENT_BEFORE_ASKING) this.asked = sent;
+  }
+  /** What the bar offers now, the most useful first. */
+          findOffers()          {
+    const next = this.session.nextWords().map((word)        => ({ label: word, use: () => this.writeWord(() => this.session.writeNext(word)) }));
+    const text = this.settings.pinsPhrases ? this.session.wholeText() : null;
+    if (text !== '') this.asked = null;
+    if (text === null) return next;
+    if (text === '') return this.asked === null ? [...this.pinned(), ...next].slice(0, SHOWN_OFFERS) : this.question(this.asked);
+    const [stops = []] = this.settings.phrases.map((phrase) => stopsOf(phrase, text)).filter(({ length }) => length > 0);
+    return stops.length > 0 ? stops.map((stop) => this.phraseOffer(stop.label, stop.text, text)) : next;
+  }
+          pinned()          {
+    return this.settings.phrases.map((phrase) => this.phraseOffer(shorten(phrase, PHRASE_LABEL_LENGTH), phrase, ''));
+  }
+          phraseOffer(label        , phrase        , beginning        )        {
+    return { label, use: () => this.host.edit(this.session.writePhrase(phrase, beginning)) };
+  }
+          question(sentence        )          {
+    const { ask, refuse } = this.texts.phrases;
+    return [
+      { label: filled(ask, shorten(sentence, QUESTION_LABEL_LENGTH)), use: () => this.pin(sentence) },
+      { label: refuse, use: () => { this.asked = null; } },
+    ];
+  }
+          pin(phrase        )       {
+    this.asked = null;
+    this.changeSettings({ ...this.settings, phrases: withPhrase(this.settings.phrases, phrase) });
+    this.flash(filled(this.texts.notices.pinned, shorten(phrase, QUESTION_LABEL_LENGTH)), FLASH_MILLISECONDS);
+  }
+  /** Pins the text before the cursor. */
+          pinText()       {
+    const text = this.session.wholeText()?.trim() ?? '';
+    this.show('letters');
+    if (isPhrase(text)) this.pin(text);
+    else this.flash(this.texts.notices.writePhrase, FLASH_MILLISECONDS);
   }
           drawOptions(options         )       {
     this.options = options;
-    this.next = [];
+    this.offers = [];
     this.drawnWord = this.session.finished();
   }
           hasActionInBar()          {
@@ -4326,7 +4467,7 @@ class Controller {
 }
 return { Controller };
 })();
-const part25 = (() => {
+const part26 = (() => {
 const DE        = {
   start: { title: 'Deine Sprache', hint: 'In welcher Sprache möchtest du schreiben? Weitere findest du in den Einstellungen: 123 halten.' },
   settingsTitle: 'Einstellungen',
@@ -4365,6 +4506,8 @@ const DE        = {
     touchZones: { title: 'Wahrscheinliche Buchstaben größer', hint: 'Buchstaben, die wohl als Nächstes kommen, sind leichter zu treffen. Du siehst keinen Unterschied.', options: [] },
     learnsTouch: { title: 'Mein Tippen lernen', hint: 'Rückt jede Taste dorthin, wo dein Finger wirklich landet. Umschalten vergisst das Gelernte.', options: [] },
     suggestsNext: { title: 'Nächste Wörter', hint: 'Schlägt Wörter vor, die folgen könnten; tippe eins an, um es zu schreiben. Lernt nur auf diesem Telefon, welche Wörter du oft nacheinander schreibst. Ausschalten vergisst sie.', options: [] },
+    pinsPhrases: { title: 'Angeheftete Sätze', hint: 'Behält Sätze, die du oft schreibst. Sie stehen in einem leeren Feld über den Tasten und wenn du einen davon beginnst. Fragt nach dreimaligem Senden, ob ein Satz angeheftet werden soll, und zählt dafür ohne den Text.', options: [] },
+    phrases: { title: 'Deine Sätze', hint: 'Einen Satz anheften oder entfernen.', options: [] },
     skinTone: { title: 'Hautton', hint: 'Für alle Personen und Hände.', options: [] },
     theme: { title: 'Design', hint: 'Farben und Hintergrund der Tasten.', options: [] },
     languages: { title: 'Sprachen', hint: 'Schalte Sprachen ein und wähle ihre Buchstabenordnung. Auf der Umschalttaste nach oben wischen wechselt die Sprache.', options: [] },
@@ -4385,11 +4528,16 @@ const DE        = {
   tapToForget: 'Tippe auf ein Wort, um es zu vergessen',
   noWords: 'Noch keine eigenen Wörter',
   addWord: 'Wort hinzufügen',
+  phrases: {
+    ask: '„{}“ anheften', refuse: 'Nein', add: 'Geschriebenes anheften',
+    addHint: 'Schreibe den Satz zuerst in ein Textfeld.', tapToRemove: 'Tippe auf einen Satz, um ihn zu entfernen', none: 'Noch keine Sätze',
+  },
   myColour: 'Meine Farbe',
   myPhoto: 'Mein Foto',
   themeGroups: { Neutral: 'Neutral', Accent: 'Akzent', Tints: 'Pastell', Deep: 'Dunkel', Gradients: 'Verläufe', Classic: 'Klassisch' },
   shortcutSet: (key, text) => `Auf ${key} nach unten wischen für „${text}“`,
   notices: {
+    pinned: 'Angeheftet: {}', writePhrase: 'Schreibe zuerst mindestens zwei Wörter',
     theme: 'Design: {}', nextColour: 'Noch mal tippen: nächste Farbe', nextPhoto: 'Noch mal tippen: anderes Foto', clips: 'Tippen fügt ein, links wischen entfernt',
     talk: 'Spracheingabe ist noch nicht verbunden', agent: 'Der Agent ist noch nicht verbunden', spell: 'Neues Wort: rechts wischen fügt hinzu, links bricht ab',
     newWord: 'Neues Wort: {}', tapKey: 'Tippe auf eine Taste für „{}“', tapToRemove: 'Tippe auf eine Taste, um ihr Kürzel zu entfernen', noShortcut: '{} hat kein Kürzel',
@@ -4411,7 +4559,7 @@ const DE        = {
 };
 return { DE };
 })();
-const part26 = (() => {
+const part27 = (() => {
 const EN        = {
   start: { title: 'Your language', hint: 'Which language do you want to type in? You can turn on more in the settings: hold 123.' },
   settingsTitle: 'Settings',
@@ -4450,6 +4598,8 @@ const EN        = {
     touchZones: { title: 'Larger likely letters', hint: 'Letters that probably come next are easier to hit. You see no difference.', options: [] },
     learnsTouch: { title: 'Learn my touch', hint: 'Moves each key to where your finger really lands. A change forgets what was learned.', options: [] },
     suggestsNext: { title: 'Next words', hint: 'Offers words that may come next; tap one to write it. Learns which words you often write one after the other, only on this phone. Turning it off forgets them.', options: [] },
+    pinsPhrases: { title: 'Pinned phrases', hint: 'Keeps phrases that you write often. They show above the keys in an empty field and when you begin to write one. Asks to pin a sentence that you sent three times, which it counts without its text.', options: [] },
+    phrases: { title: 'Your phrases', hint: 'Pin a phrase or remove one.', options: [] },
     skinTone: { title: 'Skin tone', hint: 'For all people and hands.', options: [] },
     theme: { title: 'Theme', hint: 'Colours and background of the keys.', options: [] },
     languages: { title: 'Languages', hint: 'Turn languages on and choose their letter order. Swipe up on shift for the next one.', options: [] },
@@ -4470,11 +4620,16 @@ const EN        = {
   tapToForget: 'Tap a word to forget it',
   noWords: 'No words of your own yet',
   addWord: 'Add a word',
+  phrases: {
+    ask: 'Pin “{}”', refuse: 'No', add: 'Pin what you wrote',
+    addHint: 'Write the phrase in a text field first.', tapToRemove: 'Tap a phrase to remove it', none: 'No phrases yet',
+  },
   myColour: 'My colour',
   myPhoto: 'My photo',
   themeGroups: { Neutral: 'Neutral', Accent: 'Accent', Tints: 'Tints', Deep: 'Deep', Gradients: 'Gradients', Classic: 'Classic' },
   shortcutSet: (key, text) => `Swipe down on ${key} for “${text}”`,
   notices: {
+    pinned: 'Pinned: {}', writePhrase: 'Write at least two words first',
     theme: 'Theme: {}', nextColour: 'Tap again for the next colour', nextPhoto: 'Tap again for another photo', clips: 'Tap to insert, swipe left to remove',
     talk: 'Voice typing is not connected yet', agent: 'The agent is not connected yet', spell: 'New word: swipe right to add it, left to stop',
     newWord: 'New word: {}', tapKey: 'Tap a key for “{}”', tapToRemove: 'Tap a key to remove its shortcut', noShortcut: '{} has no shortcut',
@@ -4496,7 +4651,7 @@ const EN        = {
 };
 return { EN };
 })();
-const part27 = (() => {
+const part28 = (() => {
 const ES        = {
   start: { title: 'Tu idioma', hint: '¿En qué idioma quieres escribir? Hay más en los ajustes: mantén pulsado 123.' },
   settingsTitle: 'Ajustes',
@@ -4535,6 +4690,8 @@ const ES        = {
     touchZones: { title: 'Letras probables más grandes', hint: 'Las letras que seguramente siguen son más fáciles de tocar. No ves ninguna diferencia.', options: [] },
     learnsTouch: { title: 'Aprender mi toque', hint: 'Mueve cada tecla a donde cae de verdad tu dedo. Al cambiar este ajuste se olvida lo aprendido.', options: [] },
     suggestsNext: { title: 'Palabras siguientes', hint: 'Propone palabras que pueden seguir; toca una para escribirla. Aprende solo en este teléfono qué palabras escribes a menudo seguidas. Al desactivarlo, las olvida.', options: [] },
+    pinsPhrases: { title: 'Frases fijadas', hint: 'Guarda las frases que escribes a menudo. Aparecen sobre las teclas en un campo vacío y cuando empiezas una. Pregunta si fijar una frase enviada tres veces, que cuenta sin su texto.', options: [] },
+    phrases: { title: 'Tus frases', hint: 'Fija una frase o quita una.', options: [] },
     skinTone: { title: 'Tono de piel', hint: 'Para todas las personas y manos.', options: [] },
     theme: { title: 'Tema', hint: 'Colores y fondo de las teclas.', options: [] },
     languages: { title: 'Idiomas', hint: 'Activa idiomas y elige el orden de sus letras. Desliza hacia arriba en Mayús para pasar al siguiente.', options: [] },
@@ -4555,11 +4712,16 @@ const ES        = {
   tapToForget: 'Toca una palabra para olvidarla',
   noWords: 'Aún no hay palabras tuyas',
   addWord: 'Añadir una palabra',
+  phrases: {
+    ask: 'Fijar «{}»', refuse: 'Ahora no', add: 'Fijar lo que escribiste',
+    addHint: 'Escribe primero la frase en un campo de texto.', tapToRemove: 'Toca una frase para quitarla', none: 'Aún no hay frases',
+  },
   myColour: 'Mi color',
   myPhoto: 'Mi foto',
   themeGroups: { Neutral: 'Neutros', Accent: 'Acento', Tints: 'Pastel', Deep: 'Oscuros', Gradients: 'Degradados', Classic: 'Clásicos' },
   shortcutSet: (key, text) => `Desliza hacia abajo en ${key} para «${text}»`,
   notices: {
+    pinned: 'Fijada: {}', writePhrase: 'Escribe primero al menos dos palabras',
     theme: 'Tema: {}', nextColour: 'Toca otra vez para el siguiente color', nextPhoto: 'Toca otra vez para otra foto', clips: 'Toca para insertar, desliza a la izquierda para quitar',
     talk: 'El dictado aún no está conectado', agent: 'El agente aún no está conectado', spell: 'Palabra nueva: a la derecha para añadirla, a la izquierda para parar',
     newWord: 'Palabra nueva: {}', tapKey: 'Toca una tecla para «{}»', tapToRemove: 'Toca una tecla para quitar su atajo', noShortcut: '{} no tiene atajo',
@@ -4581,7 +4743,7 @@ const ES        = {
 };
 return { ES };
 })();
-const part28 = (() => {
+const part29 = (() => {
 const FR        = {
   start: { title: 'Votre langue', hint: 'Dans quelle langue voulez-vous écrire ? D’autres sont dans les réglages : maintenez 123.' },
   settingsTitle: 'Réglages',
@@ -4620,6 +4782,8 @@ const FR        = {
     touchZones: { title: 'Lettres probables plus grandes', hint: 'Les lettres attendues sont plus faciles à toucher. Rien ne change à l’écran.', options: [] },
     learnsTouch: { title: 'Apprendre mon toucher', hint: 'Place chaque touche là où votre doigt se pose vraiment. Changer ce réglage efface ce qui a été appris.', options: [] },
     suggestsNext: { title: 'Mots suivants', hint: 'Propose des mots qui peuvent suivre ; touchez-en un pour l’écrire. Apprend, sur ce téléphone seulement, les mots que vous écrivez souvent à la suite. Désactiver les oublie.', options: [] },
+    pinsPhrases: { title: 'Phrases épinglées', hint: 'Garde les phrases que vous écrivez souvent. Elles s’affichent au-dessus des touches dans un champ vide et quand vous en commencez une. Propose d’épingler une phrase envoyée trois fois, comptée sans son texte.', options: [] },
+    phrases: { title: 'Vos phrases', hint: 'Épingler une phrase ou en retirer une.', options: [] },
     skinTone: { title: 'Couleur de peau', hint: 'Pour toutes les personnes et les mains.', options: [] },
     theme: { title: 'Thème', hint: 'Couleurs et fond des touches.', options: [] },
     languages: { title: 'Langues', hint: 'Activez des langues et choisissez l’ordre de leurs lettres. Glissez vers le haut sur Maj pour passer à la suivante.', options: [] },
@@ -4640,11 +4804,16 @@ const FR        = {
   tapToForget: 'Touchez un mot pour l’oublier',
   noWords: 'Pas encore de mots à vous',
   addWord: 'Ajouter un mot',
+  phrases: {
+    ask: 'Épingler « {} »', refuse: 'Non', add: 'Épingler ce que vous avez écrit',
+    addHint: 'Écrivez d’abord la phrase dans un champ de texte.', tapToRemove: 'Touchez une phrase pour la retirer', none: 'Pas encore de phrases',
+  },
   myColour: 'Ma couleur',
   myPhoto: 'Ma photo',
   themeGroups: { Neutral: 'Neutre', Accent: 'Accent', Tints: 'Pastel', Deep: 'Profond', Gradients: 'Dégradés', Classic: 'Classique' },
   shortcutSet: (key, text) => `Glissez vers le bas sur ${key} pour « ${text} »`,
   notices: {
+    pinned: 'Épinglé : {}', writePhrase: 'Écrivez d’abord au moins deux mots',
     theme: 'Thème : {}', nextColour: 'Touchez encore pour la couleur suivante', nextPhoto: 'Touchez encore pour une autre photo', clips: 'Toucher pour insérer, glisser à gauche pour retirer',
     talk: 'La dictée n’est pas encore connectée', agent: 'L’agent n’est pas encore connecté', spell: 'Nouveau mot : à droite pour l’ajouter, à gauche pour arrêter',
     newWord: 'Nouveau mot : {}', tapKey: 'Touchez une lettre pour « {} »', tapToRemove: 'Touchez une lettre pour retirer son raccourci', noShortcut: '{} n’a pas de raccourci',
@@ -4666,7 +4835,7 @@ const FR        = {
 };
 return { FR };
 })();
-const part29 = (() => {
+const part30 = (() => {
 const IT        = {
   start: { title: 'La tua lingua', hint: 'In quale lingua vuoi scrivere? Le altre sono nelle impostazioni: tieni premuto 123.' },
   settingsTitle: 'Impostazioni',
@@ -4705,6 +4874,8 @@ const IT        = {
     touchZones: { title: 'Lettere probabili più grandi', hint: 'Le lettere più attese sono più facili da toccare. Sullo schermo non cambia nulla.', options: [] },
     learnsTouch: { title: 'Impara il mio tocco', hint: 'Sposta ogni tasto dove arriva davvero il dito. Cambiare questa voce cancella quanto imparato.', options: [] },
     suggestsNext: { title: 'Parole successive', hint: 'Propone parole che possono seguire; toccane una per scriverla. Impara solo su questo telefono quali parole scrivi spesso di seguito. Se la disattivi, le dimentica.', options: [] },
+    pinsPhrases: { title: 'Frasi fissate', hint: 'Conserva le frasi che scrivi spesso. Compaiono sopra i tasti in un campo vuoto e quando ne inizi una. Chiede di fissare una frase inviata tre volte, contata senza il suo testo.', options: [] },
+    phrases: { title: 'Le tue frasi', hint: 'Fissa una frase o rimuovine una.', options: [] },
     skinTone: { title: 'Tono della pelle', hint: 'Per tutte le persone e le mani.', options: [] },
     theme: { title: 'Tema', hint: 'Colori e sfondo dei tasti.', options: [] },
     languages: { title: 'Lingue', hint: 'Attiva le lingue e scegli l’ordine delle lettere. Scorri in alto su Maiusc per la successiva.', options: [] },
@@ -4725,11 +4896,16 @@ const IT        = {
   tapToForget: 'Tocca una parola per dimenticarla',
   noWords: 'Ancora nessuna parola tua',
   addWord: 'Aggiungi una parola',
+  phrases: {
+    ask: 'Fissa “{}”', refuse: 'Non ora', add: 'Fissa ciò che hai scritto',
+    addHint: 'Scrivi prima la frase in un campo di testo.', tapToRemove: 'Tocca una frase per rimuoverla', none: 'Ancora nessuna frase',
+  },
   myColour: 'Il mio colore',
   myPhoto: 'La mia foto',
   themeGroups: { Neutral: 'Neutri', Accent: 'Accento', Tints: 'Pastello', Deep: 'Scuri', Gradients: 'Sfumature', Classic: 'Classici' },
   shortcutSet: (key, text) => `Scorri in basso su ${key} per «${text}»`,
   notices: {
+    pinned: 'Fissata: {}', writePhrase: 'Scrivi prima almeno due parole',
     theme: 'Tema: {}', nextColour: 'Tocca ancora per il colore successivo', nextPhoto: 'Tocca ancora per un’altra foto', clips: 'Tocca per inserire, scorri a sinistra per togliere',
     talk: 'La dettatura non è ancora collegata', agent: 'L’agente non è ancora collegato', spell: 'Nuova parola: a destra per aggiungerla, a sinistra per smettere',
     newWord: 'Nuova parola: {}', tapKey: 'Tocca un tasto per «{}»', tapToRemove: 'Tocca un tasto per togliere la scorciatoia', noShortcut: '{} non ha scorciatoie',
@@ -4751,7 +4927,7 @@ const IT        = {
 };
 return { IT };
 })();
-const part30 = (() => {
+const part31 = (() => {
 const NL        = {
   start: { title: 'Je taal', hint: 'In welke taal wil je typen? Meer talen vind je in de instellingen: houd 123 vast.' },
   settingsTitle: 'Instellingen',
@@ -4790,6 +4966,8 @@ const NL        = {
     touchZones: { title: 'Waarschijnlijke letters groter', hint: 'Letters die waarschijnlijk volgen, raak je makkelijker. Je ziet geen verschil.', options: [] },
     learnsTouch: { title: 'Mijn aanraking leren', hint: 'Verplaatst elke toets naar waar je vinger echt landt. Omschakelen wist wat is geleerd.', options: [] },
     suggestsNext: { title: 'Volgende woorden', hint: 'Stelt woorden voor die kunnen volgen; tik er een aan om het te schrijven. Leert alleen op deze telefoon welke woorden je vaak na elkaar schrijft. Uitzetten vergeet ze.', options: [] },
+    pinsPhrases: { title: 'Vastgezette zinnen', hint: 'Bewaart zinnen die je vaak schrijft. Ze staan boven de toetsen in een leeg veld en als je er een begint te schrijven. Vraagt na drie keer versturen of een zin vast moet, en telt daarvoor zonder de tekst.', options: [] },
+    phrases: { title: 'Je zinnen', hint: 'Zet een zin vast of verwijder er een.', options: [] },
     skinTone: { title: 'Huidskleur', hint: 'Voor alle mensen en handen.', options: [] },
     theme: { title: 'Thema', hint: 'Kleuren en achtergrond van de toetsen.', options: [] },
     languages: { title: 'Talen', hint: 'Zet talen aan en kies hun lettervolgorde. Veeg op shift omhoog voor de volgende.', options: [] },
@@ -4810,11 +4988,16 @@ const NL        = {
   tapToForget: 'Tik op een woord om het te vergeten',
   noWords: 'Nog geen eigen woorden',
   addWord: 'Woord toevoegen',
+  phrases: {
+    ask: '“{}” vastzetten', refuse: 'Nee', add: 'Zet vast wat je schreef',
+    addHint: 'Schrijf de zin eerst in een tekstveld.', tapToRemove: 'Tik op een zin om die te verwijderen', none: 'Nog geen zinnen',
+  },
   myColour: 'Mijn kleur',
   myPhoto: 'Mijn foto',
   themeGroups: { Neutral: 'Neutraal', Accent: 'Accent', Tints: 'Pastel', Deep: 'Donker', Gradients: 'Verloop', Classic: 'Klassiek' },
   shortcutSet: (key, text) => `Veeg op ${key} omlaag voor ‘${text}’`,
   notices: {
+    pinned: 'Vastgezet: {}', writePhrase: 'Schrijf eerst minstens twee woorden',
     theme: 'Thema: {}', nextColour: 'Tik nog eens voor de volgende kleur', nextPhoto: 'Tik nog eens voor een andere foto', clips: 'Tik om in te voegen, veeg links om te wissen',
     talk: 'Spraak is nog niet verbonden', agent: 'De agent is nog niet verbonden', spell: 'Nieuw woord: veeg rechts om toe te voegen, links om te stoppen',
     newWord: 'Nieuw woord: {}', tapKey: 'Tik op een toets voor ‘{}’', tapToRemove: 'Tik op een toets om de sneltekst te wissen', noShortcut: '{} heeft geen sneltekst',
@@ -4836,7 +5019,7 @@ const NL        = {
 };
 return { NL };
 })();
-const part31 = (() => {
+const part32 = (() => {
 const PT        = {
   start: { title: 'Seu idioma', hint: 'Em que idioma você quer digitar? Há mais nos ajustes: segure 123.' },
   settingsTitle: 'Ajustes',
@@ -4875,6 +5058,8 @@ const PT        = {
     touchZones: { title: 'Letras prováveis maiores', hint: 'As letras que devem vir em seguida são mais fáceis de acertar. Você não vê diferença.', options: [] },
     learnsTouch: { title: 'Aprender meu toque', hint: 'Move cada tecla para onde o seu dedo realmente cai. Mudar este ajuste apaga o que foi aprendido.', options: [] },
     suggestsNext: { title: 'Próximas palavras', hint: 'Sugere palavras que podem vir a seguir; toque em uma para escrevê-la. Aprende só neste telefone quais palavras você costuma escrever em sequência. Ao desativar, elas são esquecidas.', options: [] },
+    pinsPhrases: { title: 'Frases fixadas', hint: 'Guarda frases que você escreve muito. Elas aparecem acima das teclas em um campo vazio e quando você começa uma. Pergunta se deve fixar uma frase enviada três vezes, contada sem o texto.', options: [] },
+    phrases: { title: 'Suas frases', hint: 'Fixe uma frase ou remova uma.', options: [] },
     skinTone: { title: 'Tom de pele', hint: 'Para todas as pessoas e mãos.', options: [] },
     theme: { title: 'Tema', hint: 'Cores e fundo das teclas.', options: [] },
     languages: { title: 'Idiomas', hint: 'Ative idiomas e escolha a ordem das letras. Deslize para cima no Shift para passar ao próximo.', options: [] },
@@ -4895,11 +5080,16 @@ const PT        = {
   tapToForget: 'Toque em uma palavra para esquecê-la',
   noWords: 'Ainda não há palavras suas',
   addWord: 'Adicionar uma palavra',
+  phrases: {
+    ask: 'Fixar “{}”', refuse: 'Não', add: 'Fixar o que você escreveu',
+    addHint: 'Escreva primeiro a frase em um campo de texto.', tapToRemove: 'Toque em uma frase para removê-la', none: 'Ainda não há frases',
+  },
   myColour: 'Minha cor',
   myPhoto: 'Minha foto',
   themeGroups: { Neutral: 'Neutros', Accent: 'Destaque', Tints: 'Pastel', Deep: 'Escuros', Gradients: 'Degradês', Classic: 'Clássicos' },
   shortcutSet: (key, text) => `Deslize para baixo em ${key} para “${text}”`,
   notices: {
+    pinned: 'Fixada: {}', writePhrase: 'Escreva primeiro pelo menos duas palavras',
     theme: 'Tema: {}', nextColour: 'Toque de novo para a próxima cor', nextPhoto: 'Toque de novo para outra foto', clips: 'Toque para inserir, deslize à esquerda para remover',
     talk: 'O ditado ainda não está conectado', agent: 'O agente ainda não está conectado', spell: 'Palavra nova: à direita para adicionar, à esquerda para parar',
     newWord: 'Palavra nova: {}', tapKey: 'Toque em uma tecla para “{}”', tapToRemove: 'Toque em uma tecla para remover o atalho', noShortcut: '{} não tem atalho',
@@ -4921,14 +5111,14 @@ const PT        = {
 };
 return { PT };
 })();
-const part32 = (() => {
-const { DE } = part25;
-const { EN } = part26;
-const { ES } = part27;
-const { FR } = part28;
-const { IT } = part29;
-const { NL } = part30;
-const { PT } = part31;
+const part33 = (() => {
+const { DE } = part26;
+const { EN } = part27;
+const { ES } = part28;
+const { FR } = part29;
+const { IT } = part30;
+const { NL } = part31;
+const { PT } = part32;
 /** The languages of the settings and the notices; the keyboard types in more. */
 const TEXTS                                   = { en: EN, de: DE, nl: NL, fr: FR, it: IT, es: ES, pt: PT };
 const INTERFACE_LANGUAGES = Object.keys(TEXTS)                       ;
@@ -4942,15 +5132,15 @@ function textsFor(locale        )        {
 }
 return { INTERFACE_LANGUAGES, interfaceLanguage, textsFor };
 })();
-const part33 = (() => {
-const { Controller } = part24;
-const { EMOJI_GROUPS } = part14;
+const part34 = (() => {
+const { Controller } = part25;
+const { EMOJI_GROUPS } = part16;
 const { lastGrapheme } = part3;
 const { storedName } = part11;
 const { phoneLanguage } = part1;
-const { CONTEXT_LENGTH, PLAIN_FIELD, Session, TEXT_FIELD } = part21;
-const { parseSettings, toned } = part15;
-const { textsFor } = part32;
+const { CONTEXT_LENGTH, PLAIN_FIELD, Session, TEXT_FIELD } = part22;
+const { parseSettings, toned } = part17;
+const { textsFor } = part33;
 /** What the app offers; every value that crosses is text, a number, a boolean or a file. */
 /** What the app calls. */
 /** iOS may give only the current line or sentence before the cursor; known is what this keyboard wrote before it. */
@@ -5106,8 +5296,8 @@ function start(phone       , settings        , learned        , locale        , 
 }
 return { wholeContext, start };
 })();
-const part34 = (() => {
-const { start: startKeyboard } = part33;
+const part35 = (() => {
+const { start: startKeyboard } = part34;
 /** What the C++ part of the Android app puts into the script. */
 const timers = new Map                    ();
 let lastTimer = 0;
@@ -5159,5 +5349,5 @@ function fire(timer        )       {
 }
 return { start, call, fire };
 })();
-return part34;
+return part35;
 })();

@@ -236,6 +236,8 @@ export class Session {
   /** before is all the text before the cursor, back to the start of the field. */
   private isWhole = false;
   private ready: { word: string; previous: string | null; options: Options } | null = null;
+  /** The text of a field that the app has emptied, until the controller takes it. */
+  private sent: string | null = null;
 
   constructor(engine: NativeEngine, library: Library, learned: string[], memory: Memory) {
     this.engine = engine;
@@ -293,7 +295,10 @@ export class Session {
       this.origin -= actual.length - this.before.length;
       this.before = actual;
       this.isLost = false;
-    } else this.start(actual, this.rules);
+    } else {
+      if (this.isWhole && before.length === 0 && !this.isPrivate()) this.sent = this.before.trim();
+      this.start(actual, this.rules);
+    }
     this.isWhole = before.length < CONTEXT_LENGTH;
     this.gone = '';
   }
@@ -305,6 +310,28 @@ export class Session {
     this.before = contextOf(before);
     this.origin -= this.before.length;
     this.gone = '';
+  }
+
+  /** The text that was in the field when the app emptied it, as after sending a message; only once, or null. */
+  takeSent(): string | null {
+    const { sent } = this;
+    this.sent = null;
+    return sent;
+  }
+
+  /** All the text before the cursor, or null when it is private or its start is unknown. */
+  wholeText(): string | null {
+    return this.isWhole && !this.isPrivate() ? this.before : null;
+  }
+
+  /** Writes a phrase in the place of its beginning, unless the text has changed since the phrase was offered. */
+  writePhrase(phrase: string, beginning: string): Edit {
+    if (this.wholeText() !== beginning) return NO_EDIT;
+    if (this.shift !== 'lock') this.shift = 'auto';
+    this.letters = [];
+    const edit = this.apply(replacement(beginning, phrase));
+    this.insertedTo = this.position();
+    return edit;
   }
 
   hasText(): boolean {
