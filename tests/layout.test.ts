@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LANGUAGE_CODES } from '../entry/src/main/ets/engine/languages';
 import type { Arrangement, Layout, Shape } from '../entry/src/main/ets/engine/layout';
-import { aimedKey, ARRANGEMENTS, centerOf, gridLayout, keyAt, letterKeyAt, letterLayout, symbolLayout } from '../entry/src/main/ets/engine/layout';
+import { aimedKey, ARRANGEMENTS, centerOf, gridLayout, keyAt, letterKeyAt, letterLayout, moreSymbolLayout, symbolLayout } from '../entry/src/main/ets/engine/layout';
 import { statisticsPage } from '../entry/src/main/ets/engine/page';
 import { defaultSettings, liftHeight, panelShape, parseSettings, startedIn, withClip } from '../entry/src/main/ets/engine/settings';
 import { EN } from '../entry/src/main/ets/engine/texts/en';
@@ -60,7 +60,7 @@ test('keys never overlap and stay on the board', () => {
   const layouts = [
     ...ARRANGEMENTS.flatMap((l) => [0, 16].map((columns) => letterLayout('de', { ...withLetters(l, columns), ...extras }))),
     ...ARRANGEMENTS.flatMap((letters) => [0, 16].map((columns) => letterLayout('de', withLetters(letters, columns)))),
-    ...LANGUAGE_CODES.flatMap((l) => [WHOLE, SPLIT, shapeOf(5, false)].flatMap((shape) => [letterLayout(l, shape), symbolLayout(l, shape)])),
+    ...LANGUAGE_CODES.flatMap((l) => [WHOLE, SPLIT, shapeOf(5, false)].flatMap((shape) => [letterLayout(l, shape), symbolLayout(l, shape), moreSymbolLayout(shape)])),
     symbolLayout('en', { ...WHOLE, bottomRow: false }), gridLayout(4, 'abcdefg'.split('').map((label) => ({ kind: 'theme', label }))),
   ];
   for (const { columns, rows, keys } of layouts) {
@@ -81,6 +81,24 @@ test('letters with accents share a row above the symbols, in both halves of a sp
   assert.equal(top[0].x, 0);
   assert.equal(top.filter((key) => key.x + key.w <= columns / 2).map((key) => key.label).join(''), 'áéíóú');
   assert.equal(top.filter((key) => key.x >= columns / 2).map((key) => key.label).join(''), 'üñ¿¡');
+});
+
+test('the two pages of symbols have every mark of a computer keyboard, each once', () => {
+  for (const columns of [0, 16]) {
+    const pages = [symbolLayout('en', shapeOf(columns, true)), moreSymbolLayout(shapeOf(columns, true))];
+    const labels = pages.flatMap(({ keys }) => keys.filter(({ kind }) => kind === 'letter').map(({ label }) => label));
+    assert.equal(new Set(labels).size, labels.length);
+    const missing = '!"#$%&\'()*+,-./0123456789:;<=>?@[\\]^_`{|}~'.split('').filter((mark) => !labels.includes(mark));
+    assert.deepEqual(missing, [], `${columns}`);
+  }
+});
+
+test('the key in the corner of the symbols leads to the other page, and stays shift below accents', () => {
+  const corner = (layout: Layout) => layout.keys.find(({ x, y }) => x === 0 && y === layout.rows - 2);
+  assert.deepEqual([corner(symbolLayout('en', WHOLE))?.kind, corner(symbolLayout('en', WHOLE))?.label], ['page', '#+=']);
+  assert.deepEqual([corner(moreSymbolLayout(WHOLE))?.kind, corner(moreSymbolLayout(WHOLE))?.label], ['page', '123']);
+  assert.equal(corner(symbolLayout('es', WHOLE))?.kind, 'shift');
+  assert.equal(corner(symbolLayout('ar', WHOLE))?.kind, 'page');
 });
 
 test('a language that is off has its usual layout', () => {

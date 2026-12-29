@@ -69,7 +69,7 @@ export const FR: GuideTexts = {
     {
       title: 'Sur les autres touches',
       lines: [
-        { sign: '⇧', title: 'Maj', body: 'Droite : symboles. Haut : langue suivante. Bas : clavier suivant. Maintenir : correction activée ou non.' },
+        { sign: '⇧', title: 'Maj', body: 'Droite : symboles, encore une fois pour plus. Haut : langue suivante. Bas : clavier suivant. Maintenir : correction activée ou non.' },
         { sign: '⌫', title: 'Effacer', body: 'Gauche : emoji. Haut : nouvelle ligne. Bas : masquer le clavier. Maintenir : voir vos raccourcis.' },
         { sign: '123', title: 'Chiffres', body: 'Maintenir : réglages. Haut : textes collés.' },
       ],

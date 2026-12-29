@@ -224,8 +224,8 @@ test('swipes on backspace and shift control the keyboard', () => {
   assert.deepEqual(calls, ['enter', 'hide', 'switch']);
   swipe('shift', 30, 0);
   assert.ok(view.layout.keys.some((key) => key.label === '1'));
-  swipe('shift', 30, 0);
-  swipe('shift', 0, -30);
+  swipe('page', 30, 0);
+  swipe('page', 0, -30);
   assert.match(labels(), /Deutsch/);
   assert.equal(view.layout.keys.find((key) => key.y === 0 && key.x === 5)?.label, 'z');
 });
@@ -845,6 +845,76 @@ test('without the bottom row the action button is in the bar and leads everywher
   controller.move(0, at[0], at[1] - 40);
   controller.up(0);
   assert.ok(view.layout.keys.some((key) => key.kind === 'paste'));
+});
+
+test('a tap on the corner of the symbols opens the second page, which stays open while symbols are typed', () => {
+  tap('layer', 'page', '[', '%', ']');
+  assert.equal(text, '[%]');
+  tap('page', '1');
+  assert.equal(text, '[%]1');
+  tap('page', 'layer');
+  assert.match(labels(), /q w e/);
+});
+
+test('swipes on the corner go through the letters and both pages of symbols, and back', () => {
+  const corner = (dx: number): void => swipe(view.layout.keys.some(({ kind }) => kind === 'page') ? 'page' : 'shift', dx, 0);
+  const seen = (dx: number): string[] => ['1', '{', 'q'].map(() => {
+    corner(dx);
+    return ['1', '{', 'q'].find((label) => spots(label).length > 0) ?? '';
+  });
+  assert.deepEqual(seen(30), ['1', '{', 'q']);
+  assert.deepEqual(seen(-30), ['{', '1', 'q']);
+});
+
+test('the corner of the symbols keeps the other swipes and the hold of shift', () => {
+  start(withGerman());
+  tap('layer');
+  hold('page');
+  controller.up(0);
+  assert.equal(saved.corrects, false);
+  swipe('page', 0, 30);
+  assert.deepEqual(calls, ['switch']);
+  tap('page');
+  swipe('page', 0, -30);
+  assert.match(labels(), /Deutsch/);
+});
+
+test('below accents a tap on shift still changes their case and a swipe opens the second page', () => {
+  start({ ...defaultSettings(), letters: { fr: 'azerty' } });
+  tap('layer');
+  assert.match(labels(), /É È Ê/);
+  tap('shift');
+  assert.match(labels(), /é è ê/);
+  swipe('shift', 30, 0);
+  tap('{');
+  assert.equal(text, '{');
+});
+
+test('without the bottom row swipes on the corner reach both pages of symbols', () => {
+  start({ ...defaultSettings(), bottomRow: false });
+  swipe('shift', 30, 0);
+  swipe('layer', 30, 0);
+  tap('{');
+  assert.equal(text, '{');
+  swipe('layer', -30, 0);
+  tap('1');
+  assert.equal(text, '{1');
+  swipe('layer', 30, 0);
+  tap('layer');
+  assert.match(labels(), /q w e/);
+});
+
+test('swiping right on the layer key leads from the second page to the letters', () => {
+  tap('layer', 'page');
+  swipe('layer', 40, 0);
+  assert.match(labels(), /Q W E/);
+});
+
+test('a new shortcut keeps waiting for its key on the second page of symbols', () => {
+  tap(...'zorg');
+  openSetting('New shortcut');
+  tap('layer', 'page', '{', 'layer');
+  assert.deepEqual([text, view.notice], ['Zorg', WAITING]);
 });
 
 test('without the bottom row symbols still lead back to the letters', () => {
@@ -1776,9 +1846,9 @@ test('shift keeps its swipes while a word is spelled, and other keys do not end 
   controller.up(0);
   assert.equal(view.notice, 'New word: kä');
   swipe('shift', 30, 0);
-  tap('1');
+  tap('1', 'page');
   assert.equal(view.notice, 'New word: kä');
-  swipe('shift', 30, 0);
+  swipe('page', 30, 0);
   swipe('g', 30, 0);
   assert.deepEqual([wordsOnPage(), text], [['kä'], '']);
 });

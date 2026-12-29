@@ -51,7 +51,7 @@ const ACTION_LABELS: Record<ActionName, (scene: Scene) => string> = {
   agent: () => 'agent', enter: () => '↵', emoji: () => '☺\uFE0E', symbols: (scene) => (scene.hasLetters ? '123' : 'ABC'), undo: () => '↶',
   language: (scene) => scene.language.toUpperCase(), clipboard: ({ texts }) => texts.keys.paste, dictionary: () => 'Aa', settings: () => '⚙\uFE0E', hide: () => '⌄',
 };
-const SPECIAL: KeyKind[] = ['shift', 'back', 'layer'];
+const SPECIAL: KeyKind[] = ['shift', 'page', 'back', 'layer'];
 const BOXES: KeyKind[] = ['theme', 'group', 'setting'];
 const PANEL_KINDS: KeyKind[] = [...BOXES, 'clip', 'paste', 'character'];
 /** How much of the letter colour fills a box in themes without key shapes. */

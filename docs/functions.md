@@ -41,6 +41,7 @@ the tests check ([`demos/functions.ts`](../demos/functions.ts)).
 | Function | Video |
 | --- | --- |
 | **Symbols**<br>Swipe right on shift, or tap 123 | <img src="functions/symbols.gif" width="260" alt="Symbols"> |
+| **More symbols**<br>Tap #+= beside the symbols, or swipe right on it | <img src="functions/more-symbols.gif" width="260" alt="More symbols"> |
 | **Next language**<br>Swipe up on shift | <img src="functions/language.gif" width="260" alt="Next language"> |
 | **32 languages**<br>Hold 123, Languages; choose a layout for a language, or off | <img src="functions/languages.gif" width="260" alt="32 languages"> |
 | **Next keyboard**<br>Swipe down on shift | <img src="functions/next-keyboard.gif" width="260" alt="Next keyboard"> |

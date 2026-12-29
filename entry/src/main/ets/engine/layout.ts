@@ -1,7 +1,7 @@
 import type { Language, Letters } from './languages';
 import { LANGUAGES } from './languages';
 
-export type KeyKind = 'letter' | 'shift' | 'back' | 'layer' | 'space' | 'action' | 'setting' | 'theme' | 'group' | 'clip' | 'paste'
+export type KeyKind = 'letter' | 'shift' | 'page' | 'back' | 'layer' | 'space' | 'action' | 'setting' | 'theme' | 'group' | 'clip' | 'paste'
   | 'digit' | 'extra' | 'period' | 'character';
 
 /** A key rectangle; one unit is a letter key wide in x and a row high in y. */
@@ -64,9 +64,11 @@ const LETTERS: Record<Arrangement, Halves> = {
   korean: [['ㅂㅈㄷㄱㅅ', 'ㅛㅕㅑㅐㅔ'], ['ㅁㄴㅇㄹㅎ', 'ㅗㅓㅏㅣ'], ['ㅋㅌㅊㅍ', 'ㅠㅜㅡ']],
 };
 const SYMBOLS: Halves = [['12345', '67890'], ['-/:;(', ')€&@"'], ['.,?!', "'+#"]];
+const MORE_SYMBOLS: Halves = [['[]{}%', '^*=<>'], ['_\\|~`', '$£¥§°'], ['•…–—', '×÷±']];
 /** The least width of shift and backspace beside the last row of one block. */
 const LEAST_SIDE = 1.25;
 const LETTERS_LABEL = 'ABC';
+const DIGITS_LABEL = '123';
 const DIGITS = '1234567890';
 
 function widest(rows: string[]): number {
@@ -99,20 +101,28 @@ function withTopRow(layout: Layout, { kind, labels }: TopRow, parts: { x: number
   return { ...layout, rows: layout.rows + 1, keys: [...top, ...layout.keys.map((key) => ({ ...key, y: key.y + 1 }))] };
 }
 
-/** Symbols need no shift; without a bottom row its place leads back to the letters. */
-function leftCorner({ bottomRow }: Shape, layerLabel: string): { kind: KeyKind; label: string } {
-  return layerLabel === LETTERS_LABEL && !bottomRow ? { kind: 'layer', label: layerLabel } : { kind: 'shift', label: 'shift' };
+/** The keys that change what the others write: beside the last letters and beside the space bar. */
+interface Switches {
+  corner: { kind: KeyKind; label: string };
+  layer: string;
 }
 
-function oneBlock(halves: Halves, shape: Shape, layerLabel: string, top: TopRow): Layout {
+const SHIFT: Switches['corner'] = { kind: 'shift', label: 'shift' };
+
+/** Without a bottom row the corner leads back to the letters. */
+function symbolSwitches({ bottomRow }: Shape, corner: Switches['corner']): Switches {
+  return { corner: bottomRow ? corner : { kind: 'layer', label: LETTERS_LABEL }, layer: LETTERS_LABEL };
+}
+
+function oneBlock(halves: Halves, shape: Shape, switches: Switches, top: TopRow): Layout {
   const rows = halves.map(joined);
   const last = rows.length - 1;
   const columns = Math.max(widest(rows), rows[last].length + 2 * LEAST_SIDE);
   const side = (columns - rows[last].length) / 2;
   const keys = rows.flatMap((row, y) => lettersIn(row, (columns - row.length) / 2, y));
-  keys.push({ ...leftCorner(shape, layerLabel), x: 0, y: last, w: side });
+  keys.push({ ...switches.corner, x: 0, y: last, w: side });
   keys.push({ kind: 'back', label: 'back', x: columns - side, y: last, w: side });
-  if (shape.bottomRow) keys.push(...bottomKeys(columns, last + 1, layerLabel, shape.periodKey));
+  if (shape.bottomRow) keys.push(...bottomKeys(columns, last + 1, switches.layer, shape.periodKey));
   const layout = { columns, rows: rows.length + (shape.bottomRow ? 1 : 0), keys };
   return withTopRow(layout, top, [{ x: 0, width: columns }]);
 }
@@ -131,7 +141,7 @@ function bottomKeys(columns: number, y: number, layerLabel: string, hasPeriod: b
   ];
 }
 
-function twoHalves(halves: Halves, shape: Shape, layerLabel: string, top: TopRow): Layout {
+function twoHalves(halves: Halves, shape: Shape, switches: Switches, top: TopRow): Layout {
   const last = halves.length - 1;
   const [lastLeft, lastRight] = halves[last];
   const leftWidth = Math.max(widest(halves.map(([left]) => left)), lastLeft.length + 1);
@@ -143,9 +153,9 @@ function twoHalves(halves: Halves, shape: Shape, layerLabel: string, top: TopRow
     ...lettersIn(left, leftWidth - left.length, y), ...lettersIn(right, rightX, y),
   ]);
   const backX = rightX + lastRight.length;
-  keys.push({ ...leftCorner(shape, layerLabel), x: 0, y: last, w: leftWidth - lastLeft.length });
+  keys.push({ ...switches.corner, x: 0, y: last, w: leftWidth - lastLeft.length });
   keys.push({ kind: 'back', label: 'back', x: backX, y: last, w: columns - backX });
-  if (shape.bottomRow) keys.push(...splitBottomKeys(columns, last + 1, leftWidth, rightWidth, layerLabel, shape.periodKey));
+  if (shape.bottomRow) keys.push(...splitBottomKeys(columns, last + 1, leftWidth, rightWidth, switches.layer, shape.periodKey));
   const layout = { columns, rows: halves.length + (shape.bottomRow ? 1 : 0), keys };
   return withTopRow(layout, top, [{ x: 0, width: leftWidth }, { x: rightX, width: rightWidth }]);
 }
@@ -161,8 +171,8 @@ function splitBottomKeys(
   ];
 }
 
-function board(halves: Halves, shape: Shape, layerLabel: string, top: TopRow): Layout {
-  return shape.columns > 0 ? twoHalves(halves, shape, layerLabel, top) : oneBlock(halves, shape, layerLabel, top);
+function board(halves: Halves, shape: Shape, switches: Switches, top: TopRow): Layout {
+  return shape.columns > 0 ? twoHalves(halves, shape, switches, top) : oneBlock(halves, shape, switches, top);
 }
 
 /** The letter orders that fit a language; other scripts have one each. */
@@ -174,11 +184,18 @@ export function arrangementsOf(language: Language): Arrangement[] {
 export function letterLayout(language: Language, shape: Shape): Layout {
   const chosen = shape.letters[language];
   const arrangement = chosen === undefined ? LANGUAGES[language].letters : chosen;
-  return board(LETTERS[arrangement], shape, '123', { kind: 'digit', labels: shape.numberRow ? DIGITS : '' });
+  return board(LETTERS[arrangement], shape, { corner: SHIFT, layer: DIGITS_LABEL }, { kind: 'digit', labels: shape.numberRow ? DIGITS : '' });
 }
 
+/** Accents with capitals need shift, so that only a swipe on it leads to the second page there. */
 export function symbolLayout(language: Language, shape: Shape): Layout {
-  return board(SYMBOLS, shape, LETTERS_LABEL, { kind: 'extra', labels: LANGUAGES[language].extras });
+  const { extras } = LANGUAGES[language];
+  const corner: Switches['corner'] = extras !== extras.toUpperCase() ? SHIFT : { kind: 'page', label: '#+=' };
+  return board(SYMBOLS, shape, symbolSwitches(shape, corner), { kind: 'extra', labels: extras });
+}
+
+export function moreSymbolLayout(shape: Shape): Layout {
+  return board(MORE_SYMBOLS, shape, symbolSwitches(shape, { kind: 'page', label: DIGITS_LABEL }), { kind: 'extra', labels: '' });
 }
 
 /** Equal boxes in rows, for themes, clips and characters. */

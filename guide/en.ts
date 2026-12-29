@@ -69,7 +69,7 @@ export const EN: GuideTexts = {
     {
       title: 'On the other keys',
       lines: [
-        { sign: '⇧', title: 'Shift', body: 'Right: symbols. Up: next language. Down: next keyboard. Hold: correction on or off.' },
+        { sign: '⇧', title: 'Shift', body: 'Right: symbols, again for more. Up: next language. Down: next keyboard. Hold: correction on or off.' },
         { sign: '⌫', title: 'Backspace', body: 'Left: emoji. Up: new line. Down: hide the keyboard. Hold: see your shortcuts.' },
         { sign: '123', title: 'Numbers', body: 'Hold: settings. Up: pasted texts.' },
       ],
