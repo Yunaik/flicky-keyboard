@@ -17,6 +17,8 @@ import android.view.Gravity
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -82,10 +84,12 @@ class KeyboardTest {
         SystemClock.sleep(SETTLE)
     }
 
-    private fun addField(): EditText {
+    private fun addField(): EditText = addField(::EditText)
+
+    private fun addField(make: (Context) -> EditText): EditText {
         lateinit var made: EditText
         instrumentation.runOnMainSync {
-            made = EditText(activity)
+            made = make(activity)
             activity.addContentView(made, FrameLayout.LayoutParams(200, 200, Gravity.END or Gravity.TOP))
         }
         return made
@@ -353,6 +357,51 @@ class KeyboardTest {
         hideAndShow()
         instrumentation.runOnMainSync { service.moveCursor(-1) }
         waitFor("the cursor") { field.selectionStart == 1 }
+    }
+
+    /** Pins a phrase for a test, and takes it out of the settings of the phone again. */
+    private fun withPhrase(phrase: String, use: () -> Unit) {
+        val choose = { row: String, option: Int -> instrumentation.runOnMainSync { KeyboardService.running!!.brain.choose(row, option) } }
+        try {
+            choose("pinsPhrases", 1)
+            instrumentation.runOnMainSync { field.setText(phrase); field.setSelection(phrase.length) }
+            SystemClock.sleep(SETTLE)
+            choose("pin text", 0)
+            instrumentation.runOnMainSync { field.setText("") }
+            waitFor("the phrase") { phrase in board.options.words }
+            use()
+        } finally {
+            choose("phrase $phrase", 0)
+            choose("pinsPhrases", 0)
+        }
+    }
+
+    @Test
+    fun aPhraseIsNotOfferedOverASelectionOfAllTheTextThatIsReportedLate() = withPhrase("on my way") {
+        instrumentation.runOnMainSync { field.setText("see you"); field.setSelection(7) }
+        waitFor("the text") { board.options.words.none { it == "on my way" } }
+        // The field reports nothing during a batch.
+        instrumentation.runOnMainSync { field.beginBatchEdit(); KeyboardService.running!!.act("selectAll") }
+        SystemClock.sleep(SETTLE)
+        val words = board.options.words
+        instrumentation.runOnMainSync { field.endBatchEdit() }
+        assertTrue("$words", "on my way" !in words)
+    }
+
+    @Test
+    fun aPhraseIsNotOfferedWhenTheAppDoesNotSayWhatFollowsTheCursor() = withPhrase("on my way") {
+        val silent = addField(::SilentField)
+        instrumentation.runOnMainSync { silent.inputType = SENTENCES; silent.requestFocus() }
+        SystemClock.sleep(SETTLE)
+        assertTrue("${board.options.words}", "on my way" !in board.options.words)
+        instrumentation.runOnMainSync { field.requestFocus() }
+        waitFor("the phrase") { "on my way" in board.options.words }
+    }
+
+    /** A field of an app that gives no answer about the text after the cursor. */
+    private class SilentField(context: Context) : EditText(context) {
+        override fun onCreateInputConnection(info: EditorInfo): InputConnection? =
+            super.onCreateInputConnection(info)?.let { object : InputConnectionWrapper(it, false) { override fun getTextAfterCursor(length: Int, flags: Int): CharSequence? = null } }
     }
 
     @Test
