@@ -1,0 +1,158 @@
+import type { Language } from './languages';
+import { shifted } from './casing';
+import { graphemes } from './grapheme';
+import { LANGUAGES } from './languages';
+import type { Key, KeyKind, Layout } from './layout';
+import type { ActionName, Settings, Shortcut } from './settings';
+import type { Texts } from './texts/texts';
+import { themeTitle } from './texts/titles';
+import type { GroupName, Palette, ThemeName } from './theme';
+import { paletteFor, themeNamed } from './theme';
+import { parts } from './tint';
+
+/** The pictures in resources/base/media that keys show. */
+export type Icon = 'shift' | 'shift_on' | 'shift_lock' | 'shift_exact' | 'backspace' | 'agent';
+
+/** How one key looks; an empty colour is not drawn. */
+export interface Face {
+  label: string;
+  /** Drawn in place of the label when it is not empty. */
+  icon: Icon | '';
+  size: number;
+  ink: string;
+  color: string;
+}
+
+/** The settings that labels and colours depend on; the others can change without a new face. */
+export type FaceSettings = Pick<Settings, 'theme' | 'scheme' | 'hue' | 'keyLayout' | 'action' | 'shortcuts'>;
+
+/** What the labels and colours of the keys depend on. */
+export interface Scene {
+  texts: Texts;
+  settings: FaceSettings;
+  isSystemDark: boolean;
+  language: Language;
+  /** The letter keys show letters, not symbols. */
+  hasLetters: boolean;
+  /** The letter keys show their shortcuts. */
+  showsShortcuts: boolean;
+  isUpper: boolean;
+  isLocked: boolean;
+  isCorrecting: boolean;
+}
+
+const WIDE_SPACE = 5;
+const SHORTCUT_LABEL_LENGTH = 4;
+const CLIP_LABEL_LENGTH = 20;
+/** Follows the name of a group that a tap opens. */
+const GROUP_MARK = ' ›';
+/** The agent has a picture. */
+const ACTION_LABELS: Record<ActionName, (scene: Scene) => string> = {
+  agent: () => 'agent', enter: () => '↵', emoji: () => '☺\uFE0E', symbols: (scene) => (scene.hasLetters ? '123' : 'ABC'), undo: () => '↶',
+  language: (scene) => scene.language.toUpperCase(), clipboard: ({ texts }) => texts.keys.paste, dictionary: () => 'Aa', settings: () => '⚙\uFE0E', hide: () => '⌄',
+};
+const SPECIAL: KeyKind[] = ['shift', 'back', 'layer'];
+const BOXES: KeyKind[] = ['theme', 'group', 'setting'];
+const PANEL_KINDS: KeyKind[] = [...BOXES, 'clip', 'paste', 'character'];
+/** How much of the letter colour fills a box in themes without key shapes. */
+const BOX_FILL = 0.1;
+
+function shorten(text: string, length: number): string {
+  const letters = graphemes(text.replace(/\s+/g, ' '));
+  return letters.length > length ? `${letters.slice(0, length - 1).join('')}…` : letters.join('');
+}
+
+export function shortcutLabel(shortcut: Shortcut | undefined, { keys }: Texts): string {
+  switch (shortcut?.kind) {
+    case 'action':
+      return shortcut.action === 'selectAll' ? keys.all : keys[shortcut.action];
+    case 'undo':
+      return keys.undo;
+    case 'text':
+      return shorten(shortcut.text, SHORTCUT_LABEL_LENGTH);
+    default:
+      return '·';
+  }
+}
+
+function letterLabel(letter: string, scene: Scene): string {
+  if (scene.showsShortcuts) return shortcutLabel(scene.settings.shortcuts[letter], scene.texts);
+  const name = scene.hasLetters ? LANGUAGES[scene.language].keyNames[letter] : undefined;
+  if (name !== undefined && !scene.isUpper) return name;
+  return scene.hasLetters && scene.isUpper ? shifted(letter, scene.language) : letter;
+}
+
+/** The labels that differ from the key's own. */
+const LABELS: Partial<Record<KeyKind, (key: Key, scene: Scene) => string>> = {
+  letter: (key, scene) => letterLabel(key.label, scene),
+  extra: (key, scene) => LANGUAGES[scene.language].keyNames[key.label] ?? (scene.isUpper ? shifted(key.label, scene.language) : key.label),
+  space: (key, scene) => LANGUAGES[scene.language].name + (key.w >= WIDE_SPACE ? `  ·  ${scene.texts.keys.holdToTalk}` : ''),
+  action: (_key, scene) => ACTION_LABELS[scene.settings.action](scene),
+  character: (key) => shorten(key.label, CLIP_LABEL_LENGTH),
+  clip: (key) => shorten(key.label, CLIP_LABEL_LENGTH),
+  paste: (_key, { texts }) => texts.keys.pasteButton,
+  setting: (_key, { texts }) => texts.keys.done,
+  theme: (key, { texts }) => themeTitle(themeNamed(key.label), texts),
+  group: (key, { texts }) => texts.themeGroups[key.label as GroupName] + GROUP_MARK,
+};
+
+function shiftIcon(scene: Scene): Icon {
+  if (!scene.isCorrecting) return 'shift_exact';
+  if (scene.isLocked) return 'shift_lock';
+  return scene.isUpper ? 'shift_on' : 'shift';
+}
+
+const ICONS: Partial<Record<KeyKind, (scene: Scene) => Icon | ''>> = {
+  shift: shiftIcon,
+  back: () => 'backspace',
+  action: ({ settings }) => (settings.action === 'agent' ? 'agent' : ''),
+};
+
+/** Words on a letter key, such as "paste", must fit its width. */
+function sizeOf(kind: KeyKind, label: string): number {
+  switch (kind) {
+    case 'action':
+      return label.length > 2 ? 14 : 20;
+    case 'letter':
+      return label.length > 2 ? 12 : 22;
+    case 'period':
+    case 'extra':
+      return 22;
+    default:
+      return BOXES.includes(kind) ? 13 : 15;
+  }
+}
+
+/** A see-through form of a "#RRGGBB" colour that both the browser and ArkUI read. */
+function faint(color: string): string {
+  const [red, green, blue] = parts(color);
+  return `rgba(${red}, ${green}, ${blue}, ${BOX_FILL})`;
+}
+
+function colorsOf(kind: KeyKind, palette: Palette): { ink: string; color: string } {
+  if (kind === 'action') return { ink: palette.agentInk, color: palette.agent };
+  if (SPECIAL.includes(kind)) return { ink: palette.specialInk, color: palette.special };
+  const isBareBox = palette.key.length === 0 && PANEL_KINDS.includes(kind);
+  return { ink: palette.ink, color: isBareBox ? faint(palette.ink) : palette.key };
+}
+
+/** A theme's accent, or its board when it has none, for its box in the picker. */
+function sampleOf(theme: ThemeName, scene: Scene): { ink: string; color: string } {
+  const { ink, agent, agentInk, board } = paletteFor({ ...scene.settings, theme, keyLayout: 'theme' }, scene.isSystemDark);
+  return agent.length > 0 ? { ink: agentInk, color: agent } : { ink, color: board[0] };
+}
+
+/** The action button when it is in the bar and not on the board. */
+export function actionFace(palette: Palette, scene: Scene): Face {
+  const [face] = facesOf({ columns: 1, rows: 1, keys: [{ kind: 'action', label: 'action', x: 0, y: 0, w: 1 }] }, palette, scene);
+  return face;
+}
+
+/** One face for each key of a layout. */
+export function facesOf(layout: Layout, palette: Palette, scene: Scene): Face[] {
+  return layout.keys.map((key) => {
+    const label = LABELS[key.kind]?.(key, scene) ?? key.label;
+    const colors = key.kind === 'theme' ? sampleOf(themeNamed(key.label), scene) : colorsOf(key.kind, palette);
+    return { label, icon: ICONS[key.kind]?.(scene) ?? '', size: sizeOf(key.kind, label), ...colors };
+  });
+}

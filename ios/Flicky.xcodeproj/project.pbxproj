@@ -1,0 +1,545 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		F11C000000000000000000A4 /* licences.txt in Resources */ = {isa = PBXBuildFile; fileRef = F11C000000000000000000A5 /* licences.txt */; };
+		F11C000000000000000000A2 /* guide.json in Resources */ = {isa = PBXBuildFile; fileRef = F11C000000000000000000A3 /* guide.json */; };
+		F11C00000000000000000001 /* flicky.js in Resources */ = {isa = PBXBuildFile; fileRef = F11C00000000000000000002 /* flicky.js */; };
+		F11C00000000000000000003 /* en.dict in Resources */ = {isa = PBXBuildFile; fileRef = F11C00000000000000000004 /* en.dict */; };
+		F11C00000000000000000007 /* en.pairs in Resources */ = {isa = PBXBuildFile; fileRef = F11C00000000000000000008 /* en.pairs */; };
+		F11C0000000000000000000B /* shift.svg in Resources */ = {isa = PBXBuildFile; fileRef = F11C0000000000000000000C /* shift.svg */; };
+		F11C0000000000000000000D /* shift_on.svg in Resources */ = {isa = PBXBuildFile; fileRef = F11C0000000000000000000E /* shift_on.svg */; };
+		F11C0000000000000000000F /* shift_lock.svg in Resources */ = {isa = PBXBuildFile; fileRef = F11C00000000000000000010 /* shift_lock.svg */; };
+		F11C00000000000000000011 /* shift_exact.svg in Resources */ = {isa = PBXBuildFile; fileRef = F11C00000000000000000012 /* shift_exact.svg */; };
+		F11C00000000000000000013 /* backspace.svg in Resources */ = {isa = PBXBuildFile; fileRef = F11C00000000000000000014 /* backspace.svg */; };
+		F11C00000000000000000015 /* agent.svg in Resources */ = {isa = PBXBuildFile; fileRef = F11C00000000000000000016 /* agent.svg */; };
+		F11C00000000000000000017 /* mountains.svg in Resources */ = {isa = PBXBuildFile; fileRef = F11C00000000000000000018 /* mountains.svg */; };
+		F11C00000000000000000019 /* dunes.svg in Resources */ = {isa = PBXBuildFile; fileRef = F11C0000000000000000001A /* dunes.svg */; };
+		F11C0000000000000000001B /* FlickyKeyboard.appex in Embed */ = {isa = PBXBuildFile; fileRef = F11C0000000000000000001C /* FlickyKeyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		F11C0000000000000000001D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F11C0000000000000000001E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F11C0000000000000000001F;
+			remoteInfo = FlickyKeyboard;
+		};
+		F11C0000000000000000C001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F11C0000000000000000001E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F11C00000000000000000029;
+			remoteInfo = Flicky;
+		};
+		F11C0000000000000000C021 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F11C0000000000000000001E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F11C00000000000000000029;
+			remoteInfo = Flicky;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F11C00000000000000000020 /* Embed Extension */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				F11C0000000000000000001B /* FlickyKeyboard.appex in Embed */,
+			);
+			name = "Embed Extension";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		F11C000000000000000000A5 /* licences.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = licences.txt; path = ../entry/src/main/resources/rawfile/licences.txt; sourceTree = SOURCE_ROOT; };
+		F11C000000000000000000A3 /* guide.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = guide.json; path = ../entry/src/main/resources/rawfile/guide.json; sourceTree = SOURCE_ROOT; };
+		F11C00000000000000000002 /* flicky.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = flicky.js; path = Resources/flicky.js; sourceTree = SOURCE_ROOT; };
+		F11C00000000000000000004 /* en.dict */ = {isa = PBXFileReference; explicitFileType = file; name = en.dict; path = ../entry/src/main/resources/rawfile/en.dict; sourceTree = SOURCE_ROOT; };
+		F11C00000000000000000008 /* en.pairs */ = {isa = PBXFileReference; explicitFileType = file; name = en.pairs; path = ../entry/src/main/resources/rawfile/en.pairs; sourceTree = SOURCE_ROOT; };
+		F11C0000000000000000000C /* shift.svg */ = {isa = PBXFileReference; lastKnownFileType = text; name = shift.svg; path = ../entry/src/main/resources/base/media/shift.svg; sourceTree = SOURCE_ROOT; };
+		F11C0000000000000000000E /* shift_on.svg */ = {isa = PBXFileReference; lastKnownFileType = text; name = shift_on.svg; path = ../entry/src/main/resources/base/media/shift_on.svg; sourceTree = SOURCE_ROOT; };
+		F11C00000000000000000010 /* shift_lock.svg */ = {isa = PBXFileReference; lastKnownFileType = text; name = shift_lock.svg; path = ../entry/src/main/resources/base/media/shift_lock.svg; sourceTree = SOURCE_ROOT; };
+		F11C00000000000000000012 /* shift_exact.svg */ = {isa = PBXFileReference; lastKnownFileType = text; name = shift_exact.svg; path = ../entry/src/main/resources/base/media/shift_exact.svg; sourceTree = SOURCE_ROOT; };
+		F11C00000000000000000014 /* backspace.svg */ = {isa = PBXFileReference; lastKnownFileType = text; name = backspace.svg; path = ../entry/src/main/resources/base/media/backspace.svg; sourceTree = SOURCE_ROOT; };
+		F11C00000000000000000016 /* agent.svg */ = {isa = PBXFileReference; lastKnownFileType = text; name = agent.svg; path = ../entry/src/main/resources/base/media/agent.svg; sourceTree = SOURCE_ROOT; };
+		F11C00000000000000000018 /* mountains.svg */ = {isa = PBXFileReference; lastKnownFileType = text; name = mountains.svg; path = ../entry/src/main/resources/base/media/mountains.svg; sourceTree = SOURCE_ROOT; };
+		F11C0000000000000000001A /* dunes.svg */ = {isa = PBXFileReference; lastKnownFileType = text; name = dunes.svg; path = ../entry/src/main/resources/base/media/dunes.svg; sourceTree = SOURCE_ROOT; };
+		F11C000000000000000000A1 /* App-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "App-Info.plist"; sourceTree = "<group>"; };
+		F11C00000000000000000021 /* Keyboard-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Keyboard-Info.plist"; sourceTree = "<group>"; };
+		F11C00000000000000000022 /* Flicky.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Flicky.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F11C0000000000000000001C /* FlickyKeyboard.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FlickyKeyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F11C0000000000000000C002 /* PhoneTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PhoneTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F11C0000000000000000C022 /* ScreenTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ScreenTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		F11C00000000000000000023 /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
+		};
+		F11C00000000000000000024 /* Core */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Core;
+			sourceTree = "<group>";
+		};
+		F11C00000000000000000025 /* Keyboard */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Keyboard;
+			sourceTree = "<group>";
+		};
+		F11C0000000000000000C003 /* PhoneTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PhoneTests;
+			sourceTree = "<group>";
+		};
+		F11C0000000000000000C023 /* ScreenTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ScreenTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXGroup section */
+		F11C00000000000000000026 /* Main */ = {
+			isa = PBXGroup;
+			children = (
+				F11C00000000000000000023 /* App */,
+				F11C00000000000000000024 /* Core */,
+				F11C00000000000000000025 /* Keyboard */,
+				F11C000000000000000000A1 /* App-Info.plist */,
+				F11C0000000000000000C003 /* PhoneTests */,
+				F11C0000000000000000C023 /* ScreenTests */,
+				F11C00000000000000000021 /* Keyboard-Info.plist */,
+				F11C00000000000000000027 /* Shared files */,
+				F11C00000000000000000028 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F11C00000000000000000027 /* Shared files */ = {
+			isa = PBXGroup;
+			children = (
+				F11C00000000000000000002 /* flicky.js */,
+				F11C00000000000000000004 /* en.dict */,
+				F11C00000000000000000008 /* en.pairs */,
+				F11C000000000000000000A3 /* guide.json */,
+				F11C000000000000000000A5 /* licences.txt */,
+				F11C0000000000000000000C /* shift.svg */,
+				F11C0000000000000000000E /* shift_on.svg */,
+				F11C00000000000000000010 /* shift_lock.svg */,
+				F11C00000000000000000012 /* shift_exact.svg */,
+				F11C00000000000000000014 /* backspace.svg */,
+				F11C00000000000000000016 /* agent.svg */,
+				F11C00000000000000000018 /* mountains.svg */,
+				F11C0000000000000000001A /* dunes.svg */,
+			);
+			name = "Shared files";
+			sourceTree = "<group>";
+		};
+		F11C00000000000000000028 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F11C00000000000000000022 /* Flicky.app */,
+				F11C0000000000000000001C /* FlickyKeyboard.appex */,
+				F11C0000000000000000C002 /* PhoneTests.xctest */,
+				F11C0000000000000000C022 /* ScreenTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F11C00000000000000000029 /* Flicky */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F11C0000000000000000002A /* App configurations */;
+			buildPhases = (
+				F11C0000000000000000002B /* App Sources */,
+				F11C0000000000000000002C /* App Resources */,
+				F11C00000000000000000020 /* Embed Extension */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F11C0000000000000000002D /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F11C00000000000000000023 /* App */,
+			);
+			name = Flicky;
+			productName = Flicky;
+			productReference = F11C00000000000000000022 /* Flicky.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F11C0000000000000000001F /* FlickyKeyboard */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F11C0000000000000000002E /* Keyboard configurations */;
+			buildPhases = (
+				F11C0000000000000000002F /* Keyboard Sources */,
+				F11C00000000000000000030 /* Keyboard Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F11C00000000000000000024 /* Core */,
+				F11C00000000000000000025 /* Keyboard */,
+			);
+			name = FlickyKeyboard;
+			productName = FlickyKeyboard;
+			productReference = F11C0000000000000000001C /* FlickyKeyboard.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		F11C0000000000000000C004 /* PhoneTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F11C0000000000000000C005 /* PhoneTests configurations */;
+			buildPhases = (
+				F11C0000000000000000C006 /* PhoneTests Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F11C0000000000000000C007 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F11C00000000000000000024 /* Core */,
+				F11C00000000000000000025 /* Keyboard */,
+				F11C0000000000000000C003 /* PhoneTests */,
+			);
+			name = PhoneTests;
+			productName = PhoneTests;
+			productReference = F11C0000000000000000C002 /* PhoneTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		F11C0000000000000000C024 /* ScreenTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F11C0000000000000000C025 /* ScreenTests configurations */;
+			buildPhases = (
+				F11C0000000000000000C026 /* ScreenTests Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F11C0000000000000000C027 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F11C0000000000000000C023 /* ScreenTests */,
+			);
+			name = ScreenTests;
+			productName = ScreenTests;
+			productReference = F11C0000000000000000C022 /* ScreenTests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F11C0000000000000000001E /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2600;
+			};
+			buildConfigurationList = F11C00000000000000000031 /* Project configurations */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+				de,
+				nl,
+				fr,
+				it,
+				es,
+				pt,
+			);
+			mainGroup = F11C00000000000000000026 /* Main */;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F11C00000000000000000028 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F11C00000000000000000029 /* Flicky */,
+				F11C0000000000000000001F /* FlickyKeyboard */,
+				F11C0000000000000000C004 /* PhoneTests */,
+				F11C0000000000000000C024 /* ScreenTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		F11C0000000000000000002C /* App Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F11C000000000000000000A2 /* guide.json in Resources */,
+				F11C000000000000000000A4 /* licences.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F11C00000000000000000030 /* Keyboard Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F11C00000000000000000001 /* flicky.js in Resources */,
+				F11C00000000000000000003 /* en.dict in Resources */,
+				F11C00000000000000000007 /* en.pairs in Resources */,
+				F11C0000000000000000000B /* shift.svg in Resources */,
+				F11C0000000000000000000D /* shift_on.svg in Resources */,
+				F11C0000000000000000000F /* shift_lock.svg in Resources */,
+				F11C00000000000000000011 /* shift_exact.svg in Resources */,
+				F11C00000000000000000013 /* backspace.svg in Resources */,
+				F11C00000000000000000015 /* agent.svg in Resources */,
+				F11C00000000000000000017 /* mountains.svg in Resources */,
+				F11C00000000000000000019 /* dunes.svg in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F11C0000000000000000002B /* App Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F11C0000000000000000002F /* Keyboard Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F11C0000000000000000C006 /* PhoneTests Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F11C0000000000000000C026 /* ScreenTests Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		F11C0000000000000000002D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F11C0000000000000000001F /* FlickyKeyboard */;
+			targetProxy = F11C0000000000000000001D /* PBXContainerItemProxy */;
+		};
+		F11C0000000000000000C007 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F11C00000000000000000029 /* Flicky */;
+			targetProxy = F11C0000000000000000C001 /* PBXContainerItemProxy */;
+		};
+		F11C0000000000000000C027 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F11C00000000000000000029 /* Flicky */;
+			targetProxy = F11C0000000000000000C021 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		F11C00000000000000000032 /* Project Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Flicky;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		F11C00000000000000000033 /* Project Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Flicky;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		F11C00000000000000000034 /* App Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = "App-Info.plist";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				PRODUCT_BUNDLE_IDENTIFIER = app.flicky.keyboard;
+			};
+			name = Debug;
+		};
+		F11C00000000000000000035 /* App Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = "App-Info.plist";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				PRODUCT_BUNDLE_IDENTIFIER = app.flicky.keyboard;
+			};
+			name = Release;
+		};
+		F11C00000000000000000036 /* Keyboard Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = "Keyboard-Info.plist";
+				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/../native/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = app.flicky.keyboard.keys;
+				SKIP_INSTALL = YES;
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/FlickyFFI";
+			};
+			name = Debug;
+		};
+		F11C00000000000000000037 /* Keyboard Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = "Keyboard-Info.plist";
+				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/../native/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = app.flicky.keyboard.keys;
+				SKIP_INSTALL = YES;
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/FlickyFFI";
+			};
+			name = Release;
+		};
+		F11C0000000000000000C008 /* PhoneTests Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/../native/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = app.flicky.keyboard.tests;
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/FlickyFFI";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Flicky.app/Flicky";
+			};
+			name = Debug;
+		};
+		F11C0000000000000000C009 /* PhoneTests Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/../native/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = app.flicky.keyboard.tests;
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/FlickyFFI";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Flicky.app/Flicky";
+			};
+			name = Release;
+		};
+		F11C0000000000000000C028 /* ScreenTests Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = app.flicky.keyboard.screentests;
+				TEST_TARGET_NAME = Flicky;
+			};
+			name = Debug;
+		};
+		F11C0000000000000000C029 /* ScreenTests Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = app.flicky.keyboard.screentests;
+				TEST_TARGET_NAME = Flicky;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		F11C00000000000000000031 /* Project configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F11C00000000000000000032 /* Project Debug */,
+				F11C00000000000000000033 /* Project Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F11C0000000000000000002A /* App configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F11C00000000000000000034 /* App Debug */,
+				F11C00000000000000000035 /* App Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F11C0000000000000000002E /* Keyboard configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F11C00000000000000000036 /* Keyboard Debug */,
+				F11C00000000000000000037 /* Keyboard Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F11C0000000000000000C005 /* PhoneTests configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F11C0000000000000000C008 /* PhoneTests Debug */,
+				F11C0000000000000000C009 /* PhoneTests Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F11C0000000000000000C025 /* ScreenTests configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F11C0000000000000000C028 /* ScreenTests Debug */,
+				F11C0000000000000000C029 /* ScreenTests Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = F11C0000000000000000001E /* Project object */;
+}

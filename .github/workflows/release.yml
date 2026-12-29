@@ -1,0 +1,54 @@
+name: Android release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  RUST_VERSION: 1.100.1
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that the tag is the version of the app
+        run: grep -qF "versionName = \"${GITHUB_REF_NAME#v}\"" android/app/build.gradle.kts
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: rustup toolchain install $RUST_VERSION --profile minimal --target aarch64-linux-android --target x86_64-linux-android
+      - run: rustup default $RUST_VERSION
+      - name: Build the engine from source
+        run: sh scripts/build-android-native.sh
+      - name: Build and sign the app
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.FLICKY_KEYSTORE_BASE64 }}
+          FLICKY_KEYSTORE: ${{ runner.temp }}/release.jks
+          FLICKY_KEYSTORE_PASSWORD: ${{ secrets.FLICKY_KEYSTORE_PASSWORD }}
+          FLICKY_KEY_ALIAS: ${{ secrets.FLICKY_KEY_ALIAS }}
+          FLICKY_KEY_PASSWORD: ${{ secrets.FLICKY_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$FLICKY_KEYSTORE"
+          ./gradlew --no-daemon assembleRelease
+          rm "$FLICKY_KEYSTORE"
+      - name: Check the signature and write the checksum
+        run: |
+          mkdir out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/flicky-$GITHUB_REF_NAME.apk"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "out/flicky-$GITHUB_REF_NAME.apk"
+          cd out && sha256sum ./*.apk > SHA256SUMS
+      - name: Write a draft of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --draft --generate-notes --verify-tag

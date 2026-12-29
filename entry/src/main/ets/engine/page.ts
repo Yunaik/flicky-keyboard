@@ -1,0 +1,298 @@
+import { noTouches } from './hotspots';
+import type { TouchModel } from './hotspots';
+import type { Language, Letters } from './languages';
+import { chosenLanguages, LANGUAGE_CODES, LANGUAGES } from './languages';
+import { arrangementsOf } from './layout';
+import type { Counts, Day, Settings } from './settings';
+import {
+  ACTION_NAMES, BAR_NAMES, dayName, DELETE_NAMES, HAND_NAMES, HOLD_NAMES, LIFT_NAMES, recentDays, SIZE_NAMES, SPLIT_NAMES, SWIPE_NAMES, TONES, toned, VIBRATION_NAMES,
+} from './settings';
+import type { SettingName, SettingText, Texts } from './texts/texts';
+import { themeTitle } from './texts/titles';
+import { KEY_LAYOUTS, SCHEME_NAMES } from './theme';
+
+/**
+ * switch and choice: one of the options is chosen; open: a tap goes somewhere; info: only shown; word: a tap removes it.
+ */
+export type RowKind = 'switch' | 'choice' | 'open' | 'info' | 'word';
+
+export interface Row {
+  id: string;
+  title: string;
+  kind: RowKind;
+  /** The chosen option, or what an info row says. */
+  value: string;
+  options: string[];
+  /** What the row does, in a small line below it, or an empty text. */
+  hint: string;
+}
+
+export interface DayBar {
+  label: string;
+  value: number;
+}
+
+export interface Section {
+  title: string;
+  /** A small chart above the rows, or nothing. */
+  bars: DayBar[];
+  rows: Row[];
+}
+
+/** A scrolling page in place of the keys. */
+export interface Page {
+  title: string;
+  /** The row that the button at the top chooses. */
+  back: string;
+  sections: Section[];
+}
+
+export const DONE = 'done';
+export const OPEN_THEMES = 'themes';
+export const OPEN_WORDS = 'words';
+export const OPEN_STATISTICS = 'statistics';
+export const OPEN_CLIPS = 'clips';
+export const OPEN_LANGUAGES = 'languages';
+export const OPEN_APP = 'app';
+export const ADD_WORD = 'add word';
+export const NEW_SHORTCUT = 'shortcut';
+export const BACK_TO_SETTINGS = 'settings';
+export const BACK_TO_EMOJI = 'emoji';
+export const SEARCH_EMOJI = 'search emoji';
+const WORD = 'word ';
+const START = 'start ';
+
+interface Choice {
+  id: string;
+  kind: 'switch' | 'choice';
+  /** How many options there are. */
+  count: number;
+  title: (texts: Texts) => string;
+  hint: (texts: Texts) => string;
+  options: (texts: Texts) => string[];
+  chosen: (settings: Settings) => number;
+  change: (settings: Settings, option: number) => Partial<Settings>;
+}
+
+type Switch = 'corrects' | 'capitalizes' | 'learnsWords' | 'readsPrevious' | 'numberRow' | 'periodKey' | 'touchZones' | 'highlightsRow' | 'popUps'
+  | 'sound' | 'holdsShortcut' | 'suggestsNext';
+type Level = 'swipeReach' | 'holdTime' | 'deleteSpeed' | 'size' | 'lift' | 'skinTone';
+type Named = 'scheme' | 'keyLayout' | 'split' | 'hand' | 'bar' | 'vibration' | 'action';
+
+function choiceOf(id: SettingName, count: number, chosen: Choice['chosen'], change: Choice['change']): Choice {
+  return {
+    id, count, kind: 'choice', chosen, change,
+    title: ({ settings }) => settings[id].title, hint: ({ settings }) => settings[id].hint, options: ({ settings }) => settings[id].options,
+  };
+}
+
+function switchOf(id: Switch | 'learnsTouch', change: (isOn: boolean) => Partial<Settings>): Choice {
+  return { ...choiceOf(id, 2, (s) => (s[id] ? 1 : 0), (_s, option) => change(option === 1)), kind: 'switch', options: ({ offOn }) => offOn };
+}
+
+function flag(field: Switch): Choice {
+  return switchOf(field, (isOn) => ({ [field]: isOn }));
+}
+
+/** A setting that is stored as the index of its option. */
+function levelOf(field: Level, count: number): Choice {
+  return choiceOf(field, count, (s) => s[field], (_s, option) => ({ [field]: option }));
+}
+
+/** A setting that is stored as one of these names. */
+function nameOf<K extends Named>(field: K, names: Settings[K][]): Choice {
+  return choiceOf(field, names.length, (s) => names.indexOf(s[field]), (_s, option) => ({ [field]: names[option] }));
+}
+
+/** Turns a language on with a letter layout, or off; the last language stays on. */
+function languageOf(language: Language): Choice {
+  const arrangements = arrangementsOf(language);
+  return {
+    id: `letters ${language}`, kind: 'choice', count: arrangements.length + 1, title: () => LANGUAGES[language].name, hint: () => '',
+    options: ({ offOn }) => [offOn[0], ...arrangements.map((name) => name.toUpperCase())],
+    chosen: ({ letters }) => {
+      const current = letters[language];
+      return current === undefined ? 0 : arrangements.indexOf(current) + 1;
+    },
+    change: (s, option) => {
+      const letters: Letters = { ...s.letters };
+      if (option > 0) letters[language] = arrangements[option - 1];
+      else delete letters[language];
+      return chosenLanguages(letters).length > 0 ? { letters, hasChosenLanguage: true } : {};
+    },
+  };
+}
+
+/** Shown, or hidden with or without the action button in the bar. */
+const BOTTOM_ROW: Choice = choiceOf(
+  'bottomRow', 3, ({ bottomRow, barAction }) => (bottomRow ? 0 : barAction ? 1 : 2), (_s, option) => ({ bottomRow: option === 0, barAction: option < 2 }),
+);
+
+const LOOK: Choice[] = [
+  nameOf('keyLayout', KEY_LAYOUTS), nameOf('scheme', SCHEME_NAMES), levelOf('size', SIZE_NAMES.length), levelOf('lift', LIFT_NAMES.length),
+  nameOf('hand', HAND_NAMES), flag('highlightsRow'), flag('popUps'),
+];
+const KEYS: Choice[] = [
+  BOTTOM_ROW, nameOf('action', ACTION_NAMES), flag('numberRow'), flag('periodKey'), nameOf('bar', BAR_NAMES), nameOf('split', SPLIT_NAMES),
+];
+const FEEL: Choice[] = [
+  flag('sound'), nameOf('vibration', VIBRATION_NAMES), levelOf('swipeReach', SWIPE_NAMES.length), levelOf('holdTime', HOLD_NAMES.length),
+  levelOf('deleteSpeed', DELETE_NAMES.length), flag('holdsShortcut'),
+];
+const TYPING: Choice[] = [
+  flag('corrects'), flag('capitalizes'), flag('learnsWords'), flag('readsPrevious'), flag('touchZones'),
+  switchOf('learnsTouch', (isOn) => ({ learnsTouch: isOn, touch: noTouches() })),
+];
+const EMOJI: Choice[] = [{ ...levelOf('skinTone', TONES.length), options: () => TONES.map((_, tone) => toned('👍', tone)) }];
+const EXPERIMENTAL: Choice[] = [flag('suggestsNext')];
+const LANGUAGE_CHOICES: Choice[] = LANGUAGE_CODES.map(languageOf);
+const CHOICES: Choice[] = [...LANGUAGE_CHOICES, ...LOOK, ...KEYS, ...FEEL, ...TYPING, ...EMOJI, ...EXPERIMENTAL];
+
+function rowOf(settings: Settings, choice: Choice, texts: Texts): Row {
+  const options = choice.options(texts);
+  return { id: choice.id, title: choice.title(texts), hint: choice.hint(texts), kind: choice.kind, value: options[choice.chosen(settings)], options };
+}
+
+function open(id: string, { title, hint }: SettingText, value: string): Row {
+  return { id, title, hint, kind: 'open', value, options: [] };
+}
+
+function bare(title: string): SettingText {
+  return { title, hint: '', options: [] };
+}
+
+function info(title: string, value: string | number): Row {
+  return { id: title, title, hint: '', kind: 'info', value: String(value), options: [] };
+}
+
+const WEEK = 7;
+
+/** The last seven days with their words, also those without any. */
+function week(days: Day[], now: Date, { weekdays }: Texts): DayBar[] {
+  const words = new Map(days.map((day) => [day.day, day.words]));
+  return Array.from({ length: WEEK }, (_, at) => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (WEEK - 1 - at));
+    return { label: weekdays[date.getDay()], value: words.get(dayName(date)) ?? 0 };
+  });
+}
+
+function share({ corrected, words }: Counts): string {
+  return `${corrected} (${words === 0 ? 0 : Math.round((100 * corrected) / words)}%)`;
+}
+
+/** Where the user touches compared with the middle of the keys, in percent of a key. */
+function aim({ all }: TouchModel, { statistics }: Texts): string {
+  const percent = (value: number): number => Math.round(100 * Math.abs(value));
+  return `${percent(all.x)}% ${all.x < 0 ? statistics.left : statistics.right}, ${percent(all.y)}% ${all.y < 0 ? statistics.high : statistics.low}`;
+}
+
+function summary(settings: Settings, now: Date, texts: Texts): Section {
+  const { statistics } = texts;
+  const bars = week(settings.days, now, texts);
+  return {
+    title: statistics.week, bars,
+    rows: [
+      info(statistics.today, bars[WEEK - 1].value), info(statistics.allWords, settings.counts.words), info(statistics.corrected, share(settings.counts)),
+      open(OPEN_STATISTICS, bare(statistics.all), ''),
+    ],
+  };
+}
+
+export function settingsPage(settings: Settings, learned: number, now: Date, texts: Texts, opensApp: boolean): Page {
+  const { sections, settings: rows } = texts;
+  const section = (title: string, choices: Choice[], more: Row[]): Section =>
+    ({ title, bars: [], rows: [...more, ...choices.map((choice) => rowOf(settings, choice, texts))] });
+  return {
+    title: texts.settingsTitle, back: DONE,
+    sections: [
+      summary(settings, now, texts),
+      section(sections.look, LOOK, [open(OPEN_THEMES, rows.theme, themeTitle(settings.theme, texts))]),
+      section(sections.keys, KEYS, [open(OPEN_LANGUAGES, rows.languages, chosenLanguages(settings.letters).map((code) => LANGUAGES[code].name).join(', '))]),
+      section(sections.touch, FEEL, []),
+      section(sections.typing, TYPING, []),
+      section(sections.emoji, EMOJI, []),
+      section(sections.own, [], [
+        open(NEW_SHORTCUT, rows.shortcut, ''), open(OPEN_WORDS, rows.words, String(learned)), open(OPEN_CLIPS, rows.clips, String(settings.clips.length)),
+        opensApp ? open(OPEN_APP, rows.feedback, '') : { ...info(rows.feedback.title, ''), hint: rows.feedback.hint },
+      ]),
+      section(sections.experimental, EXPERIMENTAL, []),
+    ],
+  };
+}
+
+export function statisticsPage(settings: Settings, learned: number, now: Date, texts: Texts): Page {
+  const { counts, days, touch } = settings;
+  const { statistics } = texts;
+  const bars = week(days, now, texts);
+  const best = Math.max(0, ...recentDays(days, now).map(({ words }) => words));
+  return {
+    title: texts.statisticsTitle, back: BACK_TO_SETTINGS,
+    sections: [
+      { title: statistics.week, bars, rows: [info(statistics.lastWeek, bars.reduce((sum, { value }) => sum + value, 0)), info(statistics.best, best)] },
+      {
+        title: statistics.start, bars: [],
+        rows: [
+          info(statistics.words, counts.words), info(statistics.corrected, share(counts)), info(statistics.letters, counts.letters),
+          info(statistics.deleted, counts.deletedWords), info(statistics.shortcuts, counts.shortcuts), info(statistics.emoji, counts.emoji),
+          info(statistics.learned, learned), info(statistics.aim, aim(touch, texts)),
+        ],
+      },
+      { title: statistics.onlyNumbers, bars: [], rows: [] },
+    ],
+  };
+}
+
+export function languagesPage(settings: Settings, texts: Texts): Page {
+  const rows = LANGUAGE_CHOICES.map((choice) => rowOf(settings, choice, texts));
+  return { title: texts.settings.languages.title, back: BACK_TO_SETTINGS, sections: [{ title: texts.nextLanguage, bars: [], rows }] };
+}
+
+/** The first question of the keyboard; size says how much the language of the phone has to fetch. */
+export function startPage(language: Language, size: string, { start }: Texts): Page {
+  const row = (code: Language, value: string): Row => open(START + code, bare(LANGUAGES[code].name), value);
+  return { title: start.title, back: `${START}en`, sections: [{ title: start.hint, bars: [], rows: [row(language, size), row('en', '')] }] };
+}
+
+/** The language of a row on the first page. */
+export function startLanguageOf(id: string): Language | undefined {
+  return LANGUAGE_CODES.find((code) => id === START + code);
+}
+
+const MARKS = /[\u0300-\u036f]/g;
+/** Letters that Unicode does not take apart into a plain letter and a mark. */
+const PLAIN_LETTERS: Record<string, string> = { ł: 'l', ø: 'o', œ: 'oe', æ: 'ae', ı: 'i', ß: 'ss', đ: 'd' };
+
+/** Words by their letters, whatever their accents and capitals; the JavaScript of the Android app has no Intl. */
+function alphabetical(words: string[]): string[] {
+  const lettersOf = (word: string): string => word.normalize('NFD').replace(MARKS, '').toLowerCase().replace(/[łøœæıßđ]/g, (letter) => PLAIN_LETTERS[letter]);
+  const plain = words.map((word) => ({ word, letters: lettersOf(word) }));
+  const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+  return plain.sort((a, b) => order(a.letters, b.letters) || order(a.word, b.word)).map(({ word }) => word);
+}
+
+/** The user's dictionary by first letter. */
+export function wordsPage(words: string[], texts: Texts): Page {
+  const title = words.length > 0 ? texts.tapToForget : texts.noWords;
+  const groups = new Map<string, Row[]>();
+  for (const word of alphabetical(words)) {
+    const letter = word.charAt(0).toUpperCase();
+    const row: Row = { id: WORD + word, title: word, kind: 'word', value: '', options: [], hint: '' };
+    const group = groups.get(letter);
+    if (group === undefined) groups.set(letter, [row]);
+    else group.push(row);
+  }
+  const letters = [...groups].map(([letter, rows]): Section => ({ title: letter, bars: [], rows }));
+  return { title: texts.settings.words.title, back: BACK_TO_SETTINGS, sections: [{ title, bars: [], rows: [open(ADD_WORD, bare(texts.addWord), '')] }, ...letters] };
+}
+
+/** The word of a row on the page of the dictionary. */
+export function wordOf(id: string): string | undefined {
+  return id.startsWith(WORD) ? id.slice(WORD.length) : undefined;
+}
+
+/** The settings after an option of a row was chosen, or undefined for a row that is no setting. */
+export function changed(settings: Settings, id: string, option: number): Settings | undefined {
+  const choice = CHOICES.find((candidate) => candidate.id === id);
+  if (choice === undefined || option < 0 || option >= choice.count) return undefined;
+  return { ...settings, ...choice.change(settings, option) };
+}

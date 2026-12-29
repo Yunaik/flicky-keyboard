@@ -1,0 +1,9 @@
+{
+  name: "entry",
+  version: "0.1.0",
+  description: "The keyboard extension and its setup screen",
+  main: "",
+  author: "",
+  license: "",
+  dependencies: { "libflicky.so": "file:./src/main/cpp/types/libflicky" },
+}

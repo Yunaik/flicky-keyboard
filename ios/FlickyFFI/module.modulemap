@@ -1,0 +1,5 @@
+module FlickyFFI {
+    header "flicky.h"
+    link "flicky_ffi"
+    export *
+}

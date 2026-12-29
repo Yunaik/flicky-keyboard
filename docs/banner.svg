@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" role="img" aria-label="Flicky Keyboard: swipe to correct rough typing, a key for your own AI agent">
+<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#0F6E68"/><stop offset="1" stop-color="#4A3A8C"/></linearGradient></defs>
+<style>text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#fff}.k{font-size:23px;text-anchor:middle}</style>
+<rect width="1200" height="400" rx="24" fill="url(#g)"/>
+<text x="64" y="176" font-size="52" font-weight="700">Flicky Keyboard</text>
+<text x="64" y="226" font-size="25">Swipe to correct rough typing.</text>
+<text x="64" y="262" font-size="25">A key for your own AI agent.</text>
+<text class="k" x="665" y="112">q</text>
+<text class="k" x="715" y="112">w</text>
+<text class="k" x="765" y="112">e</text>
+<text class="k" x="815" y="112">r</text>
+<text class="k" x="865" y="112">t</text>
+<text class="k" x="915" y="112">y</text>
+<text class="k" x="965" y="112">u</text>
+<text class="k" x="1015" y="112">i</text>
+<text class="k" x="1065" y="112">o</text>
+<text class="k" x="1115" y="112">p</text>
+<text class="k" x="690" y="174">a</text>
+<text class="k" x="740" y="174">s</text>
+<text class="k" x="790" y="174">d</text>
+<text class="k" x="840" y="174">f</text>
+<text class="k" x="890" y="174">g</text>
+<text class="k" x="940" y="174">h</text>
+<text class="k" x="990" y="174">j</text>
+<text class="k" x="1040" y="174">k</text>
+<text class="k" x="1090" y="174">l</text>
+<text class="k" x="740" y="236">z</text>
+<text class="k" x="790" y="236">x</text>
+<text class="k" x="840" y="236">c</text>
+<text class="k" x="890" y="236">v</text>
+<text class="k" x="940" y="236">b</text>
+<text class="k" x="990" y="236">n</text>
+<text class="k" x="1040" y="236">m</text>
+<rect x="740" y="268" width="300" height="46" rx="12" fill="#fff" fill-opacity=".16"/>
+<text class="k" x="690" y="298">123</text>
+<text class="k" x="890" y="298">English</text>
+<circle cx="1090" cy="291" r="29" fill="#fff" fill-opacity=".18" stroke="#A9F5E1" stroke-width="2"/>
+<path d="M1090 275q3 13 16 16q-13 3-16 16q-3-13-16-16q13-3 16-16z" fill="#A9F5E1"/>
+</svg>

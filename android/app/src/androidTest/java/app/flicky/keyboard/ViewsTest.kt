@@ -1,0 +1,233 @@
+package app.flicky.keyboard
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.system.Os
+import android.system.OsConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.HorizontalScrollView
+import android.widget.ListView
+import android.widget.TextView
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
+import kotlin.concurrent.thread
+import kotlin.random.Random
+
+private class Letters(val ink: Int, val size: Float)
+
+/** Remembers each text that is drawn. */
+private class Written(bitmap: Bitmap) : Canvas(bitmap) {
+    val texts = HashMap<String, Letters>()
+
+    override fun drawText(text: CharSequence, start: Int, end: Int, x: Float, y: Float, paint: Paint) {
+        texts[text.substring(start, end)] = Letters(paint.color, paint.textSize)
+        super.drawText(text, start, end, x, y, paint)
+    }
+}
+
+private class Touches : TouchTarget {
+    val calls = mutableListOf<String>()
+
+    override fun down(id: Int, x: Double, y: Double, milliseconds: Long) { calls += "down $id" }
+    override fun move(id: Int, x: Double, y: Double) { calls += "move $id" }
+    override fun up(id: Int) { calls += "up $id" }
+    override fun cancel() { calls += "cancel" }
+    override fun tapBar(index: Int) { calls += "bar $index" }
+    override fun tapSearch() { calls += "search" }
+}
+
+/** The views with contents that the script seldom gives. */
+@RunWith(AndroidJUnit4::class)
+class ViewsTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val density = context.resources.displayMetrics.density
+    private val touches = Touches()
+
+    private fun onMain(run: () -> Unit) = instrumentation.runOnMainSync(run)
+
+    private fun boardOf(change: JSONObject.() -> Unit): Board = Board(JSONObject(BOARD).apply(change), null)
+
+    private fun View.place(width: Int, height: Int) {
+        measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        layout(0, 0, width, height)
+    }
+
+    private fun viewOf(board: Board, width: Int): BoardView = BoardView(context, touches).also {
+        it.board = board
+        it.place(width, it.fullHeight)
+    }
+
+    private fun pictureOf(view: View): Pair<Bitmap, Written> {
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        return Pair(bitmap, Written(bitmap).also(view::draw))
+    }
+
+    private inline fun <reified Kind : View> View.all(): List<Kind> = everyView().filterIsInstance<Kind>()
+
+    private fun View.everyView(): List<View> = listOf(this) + ((this as? ViewGroup)?.let { group -> List(group.childCount, group::getChildAt) }.orEmpty().flatMap { it.everyView() })
+
+    private fun pageOf(title: String, chosen: String): Page {
+        val rows = List(40) { """{"id":"row $it","title":"$title $it","value":"$chosen","hint":"","kind":"choice","options":["first option","second option","third option","fourth option","last option"]}""" }
+        return Page(JSONObject("""{"title":"$title","back":"done","sections":[{"title":"","bars":[],"rows":$rows}]}"""))
+    }
+
+    private fun show(page: Page, choose: (String, Int) -> Unit): PageView {
+        val labels = Labels(JSONObject("""{"done":"","search":"","letters":"","remove":"","forget":""}"""))
+        return PageView(context, page, labels, choose).also { it.settle() }
+    }
+
+    private fun PageView.settle() = place(Math.round(360 * density), Math.round(300 * density))
+
+    @Test
+    fun anotherPageStartsAtItsTopAndTheSamePageStaysInPlace() = onMain {
+        val view = show(pageOf("Settings", "first option")) { _, _ -> }
+        val list = view.all<ListView>().single()
+        list.setSelection(20)
+        view.settle()
+        view.page = pageOf("Settings", "second option")
+        view.settle()
+        assertEquals(20, list.firstVisiblePosition)
+        // The script draws a page twice when it opens it.
+        repeat(2) { view.page = pageOf("Words", "first option") }
+        view.settle()
+        assertEquals(0, list.firstVisiblePosition)
+        assertTrue(view.all<TextView>().any { it.text == "Words 0" })
+    }
+
+    private fun PageView.firstLine(): HorizontalScrollView = all<HorizontalScrollView>().first()
+
+    private fun HorizontalScrollView.shows(option: String): Boolean {
+        val chip = all<TextView>().first { it.text == option }
+        return chip.left >= scrollX && chip.right <= scrollX + width
+    }
+
+    @Test
+    fun aLineOfOptionsStaysWhereItIsAfterATap() = onMain {
+        lateinit var view: PageView
+        view = show(pageOf("Settings", "first option")) { _, option -> view.page = pageOf("Settings", listOf("first option", "last option").getOrElse(option / 4) { "" }) }
+        assertTrue(view.firstLine().shows("first option") && !view.firstLine().shows("last option"))
+        view.firstLine().scrollTo(10_000, 0)
+        val place = view.firstLine().scrollX
+        view.firstLine().all<TextView>().last().performClick()
+        view.settle()
+        assertTrue(view.firstLine().all<TextView>().last().isSelected)
+        assertEquals(place, view.firstLine().scrollX)
+        view.firstLine().scrollTo(0, 0)
+        view.page = pageOf("Settings", "last option")
+        view.settle()
+        assertEquals(0, view.firstLine().scrollX)
+        // Every line keeps its own place.
+        assertTrue(view.all<HorizontalScrollView>()[1].shows("last option"))
+    }
+
+    @Test
+    fun aPageOpensWithTheChosenOptionsVisible() = onMain {
+        for (option in listOf("first option", "third option", "last option")) {
+            assertTrue(option, show(pageOf("Settings", option)) { _, _ -> }.firstLine().shows(option))
+        }
+    }
+
+    @Test
+    fun aLongWordInTheBarGetsSmallerLettersAndIsNotCut() = onMain {
+        val random = Random(1)
+        val words = List(300) { (1..random.nextInt(11, 17)).map { random.nextInt('a'.code, 'z'.code + 1).toChar() }.joinToString("") }
+        for (across in listOf(320, 360, 411)) {
+            for (word in words) {
+                val board = boardOf { getJSONObject("options").getJSONArray("words").put(word).put("b").put("c") }
+                val drawn = pictureOf(viewOf(board, Math.round(across * density))).second.texts
+                // Smaller letters than these are not readable, so a word that needs them ends with dots.
+                val isSmallest = drawn.values.any { it.size == 10f }
+                assertTrue("${drawn.keys} at $across dp", word in drawn || isSmallest)
+            }
+        }
+    }
+
+    @Test
+    fun aPhotoBehindTheKeysIsSmooth() = onMain {
+        val file = File(context.cacheDir, "photo-${System.nanoTime()}")
+        val photo = Bitmap.createBitmap(intArrayOf(Color.BLACK, Color.WHITE), 2, 1, Bitmap.Config.ARGB_8888)
+        file.outputStream().use { photo.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val board = boardOf { put("photo", file.path).getJSONObject("palette").put("backdrop", "photo") }
+        val (bitmap, _) = pictureOf(viewOf(board, 300))
+        val shades = (0 until bitmap.width).map { Color.red(bitmap.getPixel(it, bitmap.height / 2)) }.distinct()
+        file.delete()
+        assertTrue("$shades", shades.size > 4)
+    }
+
+    @Test
+    fun aPhotoThatDoesNotFitOnThePhoneIsRefusedAndLeavesNoFile() {
+        val random = Random(1)
+        val photo = Bitmap.createBitmap(IntArray(400 * 400) { random.nextInt() }, 400, 400, Bitmap.Config.ARGB_8888)
+        val file = File(context.filesDir, "test-${System.nanoTime()}")
+        // Writing fails after the file is open, as on a full disk, because nobody reads the other end.
+        Os.mkfifo(file.path, OsConstants.S_IRUSR or OsConstants.S_IWUSR)
+        val reader = thread { file.inputStream().close() }
+        val refused = assertThrows(IOException::class.java) { store(photo, file) }
+        reader.join()
+        assertTrue("$refused", refused !is FileNotFoundException)
+        assertTrue(!file.exists())
+        store(photo, file)
+        assertTrue(file.length() > 0)
+        file.delete()
+    }
+
+    private fun event(action: Int, fingers: Int, flags: Int): MotionEvent {
+        val names = Array(fingers) { index -> MotionEvent.PointerProperties().apply { id = index; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        val places = Array(fingers) { index -> MotionEvent.PointerCoords().apply { x = 50f + 100 * index; y = 100 * density } }
+        return MotionEvent.obtain(0, 10, action, fingers, names, places, 0, 0, 1f, 1f, 0, 0, 0, flags)
+    }
+
+    private fun second(action: Int) = action or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+
+    @Test
+    fun aPalmThatTheSystemRejectsTypesNothing() = onMain {
+        val view = viewOf(boardOf {}, 400)
+        view.dispatchTouchEvent(event(MotionEvent.ACTION_DOWN, 1, 0))
+        view.dispatchTouchEvent(event(second(MotionEvent.ACTION_POINTER_DOWN), 2, 0))
+        view.dispatchTouchEvent(event(second(MotionEvent.ACTION_POINTER_UP), 2, MotionEvent.FLAG_CANCELED))
+        view.dispatchTouchEvent(event(MotionEvent.ACTION_UP, 1, 0))
+        assertEquals(listOf("down 1", "down 2", "cancel"), touches.calls)
+        touches.calls.clear()
+        view.dispatchTouchEvent(event(MotionEvent.ACTION_DOWN, 1, 0))
+        view.dispatchTouchEvent(event(second(MotionEvent.ACTION_POINTER_DOWN), 2, 0))
+        view.dispatchTouchEvent(event(second(MotionEvent.ACTION_POINTER_UP), 2, 0))
+        view.dispatchTouchEvent(event(MotionEvent.ACTION_UP, 1, 0))
+        assertEquals(listOf("down 3", "down 4", "up 4", "up 3"), touches.calls)
+    }
+
+    @Test
+    fun theActionButtonIsReadableWhileItIsPressed() = onMain {
+        val inkOf = { isPressed: Boolean, pressed: String ->
+            val action = JSONObject("""{"face":{"label":"go","icon":"","size":16,"ink":"#FFFFFF","color":"#0000FF"},"width":60,"isPressed":$isPressed}""")
+            val board = boardOf { put("action", action).getJSONObject("palette").put("pressed", pressed) }
+            pictureOf(viewOf(board, 800)).second.texts.getValue("go").ink
+        }
+        assertEquals(Color.WHITE, inkOf(false, "#CCCCCC"))
+        assertEquals(Color.parseColor("#111111"), inkOf(true, "#CCCCCC"))
+        // Without a colour for pressed keys the button stays as it is.
+        assertEquals(Color.WHITE, inkOf(true, ""))
+    }
+
+    private companion object {
+        const val BOARD = """{
+            "palette":{"board":["#101010","#101010"],"backdrop":"","shade":0,"band":"","pressed":"#CCCCCC","ink":"#111111","quiet":"#555555","edge":"","gap":2,"radius":4,"depth":0},
+            "layout":{"columns":1,"rows":1,"keys":[]},"faces":[],"photo":"","pressed":-1,"options":{"words":[],"index":0},"notice":"",
+            "left":0,"right":0,"stripHeight":40,"boardHeight":200,"lift":0,"bandRow":-1,
+            "labels":{"done":"","search":"","letters":"","remove":"","forget":""}
+        }"""
+    }
+}

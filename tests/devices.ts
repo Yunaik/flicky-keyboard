@@ -1,0 +1,63 @@
+/** A screen in pixels, held upright. */
+export interface Device {
+  name: string;
+  short: number;
+  long: number;
+  folds?: boolean;
+}
+
+/** Sizes from the makers' product pages, GSMArena, Wikipedia and reviews, read on 2026-12-28 and 2026-12-29. */
+export const CONFIRMED: Device[] = [
+  { name: 'Mate 60', short: 1216, long: 2688 },
+  { name: 'Mate 60 Pro', short: 1260, long: 2720 },
+  { name: 'Mate 70 series', short: 1316, long: 2832 },
+  { name: 'Mate 80 Pro', short: 1280, long: 2832 },
+  { name: 'Pura 70 Ultra', short: 1260, long: 2844 },
+  { name: 'Pura 80', short: 1256, long: 2760 },
+  { name: 'Pura 80 Ultra', short: 1276, long: 2848 },
+  { name: 'nova 13 and nova 15', short: 1084, long: 2412 },
+  { name: 'nova 14 Pro', short: 1224, long: 2776 },
+  { name: 'Mate X5, folded', short: 1080, long: 2504 },
+  { name: 'Mate X5, open', short: 2224, long: 2496, folds: true },
+  { name: 'Mate X6, folded', short: 1080, long: 2440 },
+  { name: 'Mate X6, open', short: 2240, long: 2440, folds: true },
+  { name: 'Mate X7, folded', short: 1080, long: 2444 },
+  { name: 'Mate X7, open', short: 2210, long: 2416, folds: true },
+  { name: 'Mate XT, one panel', short: 1008, long: 2232 },
+  { name: 'Mate XT, two panels', short: 2048, long: 2232, folds: true },
+  { name: 'Mate XT, three panels', short: 2232, long: 3184, folds: true },
+  { name: 'Pura X, open', short: 1320, long: 2120, folds: true },
+  { name: 'Pura X Max, folded', short: 1264, long: 1848 },
+  { name: 'Pura X Max, open', short: 1828, long: 2584, folds: true },
+  { name: 'Pura X, cover', short: 980, long: 980 },
+  { name: 'Mate XT 2, cover', short: 1140, long: 2442 },
+  { name: 'Mate XT 2, open', short: 2232, long: 3184, folds: true },
+  { name: 'nova Flip and Pocket 2, open', short: 1136, long: 2690, folds: true },
+  { name: 'iPhone 18 Pro', short: 1206, long: 2622 },
+  { name: 'iPhone 18 Pro Max', short: 1320, long: 2868 },
+  { name: 'iPhone Duo, folded', short: 1398, long: 2034 },
+  { name: 'iPhone Duo, open', short: 1878, long: 2670, folds: true },
+  { name: 'Galaxy Z Fold7, folded', short: 1080, long: 2520 },
+  { name: 'Galaxy Z Fold7, open', short: 1968, long: 2184, folds: true },
+  { name: 'Galaxy Z Fold8, folded', short: 1248, long: 1972 },
+  { name: 'Galaxy Z Fold8, open', short: 1848, long: 2448, folds: true },
+  { name: 'Galaxy Z Fold8 Ultra, folded', short: 1080, long: 2520 },
+  { name: 'Galaxy Z Fold8 Ultra, open', short: 2256, long: 2504, folds: true },
+  { name: 'Galaxy Z TriFold, folded', short: 1080, long: 2520 },
+  { name: 'Galaxy Z TriFold, open', short: 1584, long: 2160, folds: true },
+  { name: 'Galaxy Z Flip7 and Z Flip8, cover', short: 948, long: 1048 },
+  { name: 'Galaxy Z Flip7 and Z Flip8, open', short: 1080, long: 2520, folds: true },
+  { name: 'Pixel 10 Pro Fold, folded', short: 1080, long: 2364 },
+  { name: 'Pixel 11 Pro Fold, folded', short: 1080, long: 2342 },
+  { name: 'Pixel 10 Pro Fold and 11 Pro Fold, open', short: 2076, long: 2152, folds: true },
+  { name: 'Motorola Razr Fold, folded', short: 1080, long: 2520 },
+  { name: 'Motorola Razr Fold, open', short: 2232, long: 2484, folds: true },
+  { name: 'Motorola Razr Ultra 2026, cover', short: 1080, long: 1272 },
+  { name: 'Motorola Razr Ultra 2026, open', short: 1224, long: 2992, folds: true },
+  { name: 'Xiaomi 18 Fold, folded', short: 1168, long: 1712 },
+  { name: 'Xiaomi 18 Fold, open', short: 1672, long: 2364, folds: true },
+  { name: 'Xiaomi Mix Fold 4, folded', short: 1080, long: 2520 },
+  { name: 'Xiaomi Mix Fold 4, open', short: 2224, long: 2488, folds: true },
+  { name: 'Xiaomi Mix Flip, cover', short: 1208, long: 1392 },
+  { name: 'Xiaomi Mix Flip and Mix Flip 2, open', short: 1224, long: 2912, folds: true },
+];

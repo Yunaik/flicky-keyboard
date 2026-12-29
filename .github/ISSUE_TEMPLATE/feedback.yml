@@ -1,0 +1,28 @@
+name: Feedback
+description: Report a problem or suggest an idea
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Do not paste passwords or private text.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Problem
+        - Idea
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened, or what would you like?
+      description: For a problem, write what you did and what you expected.
+    validations:
+      required: true
+  - type: input
+    id: about
+    attributes:
+      label: App and system
+      description: The app fills this in, for example "Flicky 0.1.0, iOS 27.3".

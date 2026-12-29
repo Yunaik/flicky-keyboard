@@ -1,0 +1,23 @@
+{
+  "name": "flicky-keyboard",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "node --import ./scripts/resolve-ts.mjs --test tests/*.test.ts",
+    "test:browser": "node --import ./scripts/resolve-ts.mjs --test tests/browser/*.test.ts",
+    "bench": "node --import ./scripts/resolve-ts.mjs scripts/bench.ts",
+    "dictionaries": "node --import ./scripts/resolve-ts.mjs scripts/build-dictionaries.ts",
+    "characters": "node --import ./scripts/resolve-ts.mjs scripts/build-characters.ts",
+    "words": "node --import ./scripts/resolve-ts.mjs scripts/build-word-list.ts",
+    "pairs": "node --max-old-space-size=6000 --import ./scripts/resolve-ts.mjs scripts/build-pairs.ts",
+    "bench:touch": "node --import ./scripts/resolve-ts.mjs scripts/bench-touch.ts",
+    "emoji": "node --import ./scripts/resolve-ts.mjs scripts/build-emoji.ts",
+    "sounds": "node --import ./scripts/resolve-ts.mjs scripts/build-sounds.ts",
+    "functions": "node --import ./scripts/resolve-ts.mjs scripts/build-functions.ts",
+    "ios": "node --import ./scripts/resolve-ts.mjs scripts/build-ios-script.ts",
+    "android": "node --import ./scripts/resolve-ts.mjs scripts/build-android-script.ts",
+    "licences": "node --import ./scripts/resolve-ts.mjs scripts/build-licences.ts",
+    "guide": "node --import ./scripts/resolve-ts.mjs scripts/build-guide.ts",
+    "play": "node --import ./scripts/resolve-ts.mjs playground/server.ts"
+  }
+}

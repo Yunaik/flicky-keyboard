@@ -1,0 +1,15 @@
+{
+  "color": [
+    { "name": "start_window_background", "value": "#17191D" },
+    { "name": "accent", "value": "#5BD0E0" },
+    { "name": "on_accent", "value": "#0F1617" },
+    { "name": "page", "value": "#000000" },
+    { "name": "card", "value": "#1C1C1E" },
+    { "name": "board", "value": "#0F1617" },
+    { "name": "cap", "value": "#2A3A3E" },
+    { "name": "special_cap", "value": "#12393F" },
+    { "name": "ink", "value": "#EFFBFD" },
+    { "name": "quiet", "value": "#99FFFFFF" },
+    { "name": "line", "value": "#1FFFFFFF" }
+  ]
+}

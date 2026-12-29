@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_VERSION: 1.100.1
+
+jobs:
+  typescript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: |
+          node --import ./scripts/resolve-ts.mjs --test "tests/!(speed).test.ts"
+      - run: npm run test:browser
+      - name: Measure the speed
+        # The limits are for a computer that does nothing else.
+        continue-on-error: true
+        run: node --import ./scripts/resolve-ts.mjs --test tests/speed.test.ts
+
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: rustup toolchain install $RUST_VERSION --profile minimal --target wasm32-unknown-unknown
+      - run: rustup default $RUST_VERSION
+      - run: cargo test --workspace --locked
+        working-directory: core
+      - name: Build the engine from source
+        run: |
+          cargo rustc --locked --release -p flicky-ffi --target wasm32-unknown-unknown --crate-type cdylib
+          cp target/wasm32-unknown-unknown/release/flicky_ffi.wasm ../native/
+        working-directory: core
+      - name: Test the keyboard with the engine built from source
+        run: |
+          node --import ./scripts/resolve-ts.mjs --test "tests/!(speed).test.ts"
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: rustup toolchain install $RUST_VERSION --profile minimal --target aarch64-linux-android --target x86_64-linux-android
+      - run: rustup default $RUST_VERSION
+      - run: sh scripts/build-android-native.sh
+      - run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+        working-directory: android
+
+  iphone:
+    # Private repositories pay for macOS.
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install $RUST_VERSION --profile minimal --target aarch64-apple-darwin --target aarch64-apple-ios --target aarch64-apple-ios-sim
+      - run: rustup default $RUST_VERSION
+      - run: sh scripts/test-ios.sh
+      - run: sh scripts/build-ios-native.sh
+      - run: xcodebuild -project ios/Flicky.xcodeproj -target Flicky -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build

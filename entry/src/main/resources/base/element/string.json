@@ -1,0 +1,7 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "A small swipe keyboard for 32 languages" },
+    { "name": "app_label", "value": "Flicky Keyboard" },
+    { "name": "keyboard_label", "value": "Flicky Keyboard" }
+  ]
+}

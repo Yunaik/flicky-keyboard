@@ -1,0 +1,8 @@
+{
+  modelVersion: "5.0.0",
+  name: "flicky-keyboard",
+  version: "0.1.0",
+  description: "Flicky Keyboard: a small swipe keyboard for 32 languages",
+  dependencies: {},
+  devDependencies: {},
+}
