@@ -82,7 +82,7 @@ test('the counts of kept words have a longest length, and the newest ones stay',
   let counts: OwnPair[] = [];
   for (let word = 1; word <= 3000; word++) counts = withTimes(counts, word, 1);
   assert.deepEqual([counts.length, counts[0], counts[999]], [1000, [2001, 1], [3000, 1]]);
-  assert.deepEqual([timesOf(withTimes(counts, 3000, 0), 3000), timesOf(withTimes(counts, 3000, -1), 3000)], [0, -1]);
+  assert.deepEqual([timesOf(withTimes(counts, 3000, 0), 3000), timesOf(withTimes(counts, 3000, 256), 3000)], [0, 255]);
 });
 
 test('typing stays as fast with years of statistics and thousands of learned words', (context) => {

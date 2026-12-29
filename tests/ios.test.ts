@@ -145,6 +145,41 @@ test('turning off Learn words deletes the counts of kept words', () => {
   assert.deepEqual(JSON.parse(phone.kept.settings).ownUses, []);
 });
 
+test('words that are kept while Learn words is off leave no count when it is turned on', () => {
+  const phone = new FakePhone('{"learnsWords":false}');
+  for (let i = 0; i < 2; i++) {
+    phone.type('zorgblat');
+    phone.touch('g', 0, -45);
+  }
+  phone.type('a');
+  phone.keyboard.choose('learnsWords', 1);
+  assert.deepEqual([JSON.parse(phone.kept.settings).learnsWords, JSON.parse(phone.kept.settings).ownUses], [true, []]);
+});
+
+for (const end of [[], ['a', 'back'], ['back']]) test(`a word that is forgotten with a tap and then ${JSON.stringify(end)} is learned when it is kept twice more`, () => {
+  const phone = new FakePhone();
+  phone.type('zorgblat');
+  for (let i = 0; i < 2; i++) phone.touch('g', 0, -45);
+  assert.equal(phone.kept.learned, '["zorgblat"]');
+  if (end.length === 2) end.forEach((key) => phone.touch(key));
+  phone.runTimers();
+  phone.keyboard.tapBar(phone.view.options.index);
+  if (end.length === 1) phone.touch('g', -60);
+  phone.keyboard.stop();
+  assert.deepEqual([phone.kept.learned, JSON.parse(phone.kept.settings).ownUses], ['[]', []]);
+  assert.equal(keepOnce('zorgblat', keepOnce('zorgblat', phone.kept)).learned, '["zorgblat"]');
+});
+
+test('swipes up add nothing while the keyboard has no words to know a word by', () => {
+  const german = '{"letters":{"de":"qwertz"},"language":"de"}';
+  for (const [has, learned] of [[isBundled, undefined], [() => true, '["hxllq"]']] as const) {
+    const phone = new FakePhone(german, '', 'de', has);
+    phone.type('hxllq');
+    for (let i = 0; i < 2; i++) phone.touch('g', 0, -45);
+    assert.equal(phone.kept.learned, learned);
+  }
+});
+
 test('undo takes back the last 50 edits', () => {
   const phone = new FakePhone();
   phone.type('a'.repeat(60));

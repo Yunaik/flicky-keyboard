@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildLexicon } from '../scripts/lexicon';
 import { centerOf, letterLayout } from '../entry/src/main/ets/engine/layout';
+import { hashOf } from '../entry/src/main/ets/engine/ownPairs';
 import type { Edit } from '../entry/src/main/ets/engine/session';
 import { Session, TEXT_FIELD } from '../entry/src/main/ets/engine/session';
 import { LIBRARY as FULL } from './full';
@@ -237,9 +238,7 @@ test('a word that was learned by use is forgotten when it is replaced, and learn
 
 test('a word that was kept often enough without its last use stays learned', () => {
   const field = new Field();
-  field.session.setHabits({ corrects: true, capitalizes: true, learnsWords: false, readsPrevious: true, suggestsNext: false });
-  field.words('the', 'hwllo').up().words('dog', 'hwllo').up().words('dog');
-  field.session.setHabits({ corrects: true, capitalizes: true, learnsWords: true, readsPrevious: true, suggestsNext: false });
+  field.session.knowUses([[hashOf('hwllo'), 2]]);
   assert.deepEqual(field.words('hwllo').up().words('dog').left().down().learned, ['hwllo']);
 });
 

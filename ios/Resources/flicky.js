@@ -2443,7 +2443,7 @@ class Session {
   }
   /** Characters come from a table that learns no words. */
           isLearning()          {
-    return !this.hasCharacters && this.isCorrecting();
+    return this.habits.learnsWords && !this.hasCharacters && this.isCorrecting();
   }
   isUpper()          {
     return this.shift === 'on' || this.shift === 'lock' || (this.shift === 'auto' && this.startsSentence());
@@ -2570,8 +2570,9 @@ class Session {
     const word = this.ownAtCursor();
     return word === null ? null : this.toggle(word);
   }
-  /** Moves a finished word that stayed as typed into the dictionary; one that is there stays. */
+  /** Moves a finished word that stayed as typed into the dictionary; one that is there stays. Without the words of the language every word would look new. */
   addWritten()                          {
+    if (!this.knowsWords()) return null;
     const word = this.ownAtCursor();
     return word === null || this.isTaught(word.choice.typed) ? null : this.toggle(word);
   }
@@ -2605,8 +2606,8 @@ class Session {
     const taught = this.spellOwn(typed);
     if (taught !== null) {
       this.forget(taught);
-      // A word in the text that is not counted yet counts once more when it is accepted.
-      this.setUses(typed, this.kept.has(id) ? 0 : -1);
+      // This use of the word is not counted, so that it is learned only after two more.
+      this.kept.add(id);
       return { word: taught, isAdded: false };
     }
     if (!this.needsTeaching(typed, best) || !this.learn(typed, isAutoCapital)) return null;
@@ -2857,7 +2858,7 @@ class Session {
     this.kept.add(id);
     const uses = this.usesOf(word) + 1;
     this.setUses(word, uses);
-    if (uses >= USES_BEFORE_LEARNING && this.habits.learnsWords && this.learn(word, choice.isAutoCapital)) this.learnedByUse.add(this.learnedWords()[0]);
+    if (uses >= USES_BEFORE_LEARNING && this.learn(word, choice.isAutoCapital)) this.learnedByUse.add(this.learnedWords()[0]);
   }
   /** True for a word that its uses can teach; one with digits may be a secret. */
           isCounted(word        , best        )          {
