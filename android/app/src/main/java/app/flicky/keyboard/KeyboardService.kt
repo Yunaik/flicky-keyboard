@@ -169,9 +169,9 @@ class KeyboardService : InputMethodService(), Phone, TouchTarget, EmojiTarget {
         }
     }
 
-    /** True when text is selected or follows the cursor, so that the text before the cursor is not all of the field. */
+    /** True unless the app says that the text before the cursor is all of the field; an app that gives no answer may have more. */
     private fun hasOtherText(connection: InputConnection): Boolean =
-        !connection.getSelectedText(0).isNullOrEmpty() || !connection.getTextAfterCursor(1, 0).isNullOrEmpty()
+        hasSelection(connection) || connection.getTextAfterCursor(1, 0)?.isEmpty() != true
 
     /** Tells the script the size of the screen, and the width of the panel once it has one. */
     private fun showScreen() {

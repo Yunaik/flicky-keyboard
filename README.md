@@ -92,7 +92,7 @@ These things stay in the app's storage on the phone:
 | Average distance and number of touches per key, without text | Hold `123`, turn off Learn my touch |
 | Pairs of words that you wrote one after the other, as numbers made from their letters, only while Next words is on; at most 1,000. Someone with the stored file could test which pairs are in it | Hold `123`, turn off Next words |
 | The phrases you pinned, with their text | Hold `123`, Your phrases, tap the phrase |
-| How often you sent a sentence, with a number made from its letters, only while Pinned phrases is on; at most 1,000. Sentences with digits, an @ or a dot inside a word are left out. A field that the app empties in another way, such as with a clear button, counts as sent. Someone with the stored file could test whether a sentence is in it | Hold `123`, turn off Pinned phrases |
+| How often you sent a sentence, with a number made from its letters, only while Pinned phrases is on; at most 1,000. Sentences with digits, an @ or a dot inside a word are left out. A field that the app empties in another way, such as with a clear button, counts as sent. In some Android apps, going from a text to an empty field also counts, and the question whether to pin it can then show in that field. Someone with the stored file could test whether a sentence is in it | Hold `123`, turn off Pinned phrases |
 | Counts for the statistics: totals, and words per day for the last 30 days, without text | Delete the app's data |
 | The emoji you used last, at most 32 | Delete the app's data |
 | Your shortcuts, with their text | With no text before the cursor: hold `123`, New shortcut, tap the key |
