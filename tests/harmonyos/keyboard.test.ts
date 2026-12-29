@@ -55,6 +55,15 @@ test('the settings hide the bottom row, also after a restart', async () => {
   await isGone('123');
 });
 
+test('the keys below the open settings write into the field', async () => {
+  await phone.hold('123');
+  await phone.item('Settings');
+  await phone.type('hwllo');
+  await phone.swipe('g', [2, 0]);
+  await phone.reads('Hello ');
+  await phone.item('Done');
+});
+
 test('the emoji search writes an emoji', async () => {
   await phone.swipe('back', [-2, 0]);
   await phone.tap('🔍 Search emoji');
