@@ -1,6 +1,6 @@
 # All functions
 
-There are 69 working functions and 2 placeholders. Each video is recorded in the browser version by the same steps that
+There are 70 working functions and 2 placeholders. Each video is recorded in the browser version by the same steps that
 the tests check ([`demos/functions.ts`](../demos/functions.ts)).
 
 <!-- functions: written by npm run functions -->

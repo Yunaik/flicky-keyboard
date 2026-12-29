@@ -856,6 +856,14 @@ test('a tap on the corner of the symbols opens the second page, which stays open
   assert.match(labels(), /q w e/);
 });
 
+test('closing brackets of the second page stand directly after a corrected word', () => {
+  for (const [open, close] of ['[]', '{}']) {
+    start(defaultSettings());
+    tap('layer', 'page', open, 'layer', ...'hwllo', 'space', 'layer', 'page', close);
+    assert.equal(text.toLowerCase(), `${open}hello${close}`);
+  }
+});
+
 test('swipes on the corner go through the letters and both pages of symbols, and back', () => {
   const corner = (dx: number): void => swipe(view.layout.keys.some(({ kind }) => kind === 'page') ? 'page' : 'shift', dx, 0);
   const seen = (dx: number): string[] => ['1', '{', 'q'].map(() => {

@@ -187,7 +187,7 @@ class SetupActivity : Activity() {
             "Hold a letter and slide: move the cursor. In German, hold A, O, U or S for ä, ö, ü or ß.",
             "Backspace: swipe up for Enter, left for emoji, down to hide. Hold it to see your shortcuts.",
             "Shortcuts: swipe down on A for select all, X to cut, C to copy, V to paste.",
-            "Shift: swipe right for symbols, up for the next language, down for the next keyboard.",
+            "Shift: swipe right for symbols, again for more, up for the next language, down for the next keyboard.",
             "Hold 123: settings and statistics. Swipe up on 123: pasted texts.",
             "Two fingers down: only letters, without 123 and the space bar. For the settings swipe right on shift and hold ABC.",
         )

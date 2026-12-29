@@ -2196,7 +2196,7 @@ const WHOLE_BOARD        = {
   columns: 0, bottomRow: false, numberRow: false, periodKey: false, letters: USUAL_LETTERS,
 };
 const PUNCTUATION = ['.', ',', '?', '!', ':', ';'];
-const CLOSING = '.,?!:;)';
+const CLOSING = '.,?!:;)]}';
 /** Chinese marks for the ones on the keys. */
 const WIDE_MARKS                                  = {
   ',': '，', '.': '。', '?': '？', '!': '！', ':': '：', ';': '；', '(': '（', ')': '）',
