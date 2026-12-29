@@ -1,6 +1,6 @@
 # All functions
 
-There are 68 working functions and 2 placeholders. Each video is recorded in the browser version by the same steps that
+There are 69 working functions and 2 placeholders. Each video is recorded in the browser version by the same steps that
 the tests check ([`demos/functions.ts`](../demos/functions.ts)).
 
 <!-- functions: written by npm run functions -->
@@ -24,6 +24,7 @@ the tests check ([`demos/functions.ts`](../demos/functions.ts)).
 | **Use the previous word**<br>The same touches give "wind" alone and "wine" after "red" | <img src="functions/previous-word.gif" width="260" alt="Use the previous word"> |
 | **Tap a suggestion**<br>Tap a word in the top bar | <img src="functions/pick.gif" width="260" alt="Tap a suggestion"> |
 | **Next words (experimental)**<br>Hold 123, Next words; tap a word in the top bar before you type one | <img src="functions/next-words.gif" width="260" alt="Next words (experimental)"> |
+| **Pinned phrases (experimental)**<br>Hold 123, Pinned phrases; tap a phrase, or the word where it should end | <img src="functions/phrases.gif" width="260" alt="Pinned phrases (experimental)"> |
 | **Undo**<br>Swipe down on Z | <img src="functions/undo.gif" width="260" alt="Undo"> |
 | **Add a word to the dictionary**<br>Tap your own word in the top bar, or keep it twice | <img src="functions/learn.gif" width="260" alt="Add a word to the dictionary"> |
 | **Undo a correction**<br>Swipe up for your own word; also after deleting back to it | <img src="functions/undo-correction.gif" width="260" alt="Undo a correction"> |

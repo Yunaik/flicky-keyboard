@@ -38,7 +38,7 @@ class Brain(private val phone: Phone, script: ByteArray, settings: String, learn
     private var handle = create(script, settings.toByteArray(), learned.toByteArray(), locale.toByteArray())
 
     fun enterField(field: Field) = send("enterField", field.kind == Field.Kind.TEXT, field.capitalizes, field.kind.layer)
-    fun sync(text: String) = send("sync", text)
+    fun sync(text: String, hasOther: Boolean) = send("sync", text, hasOther)
     fun loseText() = send("loseText")
     fun setScreen(width: Double, height: Double, isDark: Boolean, isHalfFolded: Boolean) = send("setScreen", width, height, isDark, isHalfFolded)
     fun down(id: Int, x: Double, y: Double, milliseconds: Long) = send("down", id, x, y, milliseconds)

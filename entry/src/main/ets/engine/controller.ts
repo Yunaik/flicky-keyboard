@@ -1,7 +1,7 @@
 import type { Direction, Gesture, Schedule } from './gesture';
 import { GestureReader } from './gesture';
 import type { Face, FaceSettings } from './faces';
-import { actionFace, facesOf, shortcutLabel } from './faces';
+import { actionFace, facesOf, shorten, shortcutLabel } from './faces';
 import type { Scene } from './faces';
 import type { MeantTouch } from './hotspots';
 import { meantPoint, withTouches } from './hotspots';
@@ -11,11 +11,13 @@ import { downloadsOf, megabytes } from './downloads';
 import type { Language } from './languages';
 import { chosenLanguages, LANGUAGES } from './languages';
 import { kept } from './kept';
+import { canCount, hasPhrase, isPhrase, stopsOf, withPhrase } from './phrases';
+import { hashOf, hasMost, timesOf, withMost, withPair } from './ownPairs';
 import type { Key, KeyKind, Layout, Point } from './layout';
 import { aimedKey, centerOf, gridLayout, keyAt, letterLayout, symbolLayout } from './layout';
 import type { Page } from './page';
 import {
-  ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, SEARCH_EMOJI, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
+  ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_PHRASES, PIN_TEXT, phraseOf, phrasesPage, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, SEARCH_EMOJI, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
 } from './page';
 import type { Commit, Edit, Session } from './session';
 import { isWord } from './session';
@@ -66,7 +68,7 @@ export type Click = 'letter' | 'delete' | 'other';
 /** The keys on which a swipe to the left goes on deleting. */
 const SWEPT: Key['kind'][] = ['letter', 'space', 'extra'];
 
-export type Layer = 'letters' | 'symbols' | 'emoji' | 'settings' | 'themes' | 'clips' | 'words' | 'statistics' | 'languages' | 'characters' | 'start';
+export type Layer = 'letters' | 'symbols' | 'emoji' | 'settings' | 'themes' | 'clips' | 'words' | 'phrases' | 'statistics' | 'languages' | 'characters' | 'start';
 
 /** What the emoji panel shows besides the groups of emoji. */
 export interface EmojiPanel {
@@ -138,7 +140,7 @@ const BOX_GAP = 3;
 const TALLEST_BOARD = 0.58;
 const BOX_LAYERS: Layer[] = ['themes', 'clips', 'characters'];
 /** The height that the pages and the emoji take when the screen has room. */
-const PANEL_HEIGHTS: Partial<Record<Layer, number>> = { settings: 460, words: 460, statistics: 460, languages: 460, emoji: 320, start: 360 };
+const PANEL_HEIGHTS: Partial<Record<Layer, number>> = { settings: 460, words: 460, phrases: 460, statistics: 460, languages: 460, emoji: 320, start: 360 };
 /** Pages whose settings change the keys; they stand above the keys on a screen with room for them. */
 const PREVIEW_LAYERS: Layer[] = ['settings', 'languages'];
 const TALLEST_PAGE = 360;
@@ -167,7 +169,7 @@ const FELT: Gesture['type'][] = ['press', 'swipe', 'twoFingers', 'hold', 'raise'
 const CLICKS: Partial<Record<KeyKind, Click>> = { letter: 'letter', digit: 'letter', period: 'letter', back: 'delete' };
 /** The rows of the settings that open another panel. */
 const PANELS: Partial<Record<string, Layer>> = {
-  [OPEN_THEMES]: 'themes', [OPEN_WORDS]: 'words', [OPEN_STATISTICS]: 'statistics', [OPEN_CLIPS]: 'clips', [OPEN_LANGUAGES]: 'languages', [BACK_TO_SETTINGS]: 'settings',
+  [OPEN_THEMES]: 'themes', [OPEN_WORDS]: 'words', [OPEN_STATISTICS]: 'statistics', [OPEN_CLIPS]: 'clips', [OPEN_PHRASES]: 'phrases', [OPEN_LANGUAGES]: 'languages', [BACK_TO_SETTINGS]: 'settings',
   [BACK_TO_EMOJI]: 'emoji', [DONE]: 'letters',
 };
 const PASTE = 'Paste';
@@ -183,6 +185,22 @@ const FLASH_MILLISECONDS = 1500;
 const CORRECTION_MILLISECONDS = 900;
 /** The width of a letter at the smallest size that is easy to read. */
 const NAME_LETTER_WIDTH = 7;
+
+/** Something the bar offers in the place of the options, with what a tap does. */
+interface Offer {
+  label: string;
+  use: () => void;
+}
+
+const SHOWN_OFFERS = 3;
+/** How often a sentence is sent before the bar offers to pin it. */
+const SENT_BEFORE_ASKING = 3;
+const PHRASE_LABEL_LENGTH = 16;
+const QUESTION_LABEL_LENGTH = 22;
+
+function labelsOf(offers: Offer[]): string[] {
+  return offers.map(({ label }) => label);
+}
 
 /** The options that fit in the bar, moved so that the chosen one is among them. */
 function shown({ words, index }: Options): Options {
@@ -210,8 +228,10 @@ export class Controller {
   private options: Options = NO_OPTIONS;
   /** The finished word whose options are in the bar, or null while the word is not written yet. */
   private drawnWord: Choice | null = null;
-  /** Words that may come next; they take the place of the options. */
-  private next: string[] = [];
+  /** Next words and phrases; they take the place of the options. */
+  private offers: Offer[] = [];
+  /** A sentence that the bar offers to pin. */
+  private asked: string | null = null;
   private notice = '';
   private isPeeking = false;
   private page: Page | null = null;
@@ -261,6 +281,7 @@ export class Controller {
     clips: () => this.clipBoxes(),
     characters: () => this.characterBoxes(),
     words: () => EMPTY,
+    phrases: () => EMPTY,
     statistics: () => EMPTY,
     languages: () => this.keysUnderPage(),
     start: () => EMPTY,
@@ -269,6 +290,7 @@ export class Controller {
     settings: () => settingsPage(this.settings, this.session.learnedWords().length, this.host.now(), this.texts, this.host.openApp !== undefined),
     statistics: () => statisticsPage(this.settings, this.session.learnedWords().length, this.host.now(), this.texts),
     words: () => wordsPage(this.session.learnedWords(), this.texts),
+    phrases: () => phrasesPage(this.settings.phrases, this.texts),
     languages: () => languagesPage(this.settings, this.texts),
     start: () => this.startPage(),
   };
@@ -299,6 +321,7 @@ export class Controller {
     [ADD_WORD]: () => this.startSpelling(),
     [SEARCH_EMOJI]: () => this.startSearch(),
     [OPEN_APP]: () => this.host.openApp?.(),
+    [PIN_TEXT]: () => this.pinText(),
   };
   private readonly actions: Record<ActionName, () => void> = {
     agent: () => { this.notice = this.texts.notices.agent; },
@@ -369,6 +392,9 @@ export class Controller {
     this.search = null;
     this.notice = '';
     this.correctionName = null;
+    // A message that was sent just before still counts, but the question belongs to its field.
+    this.countSent();
+    this.asked = null;
     this.drawOptions(NO_OPTIONS);
     if (layer === 'themes') this.themeGroup = groupOf(this.settings.theme);
     if (this.session.hasNewWords()) this.session.reload();
@@ -398,13 +424,15 @@ export class Controller {
   choose(row: string, option: number): void {
     this.feedback('other');
     const word = wordOf(row);
+    const phrase = phraseOf(row);
     const panel = PANELS[row];
     const first = startLanguageOf(row);
     const start = this.starts[row];
     if (word !== undefined) {
       this.session.forget(word);
       this.show('words');
-    } else if (panel !== undefined) this.open(panel);
+    } else if (phrase !== undefined) this.changeSettings({ ...this.settings, phrases: this.settings.phrases.filter((other) => other !== phrase) });
+    else if (panel !== undefined) this.open(panel);
     else if (first !== undefined) this.startIn(first);
     else if (start !== undefined) start();
     else this.changeSettings(changed(this.settings, row, option) ?? this.settings);
@@ -636,13 +664,17 @@ export class Controller {
     if (this.search !== null) return { words: this.search.found.map((emoji) => toned(emoji, this.settings.skinTone)), index: -1 };
     if (this.mark !== null) return { words: MARKS, index: this.mark };
     if (this.showsShortcutBar()) return { words: this.barShortcuts().map(([, shortcut]) => shortcutLabel(shortcut, this.texts)), index: -1 };
-    if (this.showsNext()) return { words: this.next, index: -1 };
-    return this.settings.bar === 'suggestions' && this.writesText() ? this.named(shown(this.options)) : NO_OPTIONS;
+    if (this.showsOffers()) return { words: labelsOf(this.offers), index: -1 };
+    return this.showsWords() ? this.named(shown(this.options)) : NO_OPTIONS;
   }
 
   /** The name of a correction goes first. */
-  private showsNext(): boolean {
-    return this.next.length > 0 && this.correctionName === null && this.settings.bar === 'suggestions' && this.writesText();
+  private showsOffers(): boolean {
+    return this.offers.length > 0 && this.correctionName === null && this.showsWords();
+  }
+
+  private showsWords(): boolean {
+    return this.settings.bar === 'suggestions' && this.writesText();
   }
 
   /** The name of a correction stands in the place of its word, so that a tap can still choose the others. */
@@ -682,11 +714,8 @@ export class Controller {
       const shortcut = this.barShortcuts()[index]?.[1];
       return () => this.useShortcut(shortcut);
     }
-    if (this.showsNext()) {
-      const next = this.next[index];
-      return () => this.writeWord(() => this.session.writeNext(next));
-    }
-    return this.drawnOption(index);
+    const offer = this.offers[index];
+    return this.showsOffers() ? () => offer?.use() : this.drawnOption(index);
   }
 
   private drawnOption(index: number): () => void {
@@ -711,16 +740,72 @@ export class Controller {
       this.cancelRank = this.schedule(() => this.rank(), SEARCH_MILLISECONDS);
       return;
     }
-    const [options, next] = [this.session.options(), this.session.nextWords()];
-    const isSame = options.index === this.options.index && options.words.join(' ') === this.options.words.join(' ') && next.join(' ') === this.next.join(' ');
+    this.countSent();
+    const [options, offers] = [this.session.options(), this.findOffers()];
+    const isSame = options.index === this.options.index && options.words.join(' ') === this.options.words.join(' ')
+      && labelsOf(offers).join('\n') === labelsOf(this.offers).join('\n');
     this.drawOptions(options);
-    this.next = next;
+    this.offers = offers;
     if (!isSame) this.refresh();
+  }
+
+  /** Counts a sentence that was sent, and asks once whether to pin it. */
+  private countSent(): void {
+    const sent = this.session.takeSent();
+    const { pinsPhrases, phrases } = this.settings;
+    if (sent === null || !pinsPhrases || !canCount(sent) || hasPhrase(phrases, sent)) return;
+    const hash = hashOf(sent.toLowerCase());
+    const sentences = withPair(this.settings.sentences, hash);
+    this.settings = { ...this.settings, sentences };
+    if (timesOf(sentences, hash) >= SENT_BEFORE_ASKING && !hasMost(sentences, hash)) this.asked = sent;
+  }
+
+  /** What the bar offers now, the most useful first. */
+  private findOffers(): Offer[] {
+    const next = this.session.nextWords().map((word): Offer => ({ label: word, use: () => this.writeWord(() => this.session.writeNext(word)) }));
+    const text = this.settings.pinsPhrases ? this.session.wholeText() : null;
+    if (text !== '') this.asked = null;
+    if (text === null) return next;
+    if (text === '') return this.asked === null ? [...this.pinned(), ...next].slice(0, SHOWN_OFFERS) : this.question(this.asked);
+    const stops = this.settings.phrases.map((phrase) => stopsOf(phrase, text)).find(([first]) => first !== undefined);
+    return stops === undefined ? next : stops.map((stop) => this.phraseOffer(stop.label, stop.text, text));
+  }
+
+  private pinned(): Offer[] {
+    return this.settings.phrases.map((phrase) => this.phraseOffer(shorten(phrase, PHRASE_LABEL_LENGTH), phrase, ''));
+  }
+
+  private phraseOffer(label: string, phrase: string, beginning: string): Offer {
+    return { label, use: () => this.host.edit(this.session.writePhrase(phrase, beginning)) };
+  }
+
+  private question(sentence: string): Offer[] {
+    const { ask, refuse } = this.texts.phrases;
+    // A question that is drawn is not asked again.
+    if (this.showsWords()) this.settings = { ...this.settings, sentences: withMost(this.settings.sentences, hashOf(sentence.toLowerCase())) };
+    return [
+      { label: filled(ask, shorten(sentence, QUESTION_LABEL_LENGTH)), use: () => this.pin(sentence) },
+      { label: refuse, use: () => { this.asked = null; } },
+    ];
+  }
+
+  private pin(phrase: string): void {
+    this.asked = null;
+    this.changeSettings({ ...this.settings, phrases: withPhrase(this.settings.phrases, phrase) });
+    this.flash(filled(this.texts.notices.pinned, shorten(phrase, QUESTION_LABEL_LENGTH)), FLASH_MILLISECONDS);
+  }
+
+  /** Pins the text before the cursor. */
+  private pinText(): void {
+    const text = this.session.wholeText();
+    this.show('letters');
+    if (text !== null && isPhrase(text.trim())) this.pin(text.trim());
+    else this.flash(this.texts.notices.writePhrase, FLASH_MILLISECONDS);
   }
 
   private drawOptions(options: Options): void {
     this.options = options;
-    this.next = [];
+    this.offers = [];
     this.drawnWord = this.session.finished();
   }
 

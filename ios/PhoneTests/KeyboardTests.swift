@@ -122,6 +122,22 @@ final class KeyboardTests: XCTestCase {
         XCTAssertTrue(board.faces.contains { $0.label == "7" })
     }
 
+    func testAnotherFieldOfTheSameKindIsNotASentMessage() throws {
+        UserDefaults.standard.set(#"{"pinsPhrases":true}"#, forKey: "settings")
+        close()
+        try open()
+        field.text = "See you soon"
+        keyboard.textDidChange(nil)
+        wait(0.2)
+        field.text = ""
+        field.documentIdentifier = UUID()
+        keyboard.textDidChange(nil)
+        wait(0.2)
+        close()
+        XCTAssertTrue(try XCTUnwrap(UserDefaults.standard.string(forKey: "settings")).contains(#""sentences":[]"#))
+        try open()
+    }
+
     func testWhichFieldsAreOrdinaryText() {
         for (change, expected): ((FakeField) -> Void, Field.Kind) in [
             ({ _ in }, .text), ({ $0.keyboardType = .webSearch }, .text), ({ $0.keyboardType = .emailAddress }, .plain),

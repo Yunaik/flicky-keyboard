@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import type { View } from '../entry/src/main/ets/engine/controller';
 import { isBundled } from '../entry/src/main/ets/engine/downloads';
+import { defaultSettings } from '../entry/src/main/ets/engine/settings';
 import type { Keyboard, Phone } from '../bridge/bridge';
 import { wholeContext } from '../bridge/bridge';
 import { bundle } from '../scripts/bundle';
@@ -431,6 +432,44 @@ test('the keyboard speaks the language of the phone', () => {
   assert.equal(JSON.parse(phone.keyboard.emojiGroups())[0].name, 'Récents');
   phone.keyboard.tell('selectFirst');
   assert.equal(phone.view.notice, 'Sélectionnez d’abord du texte');
+});
+
+test('a message that Return sent is noticed, and the empty field offers the pinned phrases', () => {
+  const settings = { ...defaultSettings(), pinsPhrases: true, phrases: ['On my way'] };
+  const phone = new FakePhone(JSON.stringify(settings));
+  for (let i = 0; i < 3; i++) {
+    phone.text = '';
+    phone.keyboard.sync('', false);
+    phone.runTimers();
+    if (i === 0) assert.deepEqual(phone.view.options.words, ['On my way']);
+    phone.text = 'See you soon';
+    phone.keyboard.sync(phone.text, false);
+    phone.touch('back', 0, -45);
+    assert.equal(phone.text, 'See you soon\n');
+  }
+  phone.keyboard.sync('', false);
+  phone.runTimers();
+  assert.deepEqual(phone.view.options.words, ['Pin “See you soon”', 'No']);
+  phone.keyboard.sync('', true);
+  phone.runTimers();
+  assert.ok(!phone.view.options.words.includes('No'));
+});
+
+test('a message that is sent from its middle, or left for another field, is not counted', () => {
+  const phone = new FakePhone(JSON.stringify({ ...defaultSettings(), pinsPhrases: true }));
+  const leave: (() => void)[] = [
+    () => phone.keyboard.sync('See you', true),
+    () => phone.keyboard.enterField(true, true, 'letters'),
+  ];
+  for (const step of leave) for (let i = 0; i < 3; i++) {
+    phone.keyboard.sync('See you soon', false);
+    step();
+    phone.keyboard.sync('', false);
+    phone.runTimers();
+    assert.deepEqual(phone.view.options.words, []);
+  }
+  phone.keyboard.stop();
+  assert.deepEqual(JSON.parse(phone.kept.settings).sentences, []);
 });
 
 test('the feedback row is only text on iPhone, and New shortcut leads back to the keys', () => {

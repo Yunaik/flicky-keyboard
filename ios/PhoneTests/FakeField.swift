@@ -14,7 +14,7 @@ final class FakeField: NSObject, UITextDocumentProxy {
     var documentContextBeforeInput: String? { text.isEmpty ? nil : text }
     let documentContextAfterInput: String? = nil
     let documentInputMode: UITextInputMode? = nil
-    let documentIdentifier = UUID()
+    var documentIdentifier = UUID()
     var hasText: Bool { !text.isEmpty }
 
     func insertText(_ new: String) {

@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { View } from '../entry/src/main/ets/engine/controller';
-import { Controller } from '../entry/src/main/ets/engine/controller';
 import type { Language } from '../entry/src/main/ets/engine/languages';
 import type { OwnPair } from '../entry/src/main/ets/engine/ownPairs';
 import { hashOf, withPair } from '../entry/src/main/ets/engine/ownPairs';
@@ -11,19 +9,13 @@ import { PLAIN_FIELD, Session, TEXT_FIELD } from '../entry/src/main/ets/engine/s
 import type { Settings } from '../entry/src/main/ets/engine/settings';
 import { defaultSettings, parseSettings } from '../entry/src/main/ets/engine/settings';
 import { EN } from '../entry/src/main/ets/engine/texts/en';
-import { SENTENCE_START } from '../entry/src/main/ets/engine/wordbook';
 import { buildLexicon } from '../scripts/lexicon';
-import { buildPairs } from '../scripts/pairs';
 import { LIBRARY, sentences } from './full';
 import { libraryOf } from './library';
 import { native } from './native';
+import { keyboard, PAIRS } from './smallKeyboard';
 import { ENGLISH, GERMAN } from './words';
 
-const PAIRS = buildPairs([
-  { previous: SENTENCE_START, next: 'the', freq: 230 }, { previous: SENTENCE_START, next: 'hello', freq: 220 },
-  { previous: 'hello', next: 'world', freq: 230 }, { previous: 'hello', next: 'there', freq: 220 }, { previous: 'hello', next: 'people', freq: 210 },
-  { previous: 'hello', next: 'you', freq: 200 }, { previous: 'the', next: 'world', freq: 230 }, { previous: 'world', next: 'of', freq: 230 },
-], 6);
 const HABITS = { corrects: true, capitalizes: true, learnsWords: true, readsPrevious: true, suggestsNext: true };
 
 /** A text field with next words turned on. */
@@ -251,38 +243,12 @@ test('the setting is off for new and old users and stands alone in the last sect
   assert.deepEqual([old.suggestsNext, old.ownPairs, old.corrects], [false, [], false]);
   const { sections } = settingsPage(defaultSettings(), 0, new Date(), EN, false);
   const last = sections[sections.length - 1];
-  assert.deepEqual([last.title, last.rows.map(({ title, value }) => `${title}: ${value}`)], ['Experimental', ['Next words: off']]);
+  assert.deepEqual([last.title, last.rows.map(({ title, value }) => `${title}: ${value}`)], ['Experimental', ['Next words: off', 'Pinned phrases: off']]);
   const on = changed(defaultSettings(), 'suggestsNext', 1) as Settings;
   assert.equal(on.suggestsNext, true);
   const kept: Settings = { ...on, ownPairs: [[1, 2]] };
   assert.deepEqual(parseSettings(JSON.stringify(kept)).ownPairs, [[1, 2]]);
 });
-
-/** The whole keyboard on a small field; time passes at once. */
-function keyboard(settings: Settings): { bar: () => View['options']; controller: Controller; session: Session; text: () => string; saved: () => Settings } {
-  let [text, saved, view, timers] = ['', settings, null as View | null, [] as (() => void)[]];
-  const session = new Session(
-    native, libraryOf({ en: buildLexicon(ENGLISH, 'en') }, { en: PAIRS }), [], { learned: () => {}, committed: (commit) => controller.wordFinished(commit) },
-  );
-  session.start('', TEXT_FIELD);
-  const nothing = (): void => {};
-  const controller: Controller = new Controller(
-    session,
-    {
-      edit: ({ deleteBefore, insert }) => { text = text.slice(0, text.length - deleteBefore) + insert; },
-      act: nothing, moveCursor: nothing, enter: nothing, hide: nothing, switchKeyboard: nothing, choosePhoto: nothing, fetchWords: nothing, paste: nothing,
-      vibrate: nothing, click: nothing, save: (next) => { saved = next; }, now: () => new Date(2026, 11, 8), showsKeysUnderPage: false,
-    },
-    EN, settings, (run) => { timers.push(run); return () => { timers = timers.filter((other) => other !== run); }; }, (next) => { view = next; },
-  );
-  controller.setScreen({ width: 360, height: 780, halfFolded: false });
-  controller.open('letters');
-  const bar = (): View['options'] => {
-    while (timers.length > 0) timers.splice(0).forEach((run) => run());
-    return (view as unknown as View).options;
-  };
-  return { bar, controller, session, text: () => text, saved: () => saved };
-}
 
 test('the bar offers next words, a tap writes one, and the pairs are saved', () => {
   const { bar, controller, text, saved } = keyboard({ ...defaultSettings(), suggestsNext: true });
