@@ -89,7 +89,7 @@ test('the tools in the bar have pictures, and words have none', async () => {
   await phone.loadWith(JSON.stringify({ hasChosenLanguage: true, hasSwiped: true }));
   assert.equal(await seen(), 'Emoji: 1, Undo: 1, Paste: 1, Settings: 1');
   await phone.tap(...'hwllo');
-  await phone.until("document.querySelector('#strip .chosen') !== null");
+  await phone.until("document.querySelector('#strip .chosen')?.textContent === 'Hello →'");
   assert.match(await seen(), /^↑ Hwllo: 0, Hello →: 0/);
 });
 
