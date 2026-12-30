@@ -164,6 +164,14 @@ function placeOf({ text, icon, size, ink, color, share, fill, fillsBack }: Place
   return place;
 }
 
+const SMALLEST_LETTER = 10;
+
+/** Makes the letters of a long word smaller until it fits, like the phones. */
+function fit(place: Element): void {
+  const word = place.firstElementChild as HTMLElement;
+  for (let size = parseFloat(word.style.fontSize); word.scrollWidth > word.clientWidth && size > SMALLEST_LETTER; size--) word.style.fontSize = `${size - 1}px`;
+}
+
 function drawStrip({ stripHeight, bar, search, labels }: View): void {
   finder.hidden = search === null;
   finder.style.height = `${search?.height ?? 0}px`;
@@ -171,6 +179,7 @@ function drawStrip({ stripHeight, bar, search, labels }: View): void {
   top.classList.toggle('finding', search !== null);
   top.style.height = `${stripHeight}px`;
   strip.replaceChildren(...bar.map(placeOf));
+  [...strip.children].forEach(fit);
 }
 
 const panel = new Panel(document.querySelector('#panel') as HTMLElement, (row, option) => controller.choose(row, option));

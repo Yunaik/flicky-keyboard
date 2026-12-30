@@ -84,6 +84,19 @@ test('the bar shows the swipe of each word, and the word of the last swipe is ma
   await phone.until("document.querySelector('#strip .chosen')?.textContent === 'Hwllo'");
 });
 
+test('the name of a correction gets smaller letters until it fits, and short words keep theirs', async () => {
+  const places = (): Promise<[string, number, boolean][]> => phone.evaluate("[...document.querySelectorAll('#strip span')].map((word) => [word.textContent, parseFloat(word.style.fontSize), word.scrollWidth <= word.clientWidth])");
+  await phone.tap(...'hwllo', 'space');
+  const [typed, name, ...others] = await places();
+  assert.deepEqual([typed, ...others].map(([, size, fits]) => [size, fits]), Array(others.length + 1).fill([16, true]));
+  assert.deepEqual([name[0], name[2]], ['Hwllo → Hello', true]);
+  assert.ok(name[1] >= 13 && name[1] < 16, String(name[1]));
+  await phone.resize(200, 780);
+  await phone.tap(...'internationalizatoin');
+  await phone.until("document.querySelector('#strip').textContent.includes('nternationalizatoin')");
+  assert.equal(Math.min(...(await places()).map(([, size]) => size)), 10);
+});
+
 test('the tools in the bar have pictures, and words have none', async () => {
   const seen = (): Promise<string> => phone.evaluate("[...document.querySelector('#strip').children].map((place) => `${place.textContent}: ${place.querySelectorAll('.icon').length}`).join(', ')");
   await phone.loadWith(JSON.stringify({ hasChosenLanguage: true, hasSwiped: true }));
