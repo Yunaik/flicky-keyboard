@@ -175,7 +175,6 @@ test('the emoji scroll on from the last used ones through all groups, and the he
   await heading('Flags');
   await phone.tap('3');
   await heading('Food & Drink');
-  await phone.until("(() => { const grid = document.querySelector('#emoji'); return Math.abs(grid.scrollTop - grid.children[3].offsetTop) < 2; })()");
   assert.equal(await phone.text(), '');
   await phone.tap('layer');
   await phone.swipe('back', [-40, 0]);
@@ -185,6 +184,23 @@ test('the emoji scroll on from the last used ones through all groups, and the he
   await heading('Recently used');
   await phone.press('#emoji .emoji');
   assert.equal(await phone.evaluate("document.querySelector('#emoji').scrollTop"), 30);
+});
+
+test('a jump to a group of emoji ends at its first row on every width', async () => {
+  // Two frames after a jump, the groups that came into view have been laid out.
+  const missedBy = (group: number): Promise<number> => phone.evaluate(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const grid = document.querySelector('#emoji');
+    done(Math.round(grid.children[${group}].getBoundingClientRect().top - grid.getBoundingClientRect().top));
+  })))`);
+  for (const width of [390, 340, 700]) {
+    await phone.resize(width, 780);
+    await phone.load();
+    await phone.swipe('back', [-40, 0]);
+    for (const group of [7, 3, 5, 2, 6]) {
+      await phone.tap(`${group}`);
+      assert.equal(await missedBy(group), 0, `group ${group} at ${width}`);
+    }
+  }
 });
 
 test('keys with a picture have a name, and letters are text', async () => {

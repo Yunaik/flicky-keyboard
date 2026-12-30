@@ -70,7 +70,7 @@
   #panel .chart i { display: block; margin: 3px 0; border-radius: 4px; background: var(--accent); opacity: .5; }
   #panel .chart div:last-child i { opacity: 1; }
   #emoji { position: absolute; z-index: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; user-select: none; -webkit-user-select: none; }
-  #emoji .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); padding-bottom: 10px; content-visibility: auto; contain-intrinsic-height: auto 900px; }
+  #emoji .grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); padding-bottom: 10px; content-visibility: auto; contain-intrinsic-height: calc(var(--rows) * 44px); }
   #emoji .emoji { height: 44px; padding: 0; border: 0; background: none; font-size: 28px; line-height: 44px; border-radius: 8px; }
   #emoji .emoji:active { background: var(--pressed); }
   #keys { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; background: linear-gradient(var(--band), var(--band)) 0 var(--band-top) / 100% var(--row) no-repeat; }

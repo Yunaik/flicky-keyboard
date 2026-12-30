@@ -161,6 +161,8 @@ export class Panel {
   }
 }
 
+const SMALLEST_CELL = 40;
+
 /** All emoji in one scrolling grid beside the keys of their panel. */
 export class EmojiGrid {
   private readonly place: HTMLElement;
@@ -185,9 +187,17 @@ export class EmojiGrid {
     }
     const { grid: { left, width, height }, group, jumps } = emoji;
     Object.assign(this.place.style, { left: `${left}px`, top: `${stripHeight}px`, width: `${width}px`, height: `${height}px` });
-    if (this.sections.length === 0) this.fill(emoji);
-    else if (jumps !== this.jumps) this.place.scrollTop = this.sections[group].offsetTop;
+    const isNew = this.sections.length === 0;
+    if (isNew) this.fill(emoji);
+    this.measure(Math.floor(width / SMALLEST_CELL));
+    if (!isNew && jumps !== this.jumps) this.place.scrollTop = this.sections[group].offsetTop;
     this.jumps = jumps;
+  }
+
+  /** A group that was not drawn yet has the height of its rows, or a jump past it would miss. */
+  private measure(columns: number): void {
+    this.place.style.setProperty('--columns', `${columns}`);
+    this.sections.forEach((section) => section.style.setProperty('--rows', `${Math.ceil(section.childElementCount / columns)}`));
   }
 
   private fill({ recent, skinTone }: EmojiPanel): void {
