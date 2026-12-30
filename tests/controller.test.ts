@@ -436,6 +436,16 @@ test('without used emoji the panel opens at the first group', () => {
   start({ ...defaultSettings(), emojis: [] });
   swipe('back', -30, 0);
   assert.deepEqual([view.emoji?.group, view.notice], [1, 'Smileys & People']);
+  tap('0');
+  assert.deepEqual([view.emoji?.group, view.notice, view.emoji?.jumps], [1, 'Smileys & People', 0]);
+});
+
+test('a tap on the heading of the emoji writes no suggestion', () => {
+  tap(...'hwllo');
+  swipe('back', -30, 0);
+  controller.tapBar(0);
+  assert.equal(text, 'Hwllo');
+  assert.equal(view.notice, 'Recently used');
 });
 
 test('the heading and the marked group follow the grid, and a tap on a group moves it', () => {
@@ -2133,7 +2143,7 @@ test('a swipe up goes back over the alternatives before it brings back the own w
 
 function openSearch(): void {
   swipe('back', -30, 0);
-  controller.choose('search emoji', 0);
+  tap('search');
 }
 
 test('letters look for emoji and leave the text alone; a tap on the bar writes the emoji and goes on', () => {

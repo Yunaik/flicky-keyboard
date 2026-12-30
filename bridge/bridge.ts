@@ -112,8 +112,8 @@ function drawer(): (view: View) => string {
 
 function groupsOf({ emoji, labels }: View): string {
   const { recent, skinTone } = emoji ?? { recent: [], skinTone: 0 };
-  const groups = [{ icon: '🕘', emojis: recent }, ...EMOJI_GROUPS];
-  return JSON.stringify(groups.map(({ icon, emojis }, at) => ({ name: labels.emojiGroups[at], icon, emojis, shown: emojis.map((one) => toned(one, skinTone)) })));
+  const groups = [{ emojis: recent }, ...EMOJI_GROUPS];
+  return JSON.stringify(groups.map(({ emojis }, at) => ({ name: labels.emojiGroups[at], emojis, shown: emojis.map((one) => toned(one, skinTone)) })));
 }
 
 /** The settings show whether a tap opens the app, so the host has openApp only where the phone does. */

@@ -6,15 +6,15 @@ import { withoutAccents } from '../entry/src/main/ets/engine/casing';
 const ROOT = join(import.meta.dirname, '..');
 /** The newest Emoji version in the list; iPhones before iOS 17.4 show the joined emoji of 15.1 as two pictures. */
 const NEWEST = 15.1;
-const GROUPS: { name: string; icon: string; from: string[] }[] = [
-  { name: 'Smileys & People', icon: '😀', from: ['Smileys & Emotion', 'People & Body'] },
-  { name: 'Animals & Nature', icon: '🐻', from: ['Animals & Nature'] },
-  { name: 'Food & Drink', icon: '🍔', from: ['Food & Drink'] },
-  { name: 'Activity', icon: '⚽', from: ['Activities'] },
-  { name: 'Travel & Places', icon: '🚗', from: ['Travel & Places'] },
-  { name: 'Objects', icon: '💡', from: ['Objects'] },
-  { name: 'Symbols', icon: '❤️', from: ['Symbols'] },
-  { name: 'Flags', icon: '🏁', from: ['Flags'] },
+const GROUPS: { name: string; from: string[] }[] = [
+  { name: 'Smileys & People', from: ['Smileys & Emotion', 'People & Body'] },
+  { name: 'Animals & Nature', from: ['Animals & Nature'] },
+  { name: 'Food & Drink', from: ['Food & Drink'] },
+  { name: 'Activity', from: ['Activities'] },
+  { name: 'Travel & Places', from: ['Travel & Places'] },
+  { name: 'Objects', from: ['Objects'] },
+  { name: 'Symbols', from: ['Symbols'] },
+  { name: 'Flags', from: ['Flags'] },
 ];
 /** The words to search for: the name and what its subgroup adds, as the English keys write them. */
 function nameOf(name: string, subgroup: string): string {
@@ -43,19 +43,17 @@ function light(emoji: string): string {
   return first + LIGHT + rest.join('').replace(/^\uFE0F/, '');
 }
 
-const groups = GROUPS.map(({ name, icon, from }) => {
+const groups = GROUPS.map(({ name, from }) => {
   const all = from.flatMap((part) => found.get(part) ?? []);
-  return { name, icon, emojis: all.map(({ emoji }) => emoji), names: all.map((one) => one.name) };
+  return { name, emojis: all.map(({ emoji }) => emoji), names: all.map((one) => one.name) };
 });
 const tonable = groups.flatMap(({ emojis }) => emojis).filter((emoji) => all.has(light(emoji)));
-const lines = groups.map(({ name, icon, emojis, names }) => (
-  `  {\n    name: '${name}', icon: '${icon}',\n    emojis: '${emojis.join(' ')}'.split(' '),\n    names: '${names.join('|')}'.split('|'),\n  },`
+const lines = groups.map(({ name, emojis, names }) => (
+  `  {\n    name: '${name}',\n    emojis: '${emojis.join(' ')}'.split(' '),\n    names: '${names.join('|')}'.split('|'),\n  },`
 ));
 writeFileSync(join(ROOT, 'entry/src/main/ets/engine/emoji.ts'), `/** Written by scripts/build-emoji.ts from Unicode's emoji-test.txt. */
 export interface EmojiGroup {
   name: string;
-  /** The emoji on the tab of the group. */
-  icon: string;
   emojis: string[];
   /** The English words for each emoji, in the same order. */
   names: string[];

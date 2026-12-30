@@ -18,7 +18,7 @@ import type { Key, KeyKind, Layout, Point } from './layout';
 import { aimedKey, centerOf, emojiLayout, gridLayout, keyAt, letterLayout, moreSymbolLayout, symbolLayout } from './layout';
 import type { Page } from './page';
 import {
-  ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_PHRASES, PIN_TEXT, phraseOf, phrasesPage, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, SEARCH_EMOJI, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
+  ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_PHRASES, PIN_TEXT, phraseOf, phrasesPage, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
 } from './page';
 import type { OwnPair } from './ownPairs';
 import type { Commit, DictionaryChange, Edit, Session } from './session';
@@ -344,7 +344,6 @@ export class Controller {
   private readonly starts: Partial<Record<string, () => void>> = {
     [NEW_SHORTCUT]: () => this.startShortcut(),
     [ADD_WORD]: () => this.startSpelling(),
-    [SEARCH_EMOJI]: () => this.startSearch(),
     [OPEN_APP]: () => this.host.openApp?.(),
     [PIN_TEXT]: () => this.pinText(),
   };
@@ -487,7 +486,8 @@ export class Controller {
   }
 
   private jumpTo(group: number): void {
-    if (this.emoji !== null) this.emoji = { ...this.emoji, group, jumps: this.emoji.jumps + 1 };
+    const isEmpty = group === 0 && this.emoji?.recent.length === 0;
+    if (this.emoji !== null && !isEmpty) this.emoji = { ...this.emoji, group, jumps: this.emoji.jumps + 1 };
   }
 
   photoChosen(path: string): void {
@@ -735,7 +735,7 @@ export class Controller {
 
   /** A tap on the bar: writes the suggestion or uses the shortcut that is drawn there, after the keys touched before. */
   tapBar(index: number): void {
-    if (this.spelling !== null || this.assigning !== null || this.mark !== null) return;
+    if (this.spelling !== null || this.assigning !== null || this.mark !== null || this.emoji !== null) return;
     const use = this.drawnInBar(index);
     this.gestures.completeOpen();
     this.writeHeldLetter();

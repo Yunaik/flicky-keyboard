@@ -229,7 +229,7 @@ struct BrainTests {
     @Test func theSearchFindsAnEmojiAndWritesIt() throws {
         let typist = try Typist()
         try typist.touch("back", dx: -45)
-        typist.brain.choose("search emoji", 0)
+        try typist.touch("search")
         #expect(typist.field.board?.search?.text == "")
         for letter in ["p", "i", "z"] { try typist.touch(letter) }
         #expect(typist.field.board?.search?.text == "piz")

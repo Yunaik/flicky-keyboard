@@ -65,7 +65,6 @@ export const ADD_WORD = 'add word';
 export const NEW_SHORTCUT = 'shortcut';
 export const BACK_TO_SETTINGS = 'settings';
 export const BACK_TO_EMOJI = 'emoji';
-export const SEARCH_EMOJI = 'search emoji';
 const WORD = 'word ';
 const PHRASE = 'phrase ';
 const START = 'start ';

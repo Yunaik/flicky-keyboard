@@ -259,7 +259,8 @@ test('the reason never covers what an emoji search found', () => {
   controller.wordsFailed(asked[0], 'wordsNotFound');
   tap('h');
   tap('space');
-  controller.choose('search emoji', 0);
+  controller.open('emoji');
+  tap('search');
   for (const letter of 'peng') tap(letter);
   assert.deepEqual(bar(), ['🐧']);
   assert.equal(said.at(-1), '');
