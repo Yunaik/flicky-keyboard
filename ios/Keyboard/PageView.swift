@@ -98,6 +98,7 @@ private struct TabsView: View {
             }
             .buttonStyle(.plain)
             .onAppear { reader.scrollTo(tabs.chosen, anchor: .center) }
+            .onChange(of: tabs.chosen) { reader.scrollTo(tabs.chosen, anchor: .center) }
         }
     }
 }

@@ -320,6 +320,44 @@ test('a notice takes the whole bar', () => {
   assert.deepEqual(phone.shown(), ['The words are ready']);
 });
 
+test('a tap on a notice opens none of the tools below it', () => {
+  const phone = new Phone(PRACTISED);
+  phone.keyboard.controller.say('The words are ready');
+  for (const at of [0, 1, 2, 3]) phone.keyboard.controller.tapBar(at);
+  const { emoji, page, layout } = phone.keyboard.view();
+  assert.deepEqual([emoji, page, layout.keys.filter(({ kind }) => kind === 'letter').length], [null, null, 26]);
+});
+
+test('the first swipe is explained until the space bar corrected a word', () => {
+  const phone = new Phone(defaultSettings());
+  phone.type('hello');
+  phone.put('space');
+  phone.lift();
+  phone.keyboard.controller.save();
+  assert.equal(phone.keyboard.saved().hasSwiped, false);
+  phone.type('hwllo');
+  phone.put('space');
+  phone.lift();
+  phone.keyboard.controller.save();
+  assert.equal(phone.keyboard.saved().hasSwiped, true);
+});
+
+test('a screen reader hears no letter, digit or symbol of a private field, and still the other keys', () => {
+  const phone = new Phone(PRACTISED);
+  const named = (): string[] => {
+    const { layout, faces } = phone.keyboard.view();
+    return layout.keys.filter((_, i) => faces[i].name !== '').map(({ kind }) => kind);
+  };
+  assert.equal(named().length, phone.keyboard.view().layout.keys.length);
+  phone.keyboard.session.start('', PLAIN_FIELD);
+  phone.keyboard.controller.open('letters');
+  assert.deepEqual(named().sort(), ['action', 'back', 'layer', 'shift', 'space']);
+  phone.put('layer');
+  phone.lift();
+  assert.deepEqual(named().sort(), ['action', 'back', 'layer', 'page', 'space']);
+  assert.ok(phone.keyboard.view().faces.some(({ label }) => label === '5'));
+});
+
 function assertReadable(palette: ReturnType<typeof paletteFor>, name: string): void {
   const { next, written } = barColors(palette);
   for (const [what, { color, ink, fill }] of Object.entries({ next, written })) {

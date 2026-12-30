@@ -1263,7 +1263,8 @@ function knownLetters(letters         )          {
 function parseSettings(stored        )           {
   if (stored.length === 0) return defaultSettings();
   const usual = defaultSettings();
-  const read = JSON.parse(stored)                     ;
+  const read = JSON.parse(stored)                            ;
+  if (read === null) return usual;
   const settings           = { ...usual, hasChosenLanguage: true, hasSwiped: true, ...read };
   const shortcuts = Object.entries(settings.shortcuts).filter(([, shortcut]) => isKnown(shortcut));
   return withChosenLanguage({
@@ -1380,6 +1381,8 @@ const { parts } = part8;
 const SHORTCUT_LABEL_LENGTH = 4;
 const CLIP_LABEL_LENGTH = 20;
 const SPECIAL            = ['shift', 'page', 'back', 'layer', 'emojiGroup', 'search'];
+/** The keys that write what they show. */
+const SECRET            = ['letter', 'digit', 'extra', 'period', 'character'];
 const PANEL_KINDS            = ['setting', 'clip', 'paste', 'character'];
 /** How much of the letter colour fills a box in themes without key shapes. */
 const BOX_FILL = 0.1;
@@ -1472,7 +1475,8 @@ function facesOf(layout        , palette         , scene       )         {
   return layout.keys.map((key) => {
     const label = LABELS[key.kind]?.(key, scene) ?? key.label;
     const draws = ICONS[key.kind];
-    return { label, icon: draws === undefined ? '' : draws(scene, key), size: sizeOf(key.kind, label), ...colorsOf(key, palette, scene) };
+    const name = scene.isPrivate && SECRET.includes(key.kind) ? '' : label;
+    return { label, name, icon: draws === undefined ? '' : draws(scene, key), size: sizeOf(key.kind, label), ...colorsOf(key, palette, scene) };
   });
 }
 return { shorten, shortcutLabel, actionFace, facesOf };
@@ -3603,8 +3607,8 @@ class Controller {
                    barColors = kept(barColors);
                    scene = kept((
     texts       , settings              , isSystemDark         , language          , hasLetters         , showsShortcuts         ,
-    isUpper         , isLocked         , isCorrecting         , emojiGroup        ,
-  )        => ({ texts, settings, isSystemDark, language, hasLetters, showsShortcuts, isUpper, isLocked, isCorrecting, emojiGroup }));
+    isUpper         , isLocked         , isCorrecting         , emojiGroup        , isPrivate         ,
+  )        => ({ texts, settings, isSystemDark, language, hasLetters, showsShortcuts, isUpper, isLocked, isCorrecting, emojiGroup, isPrivate }));
                    faces = kept(facesOf);
                    layouts                              = {
     letters: () => letterLayout(this.session.currentLanguage(), this.shape),
@@ -3639,7 +3643,7 @@ class Controller {
     back: () => this.host.edit(this.session.backspace()),
     shift: () => this.session.tapShift(),
     page: () => this.turnSymbols(),
-    space: () => this.writeWord(() => this.session.swipeRight()),
+    space: () => this.pressSpace(),
     layer: () => this.show(this.showsLetters() ? 'symbols' : 'letters'),
     action: () => this.actions[this.settings.action](),
     clip: (key) => this.host.edit(this.session.insert(key.label)),
@@ -3918,7 +3922,7 @@ class Controller {
     const palette = this.palette(settings, this.isSystemDark, BOX_LAYERS.includes(this.layer));
     const scene = this.scene(
       this.texts, settings, this.isSystemDark, this.session.currentLanguage(), this.showsLetters(), this.isPeeking || this.assigning !== null,
-      this.looksUpper(), this.session.isLocked(), this.session.isCorrecting(), this.markedGroup(),
+      this.looksUpper(), this.session.isLocked(), this.session.isCorrecting(), this.markedGroup(), this.session.isPrivate(),
     );
     const options = this.barOptions();
     this.draw({
@@ -4049,7 +4053,8 @@ class Controller {
     this.refresh();
   }
           toolAt(index        )             {
-    const tool = this.isIdle() && this.lesson() === '' ? TOOLS[index] : undefined;
+    const isShown = this.isIdle() && this.lesson() === '' && this.shownNotice(NO_OPTIONS) === '';
+    const tool = isShown ? TOOLS[index] : undefined;
     return () => { if (tool !== undefined) this.actions[tool](); };
   }
           drawnInBar(index        )             {
@@ -4710,6 +4715,12 @@ class Controller {
     this.writeWord(() => this.session.swipeRight());
     this.cycled = null;
     if (isCorrecting) this.settings = { ...this.settings, hasSwiped: true };
+  }
+          pressSpace()       {
+    const isWriting = this.session.isWriting();
+    this.writeWord(() => this.session.swipeRight());
+    const written = this.session.finished();
+    if (isWriting && written !== null && chosenWord(written) !== written.typed) this.settings = { ...this.settings, hasSwiped: true };
   }
           isCycling()          {
     return this.cycled !== null && this.cycled === this.session.finished();

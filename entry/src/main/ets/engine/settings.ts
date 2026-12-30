@@ -62,7 +62,7 @@ export interface Settings extends Look, Habits {
   letters: Letters;
   /** The language that is written now, one of those in letters. */
   language: Language;
-  /** False until a swipe to the right corrected a word. */
+  /** False until a swipe to the right or the space bar corrected a word. */
   hasSwiped: boolean;
   /** False until the user chooses a language, in the first question or in the settings. */
   hasChosenLanguage: boolean;
@@ -249,7 +249,8 @@ function knownLetters(letters: Letters): Letters {
 export function parseSettings(stored: string): Settings {
   if (stored.length === 0) return defaultSettings();
   const usual = defaultSettings();
-  const read = JSON.parse(stored) as Partial<Settings>;
+  const read = JSON.parse(stored) as Partial<Settings> | null;
+  if (read === null) return usual;
   const settings: Settings = { ...usual, hasChosenLanguage: true, hasSwiped: true, ...read };
   const shortcuts = Object.entries(settings.shortcuts).filter(([, shortcut]) => isKnown(shortcut));
   return withChosenLanguage({

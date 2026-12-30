@@ -10,6 +10,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ListView
 import android.widget.TextView
@@ -232,7 +233,7 @@ class ViewsTest {
     @Test
     fun theActionButtonIsReadableWhileItIsPressed() = onMain {
         val inkOf = { isPressed: Boolean, pressed: String ->
-            val action = JSONObject("""{"face":{"label":"go","icon":"","size":16,"ink":"#FFFFFF","color":"#0000FF"},"width":60,"isPressed":$isPressed}""")
+            val action = JSONObject("""{"face":{"label":"go","name":"go","icon":"","size":16,"ink":"#FFFFFF","color":"#0000FF"},"width":60,"isPressed":$isPressed}""")
             val board = boardOf { put("action", action).getJSONObject("palette").put("pressed", pressed) }
             pictureOf(viewOf(board, 800)).second.texts.getValue("go").ink
         }
@@ -256,7 +257,7 @@ class ViewsTest {
     fun talkBackKnowsTheKeysAndTheWordsOfTheBarAndPressesThem() = onMain {
         val pressed = mutableListOf<String>()
         val layout = JSONObject("""{"columns":2,"rows":1,"keys":[{"kind":"letter","label":"q","x":0,"y":0,"w":1},{"kind":"back","label":"back","x":1,"y":0,"w":1}]}""")
-        val faces = JSONArray(listOf("Q", "Delete").map { JSONObject("""{"label":"$it","icon":"","size":16,"ink":"#111111","color":""}""") })
+        val faces = JSONArray(listOf("Q", "Delete").map { JSONObject("""{"label":"$it","name":"$it","icon":"","size":16,"ink":"#111111","color":""}""") })
         val board = boardOf { put("layout", layout).put("faces", faces).put("bar", JSONArray(listOf(place("Hello").put("text", "Hello →")))) }
         val spoken = SpokenKeys(context, { pressed += it.label }, { pressed += "bar $it" })
         spoken.show(board, 400)
@@ -264,8 +265,40 @@ class ViewsTest {
         assertEquals(listOf("Hello", "Q", "Delete"), spots.map { "${it.contentDescription}" })
         spots.forEach { it.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null) }
         assertEquals(listOf("bar 0", "q", "back"), pressed)
-        spoken.show(boardOf { put("layout", layout).put("faces", faces).put("bar", JSONArray(listOf(place("world")))) }, 400)
-        assertEquals("world", "${spoken.getChildAt(0).contentDescription}")
+        val words = JSONArray(listOf("world", "word", "would").map(::place))
+        // The script leaves out the keys while they stay the same.
+        val next = { strip: Int -> Board(JSONObject(BOARD).apply { listOf("layout", "faces").forEach(::remove) }.put("bar", words).put("stripHeight", strip), board) }
+        spoken.show(next(40), 400)
+        assertEquals(listOf("world", "word", "would", "Q", "Delete"), List(5) { "${spoken.getChildAt(it).contentDescription}" })
+        // TalkBack keeps its place on a key only while the key has the same view.
+        assertEquals(spots.drop(1), listOf(spoken.getChildAt(3), spoken.getChildAt(4)))
+        spoken.show(next(30), 400)
+        assertEquals(List(2) { Math.round((30 + board.palette.gap) * density) }, List(2) { (spoken.getChildAt(3 + it).layoutParams as FrameLayout.LayoutParams).topMargin })
+    }
+
+    @Test
+    fun talkBackDoesNotReadOutAKeyWithoutAName() = onMain {
+        val layout = JSONObject("""{"columns":2,"rows":1,"keys":[{"kind":"letter","label":"q","x":0,"y":0,"w":1},{"kind":"back","label":"back","x":1,"y":0,"w":1}]}""")
+        val spoken = SpokenKeys(context, {}, {})
+        for ((name, isRead) in listOf("" to false, "q" to true, "" to false)) {
+            val faces = JSONArray(listOf(name, "Delete").map { JSONObject("""{"label":"q","name":"$it","icon":"","size":16,"ink":"#111111","color":""}""") })
+            spoken.show(boardOf { put("layout", layout).put("faces", faces) }, 400)
+            assertEquals(name, "${spoken.getChildAt(0).contentDescription}")
+            assertEquals(listOf(isRead, true), List(2) { spoken.getChildAt(it).isImportantForAccessibility })
+        }
+    }
+
+    @Test
+    fun theChosenTabComesIntoView() = onMain {
+        val pageOn = { chosen: Int -> Page(JSONObject("""{"title":"Settings","back":"done","tabs":{"names":["Appearance","Keys","Touch","Typing","My own words","Statistics"],"chosen":$chosen},"sections":[]}""")) }
+        val view = show(pageOn(0)) { _, _ -> }
+        for (chosen in listOf(5, 0, 4)) {
+            view.page = pageOn(chosen)
+            view.settle()
+            val line = view.all<HorizontalScrollView>().single()
+            val tab = view.all<TextView>().single { it.isSelected }
+            assertTrue("$chosen ${line.scrollX}", tab.left >= line.scrollX && tab.right <= line.scrollX + line.width)
+        }
     }
 
     @Test

@@ -51,6 +51,8 @@ class Layout(json: JSONObject) {
 
 class Face(json: JSONObject) {
     val label: String = json.getString("label")
+    /** Empty for a key that TalkBack must not read out. */
+    val name: String = json.getString("name")
     val icon: String = json.getString("icon")
     val size = json.float("size")
     val ink = colourOf(json.getString("ink"))

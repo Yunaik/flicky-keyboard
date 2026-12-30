@@ -101,6 +101,8 @@ class PageView(context: Context, page: Page, sheet: Sheet, private val labels: L
     var page = page
         set(next) {
             val isAnother = next.title != field.title || next.tabs?.chosen != field.tabs?.chosen
+            // Another tab comes into view, wherever the tabs were scrolled to.
+            if (isAnother) places.remove(TAB)
             field = next
             show()
             // The list would stay at the row that it showed, and only a new adapter makes it forget.

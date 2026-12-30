@@ -315,8 +315,24 @@ final class KeyboardTests: XCTestCase {
         XCTAssertEqual(try elements().filter { $0.accessibilityTraits.contains(.selected) }.map(\.accessibilityLabel), ["Recently used"])
         try touch("3")
         XCTAssertEqual(try elements().filter { $0.accessibilityTraits.contains(.selected) }.map(\.accessibilityLabel), ["Food & Drink"])
-        XCTAssertEqual(names.count, board.layout.keys.count)
+        XCTAssertEqual(names.count, board.bar.count + board.layout.keys.count)
         for name in ["Delete", "Search emoji", "Food & Drink", "ABC"] { XCTAssertTrue(names.contains(name), name) }
+    }
+
+    func testVoiceOverFindsEachKeyInItsPlaceAfterTheLayoutAndKeepsItWhileTheBarChanges() throws {
+        let view = BoardView(picture: { [keyboard] in keyboard!.picture($0) }, isSpoken: { true }, react: { _ in })
+        func elements() throws -> [UIAccessibilityElement] { try XCTUnwrap(view.accessibilityElements as? [UIAccessibilityElement]) }
+        view.board = board
+        view.frame = boardView.bounds
+        view.layoutIfNeeded()
+        let keys = try elements().suffix(board.layout.keys.count)
+        XCTAssertEqual(keys.map(\.accessibilityFrameInContainerSpace), board.layout.keys.map { board.frame(of: $0, width: view.bounds.width) })
+        let places = board.bar.count
+        try type("hwllo")
+        view.board = board
+        XCTAssertNotEqual(board.bar.count, places)
+        XCTAssertEqual(try elements().count, board.bar.count + keys.count)
+        XCTAssertTrue(zip(keys, try elements().suffix(keys.count)).allSatisfy { $0 === $1 })
     }
 
     func testTheSearchFieldGoesBackToAllEmojiAndLettersCloseThem() throws {

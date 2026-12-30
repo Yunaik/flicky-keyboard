@@ -15,13 +15,17 @@ final class BoardView: UIView {
     var board: Board? { didSet { boardChanged(from: oldValue) } }
     private let keys: KeysView
     private let overlay: OverlayView
+    private let isSpoken: () -> Bool
     private let react: (Touch) -> Void
+    private var (barElements, keyElements): ([UIAccessibilityElement], [UIAccessibilityElement]) = ([], [])
     private var fingers: [UITouch: Int] = [:]
     private var lastFinger = 0
 
-    init(picture: @escaping (String) -> Picture, react: @escaping (Touch) -> Void) {
+    /// isSpoken tells whether VoiceOver runs; the keys beside the emoji have their names always.
+    init(picture: @escaping (String) -> Picture, isSpoken: @escaping () -> Bool, react: @escaping (Touch) -> Void) {
         keys = KeysView(picture: picture)
         overlay = OverlayView(picture: picture)
+        self.isSpoken = isSpoken
         self.react = react
         super.init(frame: .zero)
         isMultipleTouchEnabled = true
@@ -49,27 +53,37 @@ final class BoardView: UIView {
         nameParts(of: board)
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if let board { nameParts(of: board) }
+    }
+
     /// Lets VoiceOver name and press the keys and the places of the strip; it presses in the middle of each.
     private func nameParts(of board: Board) {
-        guard UIAccessibility.isVoiceOverRunning else { return }
-        let width = board.wordsWidth(bounds.width) / Double(max(1, board.bar.count))
-        let places = board.bar.enumerated().map { index, place in
-            (place.label, UIAccessibilityTraits.button, CGRect(x: Double(index) * width, y: 0, width: width, height: board.stripHeight))
-        }
-        let group = board.emoji.map { "\($0.group)" }
-        let caps = zip(board.layout.keys, board.faces).map { key, face in
-            let traits: UIAccessibilityTraits = group == nil ? .keyboardKey : key.kind == "emojiGroup" && key.label == group ? [.button, .selected] : .button
-            return (face.label, traits, board.frame(of: key, width: bounds.width))
-        }
         let isCovered = board.page != nil && board.pageHeight == 0
-        let parts = isCovered ? [] : places + caps
-        let known = accessibilityElements as? [UIAccessibilityElement] ?? []
-        // The same elements stay, or VoiceOver would lose its place.
-        let elements = parts.indices.map { $0 < known.count ? known[$0] : UIAccessibilityElement(accessibilityContainer: self) }
-        for (element, (label, traits, frame)) in zip(elements, parts) {
-            (element.accessibilityLabel, element.accessibilityTraits, element.accessibilityFrameInContainerSpace) = (label, traits, frame)
+        guard !isCovered, board.emoji != nil || isSpoken() else {
+            (barElements, keyElements, accessibilityElements) = ([], [], nil)
+            return
         }
-        if elements.count != known.count { accessibilityElements = elements }
+        let width = board.wordsWidth(bounds.width) / Double(max(1, board.bar.count))
+        let group = board.emoji.map { "\($0.group)" }
+        let keys = zip(board.layout.keys, board.faces).filter { !$0.1.name.isEmpty }
+        // The same elements stay, or VoiceOver would lose its place.
+        barElements = resized(barElements, to: board.bar.count)
+        keyElements = resized(keyElements, to: keys.count)
+        for (index, (element, place)) in zip(barElements, board.bar).enumerated() {
+            element.show(place.label, .button, CGRect(x: Double(index) * width, y: 0, width: width, height: board.stripHeight))
+        }
+        for (element, (key, face)) in zip(keyElements, keys) {
+            let traits: UIAccessibilityTraits = group == nil ? .keyboardKey : key.kind == "emojiGroup" && key.label == group ? [.button, .selected] : .button
+            element.show(face.name, traits, board.frame(of: key, width: bounds.width))
+        }
+        let elements = barElements + keyElements
+        if accessibilityElements as? [UIAccessibilityElement] != elements { accessibilityElements = elements }
+    }
+
+    private func resized(_ known: [UIAccessibilityElement], to count: Int) -> [UIAccessibilityElement] {
+        known.prefix(count) + (known.count ..< max(known.count, count)).map { _ in UIAccessibilityElement(accessibilityContainer: self) }
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent?) {
@@ -110,6 +124,12 @@ final class BoardView: UIView {
     private func place(of touch: UITouch) -> CGPoint {
         let point = touch.location(in: self)
         return CGPoint(x: point.x, y: point.y - (board?.stripHeight ?? 0))
+    }
+}
+
+private extension UIAccessibilityElement {
+    func show(_ label: String, _ traits: UIAccessibilityTraits, _ frame: CGRect) {
+        (accessibilityLabel, accessibilityTraits, accessibilityFrameInContainerSpace) = (label, traits, frame)
     }
 }
 

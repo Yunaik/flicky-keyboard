@@ -20,7 +20,8 @@ public struct Board: Equatable {
     }
 
     public struct Face: Decodable, Equatable {
-        public let label, icon, ink, color: String
+        /// `name` is empty for a key that VoiceOver must not read out.
+        public let label, name, icon, ink, color: String
         public let size: Double
     }
 

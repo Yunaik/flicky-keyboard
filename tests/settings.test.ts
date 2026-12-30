@@ -43,3 +43,7 @@ test('the agent stays the action button when it is chosen', () => {
   assert.equal(defaultSettings().action, 'enter');
   assert.equal(parseSettings(JSON.stringify({ ...defaultSettings(), action: 'agent' })).action, 'agent');
 });
+
+test('stored settings without a record in them are the usual ones', () => {
+  assert.deepEqual(parseSettings('null'), defaultSettings());
+});

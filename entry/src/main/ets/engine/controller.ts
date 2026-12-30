@@ -303,8 +303,8 @@ export class Controller {
   private readonly barColors = kept(barColors);
   private readonly scene = kept((
     texts: Texts, settings: FaceSettings, isSystemDark: boolean, language: Language, hasLetters: boolean, showsShortcuts: boolean,
-    isUpper: boolean, isLocked: boolean, isCorrecting: boolean, emojiGroup: number,
-  ): Scene => ({ texts, settings, isSystemDark, language, hasLetters, showsShortcuts, isUpper, isLocked, isCorrecting, emojiGroup }));
+    isUpper: boolean, isLocked: boolean, isCorrecting: boolean, emojiGroup: number, isPrivate: boolean,
+  ): Scene => ({ texts, settings, isSystemDark, language, hasLetters, showsShortcuts, isUpper, isLocked, isCorrecting, emojiGroup, isPrivate }));
   private readonly faces = kept(facesOf);
   private readonly layouts: Record<Layer, () => Layout> = {
     letters: () => letterLayout(this.session.currentLanguage(), this.shape),
@@ -339,7 +339,7 @@ export class Controller {
     back: () => this.host.edit(this.session.backspace()),
     shift: () => this.session.tapShift(),
     page: () => this.turnSymbols(),
-    space: () => this.writeWord(() => this.session.swipeRight()),
+    space: () => this.pressSpace(),
     layer: () => this.show(this.showsLetters() ? 'symbols' : 'letters'),
     action: () => this.actions[this.settings.action](),
     clip: (key) => this.host.edit(this.session.insert(key.label)),
@@ -652,7 +652,7 @@ export class Controller {
     const palette = this.palette(settings, this.isSystemDark, BOX_LAYERS.includes(this.layer));
     const scene = this.scene(
       this.texts, settings, this.isSystemDark, this.session.currentLanguage(), this.showsLetters(), this.isPeeking || this.assigning !== null,
-      this.looksUpper(), this.session.isLocked(), this.session.isCorrecting(), this.markedGroup(),
+      this.looksUpper(), this.session.isLocked(), this.session.isCorrecting(), this.markedGroup(), this.session.isPrivate(),
     );
     const options = this.barOptions();
     this.draw({
@@ -802,7 +802,8 @@ export class Controller {
   }
 
   private toolAt(index: number): () => void {
-    const tool = this.isIdle() && this.lesson() === '' ? TOOLS[index] : undefined;
+    const isShown = this.isIdle() && this.lesson() === '' && this.shownNotice(NO_OPTIONS) === '';
+    const tool = isShown ? TOOLS[index] : undefined;
     return () => { if (tool !== undefined) this.actions[tool](); };
   }
 
@@ -1557,6 +1558,13 @@ export class Controller {
     this.writeWord(() => this.session.swipeRight());
     this.cycled = null;
     if (isCorrecting) this.settings = { ...this.settings, hasSwiped: true };
+  }
+
+  private pressSpace(): void {
+    const isWriting = this.session.isWriting();
+    this.writeWord(() => this.session.swipeRight());
+    const written = this.session.finished();
+    if (isWriting && written !== null && chosenWord(written) !== written.typed) this.settings = { ...this.settings, hasSwiped: true };
   }
 
   private isCycling(): boolean {

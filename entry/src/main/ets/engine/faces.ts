@@ -13,8 +13,9 @@ import { parts } from './tint';
 
 /** How one key looks; an empty colour is not drawn. */
 export interface Face {
-  /** Names the key for a screen reader when it has an icon. */
   label: string;
+  /** What a screen reader says, or an empty text for a key that must stay secret. */
+  name: string;
   /** Drawn in place of the label when it is not empty. */
   icon: Icon | '';
   size: number;
@@ -40,11 +41,15 @@ export interface Scene {
   isCorrecting: boolean;
   /** The marked group of the emoji panel, or -1. */
   emojiGroup: number;
+  /** The field may take a password, which people nearby can hear. */
+  isPrivate: boolean;
 }
 
 const SHORTCUT_LABEL_LENGTH = 4;
 const CLIP_LABEL_LENGTH = 20;
 const SPECIAL: KeyKind[] = ['shift', 'page', 'back', 'layer', 'emojiGroup', 'search'];
+/** The keys that write what they show. */
+const SECRET: KeyKind[] = ['letter', 'digit', 'extra', 'period', 'character'];
 const PANEL_KINDS: KeyKind[] = ['setting', 'clip', 'paste', 'character'];
 /** How much of the letter colour fills a box in themes without key shapes. */
 const BOX_FILL = 0.1;
@@ -149,6 +154,7 @@ export function facesOf(layout: Layout, palette: Palette, scene: Scene): Face[] 
   return layout.keys.map((key) => {
     const label = LABELS[key.kind]?.(key, scene) ?? key.label;
     const draws = ICONS[key.kind];
-    return { label, icon: draws === undefined ? '' : draws(scene, key), size: sizeOf(key.kind, label), ...colorsOf(key, palette, scene) };
+    const name = scene.isPrivate && SECRET.includes(key.kind) ? '' : label;
+    return { label, name, icon: draws === undefined ? '' : draws(scene, key), size: sizeOf(key.kind, label), ...colorsOf(key, palette, scene) };
   });
 }

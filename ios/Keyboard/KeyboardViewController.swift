@@ -16,7 +16,7 @@ class KeyboardViewController: UIInputViewController {
     private let feedback = Feedback()
     private var page: (model: PageModel, host: UIViewController)?
     private var emojiView: EmojiView?
-    private lazy var boardView = BoardView(picture: { [unowned self] in picture($0) }, react: { [weak self] in self?.touched($0) })
+    private lazy var boardView = BoardView(picture: { [unowned self] in picture($0) }, isSpoken: { UIAccessibility.isVoiceOverRunning }, react: { [weak self] in self?.touched($0) })
     private lazy var height = boardView.heightAnchor.constraint(equalToConstant: 0)
     /// Where the page above the board ends.
     private lazy var boardTop = boardView.topAnchor.constraint(equalTo: view.topAnchor)
