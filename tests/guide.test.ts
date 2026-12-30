@@ -43,8 +43,9 @@ for (const language of INTERFACE_LANGUAGES) {
     const touched = frames('back').find((frame) => frame.touched >= 0);
     assert.equal(touched?.words[touched.touched], name);
     assert.equal(touched?.notice, '');
-    const said = frames('back').flatMap(({ notice, words }) => [notice, ...words]);
-    assert.equal(new Set(said.filter((text) => text !== name && text.endsWith(name))).size, 2);
+    const said = frames('back').map(({ notice }) => notice).filter((notice) => notice !== '');
+    assert.equal(new Set(said).size, 1);
+    assert.ok(said[0].endsWith(name));
     assert.deepEqual(texts('delete').map((text) => text.trim().split(/\s+/).filter((word) => word.length > 0).length), [4, 3, 2, 1]);
   });
 

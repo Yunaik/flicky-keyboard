@@ -269,10 +269,10 @@ private final class OverlayView: UIView {
             picture(place.icon).draw(in: context, filling: CGRect(x: left, y: frame.midY - side / 2, width: side, height: side), ink: ink)
         }
         let start = left + side + gap
-        drawText(place.text, size: size, ink: ink, in: CGRect(x: start, y: frame.minY, width: 2 * frame.midX - left - start, height: frame.height))
+        drawText(place.text, size: size, weight: place.isChosen ? .semibold : .regular, ink: ink, in: CGRect(x: start, y: frame.minY, width: 2 * frame.midX - left - start, height: frame.height))
     }
 
-    /// The text on its shape, which the moving finger fills from one end.
+    /// The text on its shape, which the moving finger fills from the left.
     private func drawPlace(_ place: Board.Place, in frame: CGRect) {
         guard let context = UIGraphicsGetCurrentContext(), let ink = colour(place.ink) else { return }
         guard let color = colour(place.color) else { return drawBare(place, ink: ink, in: frame, context) }
@@ -284,11 +284,11 @@ private final class OverlayView: UIView {
         if place.share > 0, let fill = colour(place.fill) {
             context.saveGState()
             let part = shape.width * place.share
-            context.clip(to: CGRect(x: place.fillsBack ? shape.maxX - part : shape.minX, y: shape.minY, width: part, height: shape.height))
+            context.clip(to: CGRect(x: shape.minX, y: shape.minY, width: part, height: shape.height))
             fillRounded(shape, shape.height / 2, fill, in: context)
             context.restoreGState()
         }
-        drawText(place.text, size: size, weight: .medium, ink: ink, in: shape.insetBy(dx: Self.shapePadding - 1, dy: 0))
+        drawText(place.text, size: size, weight: place.isChosen ? .semibold : .regular, ink: ink, in: shape.insetBy(dx: Self.shapePadding - 1, dy: 0))
     }
 }
 
@@ -307,10 +307,10 @@ private func drawFace(_ face: Board.Face, ink: CGColor, in frame: CGRect, _ cont
 }
 
 private func textWidth(_ text: String, _ size: Double) -> Double {
-    ceil((text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: .medium)]).width)
+    ceil((text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: .semibold)]).width)
 }
 
-/// The size of a word in the bar; the name of a correction may need smaller letters to fit.
+/// The size of a word in the bar; a long word may need smaller letters to fit.
 private func fittingSize(_ text: String, _ size: Double, in width: Double) -> Double {
     let natural = textWidth(text, size)
     return natural <= width ? size : max(10, size * width / natural)

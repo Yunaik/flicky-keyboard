@@ -188,7 +188,7 @@ for (const end of [[], ['a', 'back'], ['back']]) test(`a word that is forgotten 
   assert.equal(phone.kept.learned, '["zorgblat"]');
   if (end.length === 2) end.forEach((key) => phone.touch(key));
   phone.runTimers();
-  phone.keyboard.tapBar(phone.view.options.index);
+  phone.keyboard.tapBar(phone.view.bar.findIndex(({ isChosen }) => isChosen));
   if (end.length === 1) phone.touch('g', -60);
   phone.keyboard.stop();
   assert.deepEqual([phone.kept.learned, JSON.parse(phone.kept.settings).ownUses], ['[]', []]);

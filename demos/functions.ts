@@ -165,7 +165,7 @@ export const DEMOS: Demo[] = [
   },
   {
     id: 'pick', group: TYPING, title: 'Tap a suggestion', how: 'Tap a word in the top bar',
-    steps: [type('hwllo'), { do: 'bar', nth: 2 }, expect({ matches: /^(?!Hello )\S+ $/ }), { do: 'bar', nth: 1 }, text('Hello ')],
+    steps: [type('hwllo'), { do: 'bar', nth: 2 }, expect({ matches: /^(?!Hello )\S+ $/ }), { do: 'bar', nth: 0 }, text('Hello ')],
   },
   {
     id: 'next-words', group: TYPING, title: 'Next words (experimental)', how: 'Hold 123, Next words; tap a word in the top bar before you type one',
@@ -195,7 +195,7 @@ export const DEMOS: Demo[] = [
   {
     id: 'undo-correction', group: TYPING, title: 'Undo a correction', how: 'Swipe up for your own word; also after deleting back to it',
     steps: [
-      ...word('hihi'), expect({ matches: /^(?!Hihi )/ }), swipe('g', 'up'), text('Hihi '), expect({ notice: 'Back to Hihi' }),
+      ...word('hihi'), expect({ matches: /^(?!Hihi )/ }), swipe('g', 'up'), text('Hihi '),
       swipe('g', 'down'), expect({ matches: /^(?!Hihi )/ }), ...word('good'), swipe('g', 'left'), swipe('g', 'up'), text('Hihi '),
     ],
   },

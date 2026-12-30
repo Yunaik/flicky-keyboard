@@ -84,17 +84,14 @@ test('the bar shows the swipe of each word, and the word of the last swipe is ma
   await phone.until("document.querySelector('#strip .chosen')?.textContent === 'Hwllo'");
 });
 
-test('the name of a correction gets smaller letters until it fits, and short words keep theirs', async () => {
-  const places = (): Promise<[string, number, boolean][]> => phone.evaluate("[...document.querySelectorAll('#strip span')].map((word) => [word.textContent, parseFloat(word.style.fontSize), word.scrollWidth <= word.clientWidth])");
+test('a long word gets smaller letters until it fits, and short words keep theirs', async () => {
+  const sizes = (): Promise<number[]> => phone.evaluate("[...document.querySelectorAll('#strip span')].map((word) => parseFloat(word.style.fontSize))");
   await phone.tap(...'hwllo', 'space');
-  const [typed, name, ...others] = await places();
-  assert.deepEqual([typed, ...others].map(([, size, fits]) => [size, fits]), Array(others.length + 1).fill([16, true]));
-  assert.deepEqual([name[0], name[2]], ['Hwllo → Hello', true]);
-  assert.ok(name[1] >= 13 && name[1] < 16, String(name[1]));
+  assert.deepEqual(new Set(await sizes()), new Set([16]));
   await phone.resize(200, 780);
   await phone.tap(...'internationalizatoin');
   await phone.until("document.querySelector('#strip').textContent.includes('nternationalizatoin')");
-  assert.equal(Math.min(...(await places()).map(([, size]) => size)), 10);
+  assert.equal(Math.min(...await sizes()), 10);
 });
 
 test('the tools in the bar have pictures, and words have none', async () => {
@@ -106,20 +103,19 @@ test('the tools in the bar have pictures, and words have none', async () => {
   assert.match(await seen(), /^↑ Hwllo: 0, Hello →: 0/);
 });
 
-/** The computed colours of the shapes behind the words of the bar. */
-const fills = (): Promise<string> => phone.evaluate("[...document.querySelectorAll('#strip span')].map((word) => getComputedStyle(word).backgroundImage).join('; ')");
+/** The words of the bar with the part that is filled, or an empty text without a shape. */
+const fills = (): Promise<string[]> => phone.evaluate("[...document.querySelectorAll('#strip span')].map((word) => `${word.textContent} ${/[\\d.]+%/.exec(getComputedStyle(word).backgroundImage) ?? ''}`)");
 
-test('the word that a swipe goes to fills from the side of the finger', async () => {
+test('a word has a shape only while a swipe goes to it, and a finger to the left changes nothing', async () => {
   await phone.tap(...'hwllo');
   await phone.until("document.querySelector('#strip .chosen')?.textContent === 'Hello →'");
-  assert.match(await fills(), /^none; linear-gradient\(to right, .* 0%, rgb\(11, 114, 133\) .*0%\); none$/);
+  const quiet = await fills();
+  assert.ok(quiet.every((word) => word.endsWith(' ')), quiet.join(', '));
   await phone.lean('g', [18, 0], async () => {
-    await phone.until("/42\\.\\d+%|57\\.\\d+%/.test(getComputedStyle(document.querySelector('#strip .chosen')).backgroundImage)");
+    await phone.until("document.querySelector('#strip .shape')?.textContent === 'Hello →'");
+    assert.match((await fills())[1], /^Hello → 57\.\d+%$/);
   });
-  await phone.lean('g', [-18, 0], async () => {
-    await phone.until("document.querySelector('#strip').textContent === '← Delete: Hwllo'");
-    assert.match(await fills(), /^linear-gradient\(to left/);
-  });
+  await phone.lean('g', [-18, 0], async () => assert.deepEqual(await fills(), quiet));
   assert.equal(await phone.text(), 'Hwllo');
 });
 

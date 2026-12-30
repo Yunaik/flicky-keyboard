@@ -226,7 +226,7 @@ struct Keyboard {
     .hitTestBehavior(HitTestMode.None)
   }
 
-  /** The text on its shape, which the moving finger fills from one end. */
+  /** The text on its shape, which the moving finger fills from the left. */
   @Builder
   placeView(place: Place) {
     Text(place.text)
@@ -236,12 +236,13 @@ struct Keyboard {
       .maxLines(1)
       .textOverflow({ overflow: TextOverflow.Ellipsis })
       .fontColor(place.ink)
-      .fontWeight(place.color.length > 0 ? FontWeight.Medium : FontWeight.Normal)
+      .fontWeight(place.isChosen ? FontWeight.Bold : FontWeight.Normal)
       .accessibilityText(place.label)
+      .accessibilityLevel(place.label.length > 0 ? 'auto' : 'no')
       .flexShrink(1)
       .padding({ left: place.color.length > 0 ? 13 : 2, right: place.color.length > 0 ? 13 : 2, top: 7, bottom: 7 })
       .borderRadius(18)
-      .linearGradient({ direction: place.fillsBack ? GradientDirection.Left : GradientDirection.Right, colors: this.fillOf(place) })
+      .linearGradient({ direction: GradientDirection.Right, colors: this.fillOf(place) })
   }
 
   /** The filled part ends with a hard edge. */
@@ -285,7 +286,7 @@ struct Keyboard {
                 runtime.controller?.tapBar(index);
               }
             })
-          }, (place: Place, index: number) => `${index} ${place.text} ${place.ink} ${place.color} ${place.share}`)
+          }, (place: Place, index: number) => `${index} ${place.text} ${place.ink} ${place.isChosen} ${place.color} ${place.share}`)
         }
         .justifyContent(FlexAlign.Center)
         .layoutWeight(1)

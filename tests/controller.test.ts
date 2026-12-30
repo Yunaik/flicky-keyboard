@@ -3,6 +3,7 @@ import { beforeEach, test } from 'node:test';
 import type { EmojiPanel, View } from '../entry/src/main/ets/engine/controller';
 import { Controller } from '../entry/src/main/ets/engine/controller';
 import { buildLexicon } from '../scripts/lexicon';
+import { orderOf } from '../entry/src/main/ets/engine/bar';
 import { centerOf } from '../entry/src/main/ets/engine/layout';
 import { EMOJI_GROUPS } from '../entry/src/main/ets/engine/emoji';
 import { changed } from '../entry/src/main/ets/engine/page';
@@ -1735,8 +1736,14 @@ function wordsOnPage(): string[] {
 }
 
 /** Taps the word in the bar that is in the text. */
+function tapWord(word: string): void {
+  const { words } = view.options;
+  assert.ok(words.includes(word), `no ${word} in ${words.join(' ')}`);
+  controller.tapBar(orderOf(view.options).indexOf(words.indexOf(word)));
+}
+
 function tapWritten(): void {
-  controller.tapBar(view.options.index);
+  tapWord(view.options.words[view.options.index]);
 }
 
 test('a tap on the own word in the bar adds it to the dictionary, and another tap forgets it', () => {
@@ -2413,25 +2420,21 @@ test('the first report of a screen draws the keys, a repeated one draws nothing'
 });
 
 /** What the bar says about a correction in the place of its word. */
-function namedCorrection(): string {
-  const label = view.options.words[view.options.index];
-  return label.includes(' ') ? label : '';
-}
-
+/** The text and the chosen word of the bar after each swipe. */
 function swipesSeen(...directions: number[]): [string, string][] {
   return directions.map((dy) => {
     swipe('g', 0, dy);
-    return [text, namedCorrection()];
+    return [text, view.options.words[view.options.index]];
   });
 }
 
 const UP = -40;
 const DOWN = 40;
 
-test('swipes right after a correction change the corrected word, and the bar names each change', () => {
+test('swipes right after a correction change the corrected word, and the bar marks the new word', () => {
   type('hwllo');
   assert.deepEqual(swipesSeen(DOWN, UP, UP, UP), [
-    ['Help ', 'Hwllo → Help'], ['Hello ', 'Hwllo → Hello'], ['Hwllo ', 'Back to Hwllo'], ['Hwllo ', ''],
+    ['Help ', 'Help'], ['Hello ', 'Hello'], ['Hwllo ', 'Hwllo'], ['Hwllo ', 'Hwllo'],
   ]);
 });
 
@@ -2439,7 +2442,7 @@ test('after a swiped full stop the bar shows the marks, and swipes change the ma
   type('hwllo');
   swipe('g', 30, 0);
   assert.deepEqual([text, view.options.words[0]], ['Hello. ', '.']);
-  assert.deepEqual(swipesSeen(DOWN, UP), [['Hello, ', ''], ['Hello. ', '']]);
+  assert.deepEqual(swipesSeen(DOWN, UP), [['Hello, ', ','], ['Hello. ', '.']]);
 });
 
 test('a swipe right after a revised word goes on with the punctuation', () => {
@@ -2452,7 +2455,7 @@ test('a swipe right after a revised word goes on with the punctuation', () => {
 
 test('swipes after a finished next word act on that word', () => {
   type('hwllo', 'wrold');
-  assert.deepEqual(swipesSeen(UP), [['Hello wrold ', 'Back to wrold']]);
+  assert.deepEqual(swipesSeen(UP), [['Hello wrold ', 'wrold']]);
 });
 
 test('undo takes back a revised word', () => {
@@ -2465,7 +2468,7 @@ test('undo takes back a revised word', () => {
 test('swipes with the next word begun act on that word', () => {
   type('hwllo');
   tap(...'wrold');
-  assert.deepEqual(swipesSeen(UP, DOWN), [['Hello wrold ', ''], ['Hello world ', 'wrold → world']]);
+  assert.deepEqual(swipesSeen(UP, DOWN), [['Hello wrold ', 'wrold'], ['Hello world ', 'world']]);
   assert.deepEqual(session.learnedWords(), []);
 });
 
@@ -2477,7 +2480,7 @@ test('a swipe left on the next word shows the suggestions of the corrected word,
   swipe('g', 0, DOWN);
   assert.equal(text, 'Help ');
   advance(1000);
-  controller.tapBar(0);
+  tapWord('Hwllo');
   assert.equal(text, 'Hwllo ');
 });
 
@@ -2496,24 +2499,22 @@ test('without its space the corrected word still changes, and after a line end t
   assert.equal(text, before);
 });
 
-test('the bar names a correction for a moment and then shows the other words', () => {
+test('the bar shows a correction and the other words at once', () => {
   type('hwllo');
-  assert.deepEqual([view.notice, view.options.words.slice(0, 2)], ['', ['Hwllo', 'Hwllo → Hello']]);
-  advance(1000);
   assert.deepEqual([view.notice, view.options.words.slice(0, 3)], ['', ['Hwllo', 'Hello', 'Help']]);
 });
 
-test('another word can be tapped while the bar names the correction', () => {
+test('another word can be tapped right after a correction', () => {
   type('hwllo');
   controller.tapBar(2);
-  assert.deepEqual([text, view.options.words[2]], ['Help ', 'Hwllo → Help']);
+  assert.deepEqual([text, view.options.words[view.options.index]], ['Help ', 'Help']);
 });
 
 test('a word picked in the bar can be swiped back', () => {
   type('hwllo');
   advance(1000);
   controller.tapBar(2);
-  assert.deepEqual([text, view.options.words[2]], ['Help ', 'Hwllo → Help']);
+  assert.deepEqual([text, view.options.words[view.options.index]], ['Help ', 'Help']);
   swipe('g', 0, UP);
   assert.equal(text, 'Hello ');
 });
@@ -2610,7 +2611,7 @@ test('a corrected word that is brought back can be added with a tap', () => {
   assert.deepEqual([text, view.options.words[view.options.index]], ['Hwllo ', 'Hwllo']);
   tapWritten();
   assert.deepEqual([text, view.notice, session.learnedWords()], ['Hwllo ', 'Added to dictionary: hwllo', ['hwllo']]);
-  controller.tapBar(1);
+  tapWord('Hello');
   assert.equal(text, 'Hello ');
   tap('r');
   assert.equal(view.options.words.includes('Hello'), false);
@@ -2707,7 +2708,7 @@ test('a tap on the bar below the settings writes the suggestion', () => {
   startOn(PHONE);
   controller.open('settings');
   tap(...'hwllo');
-  controller.tapBar(view.options.words.indexOf('Hello'));
+  tapWord('Hello');
   assert.deepEqual([text.trim(), view.page?.title], ['Hello', 'Settings']);
 });
 
@@ -2849,36 +2850,6 @@ test('without suggestions in the bar a correction is named in its place', () => 
   assert.equal(view.notice, '');
 });
 
-test('a message replaces the name of a correction, which does not come back', () => {
-  type('hwllo');
-  controller.say('newer');
-  controller.say('');
-  assert.equal(view.options.words[1], 'Hello');
-});
-
-test('a correction that is too long for its place takes the whole bar for a moment', () => {
-  width = 300;
-  controller.setScreen({ width, height: 640, halfFolded: false });
-  type('definately');
-  assert.equal(view.notice, 'Definately → Definitely');
-  advance(1000);
-  assert.deepEqual([view.notice, view.options.words[view.options.index]], ['', 'Definitely']);
-  controller.setScreen(UNFOLDED);
-  width = UNFOLDED.width;
-  swipe('g', 0, UP);
-  assert.deepEqual([view.notice, view.options.words[view.options.index]], ['', 'Back to Definately']);
-});
-
-test('the name of a correction leaves when the text behind it changes', () => {
-  type('hwllo');
-  session.sync('something wo');
-  controller.refresh();
-  assert.equal(view.options.words.includes('Hwllo → Hello'), false);
-  type('hwllo');
-  controller.pasted('abc', false);
-  assert.equal(view.options.words.some((word) => word.includes('→')), false);
-});
-
 for (const opener of ['action', 'layer']) test(`a full stop that is held while ${opener} opens the settings is not written`, () => {
   start({ ...defaultSettings(), periodKey: true, action: 'settings' });
   tap(...'the');
@@ -2959,7 +2930,7 @@ test('a message does not hide what the bar asks for or spells, and shows no more
 test('a tap on the bar comes after the letter whose finger is still down', () => {
   tap(...'hel');
   press(0, place('l'));
-  controller.tapBar(view.options.words.indexOf('Help'));
+  tapWord('Help');
   controller.up(0);
   assert.equal(text, 'Help ');
   start({ ...defaultSettings(), bar: 'shortcuts', shortcuts: { k: { kind: 'text', text: 'home' } } });
@@ -3000,17 +2971,17 @@ test('a tap on the own word teaches it only when the bar already showed it as wr
     start(defaultSettings());
     tap(...'zorg');
     next();
-    controller.tapBar(view.options.words.indexOf('Zorg'));
+    tapWord('Zorg');
     controller.up(0);
     assert.deepEqual([text, view.notice], ['Zorg ', ''], name);
     advance(100);
-    controller.tapBar(view.options.index);
+    tapWritten();
     assert.deepEqual([text, view.notice], ['Zorg ', 'Added to dictionary: zorg'], name);
   }
   start(defaultSettings());
   type('zorg');
   press(0, place('a'));
-  controller.tapBar(view.options.index);
+  tapWritten();
   controller.up(0);
   openDictionary();
   assert.deepEqual([text, wordsOnPage()], ['Zorg a', []]);
@@ -3024,7 +2995,7 @@ test('a tap on the written word teaches nothing when the finger before it swipes
   const [x, y] = place('g');
   press(0, [x, y]);
   controller.move(0, x, y - 40);
-  controller.tapBar(index);
+  tapWritten();
   controller.up(0);
   assert.equal(text, 'Hwllo ');
   openDictionary();
@@ -3044,15 +3015,14 @@ test('a tap on the bar ends a swipe that goes on deleting', () => {
 });
 
 test('a tap on the bar writes the word that is drawn there, or nothing, also before the next words are ready', () => {
-  for (const [index, word, written] of [[0, 'He', 'He '], [1, 'The', 'Hel']] as const) {
+  for (const [word, written] of [['He', 'He '], ['The', 'Hel']] as const) {
     start(defaultSettings());
     tap(...'he');
     const drawn = [...view.options.words];
     press(0, place('l'));
     controller.up(0);
     assert.deepEqual(view.options.words, drawn);
-    controller.tapBar(index);
-    assert.equal(drawn[index], word);
+    tapWord(word);
     assert.equal(text, written);
   }
 });

@@ -80,7 +80,7 @@ export class Recorder {
 
   /** Taps the word above the keys that stands in the text now. */
   tapWord(): void {
-    this.touched = this.view.options.index;
+    this.touched = this.view.bar.findIndex(({ isChosen }) => isChosen);
     this.keep();
     this.wait(TAP * 2);
     this.controller.tapBar(this.touched);
@@ -165,7 +165,9 @@ export class Recorder {
   private seen(): Frame {
     const { options, notice } = this.view;
     const [x, y] = this.finger === null ? [-1, -1] : this.finger;
-    return { at: this.time, text: this.text, x, y, words: options.words, chosen: options.index, touched: this.touched, notice, isUpper: this.isUpper(), panel: this.panel() };
+    const places = options.words.length > 0 && notice === '' ? this.view.bar : [];
+    const [words, chosen] = [places.map(({ label }) => label), places.findIndex(({ isChosen }) => isChosen)];
+    return { at: this.time, text: this.text, x, y, words, chosen, touched: this.touched, notice, isUpper: this.isUpper(), panel: this.panel() };
   }
 
   private keep(): void {

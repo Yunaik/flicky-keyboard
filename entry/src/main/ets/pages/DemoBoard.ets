@@ -78,8 +78,8 @@ export struct DemoBoard {
       } else {
         ForEach(this.frame.words.slice(0, SHOWN_WORDS), (word: string, index: number) => {
           Text(word).fontSize(15).maxLines(1).padding({ left: 12, right: 12, top: 4, bottom: 4 }).borderRadius(14)
-            .fontColor(index === this.frame.chosen ? $r('app.color.on_accent') : $r('app.color.ink'))
-            .backgroundColor(index === this.frame.chosen ? $r('app.color.accent') : Color.Transparent)
+            .fontColor($r('app.color.ink'))
+            .fontWeight(index === this.frame.chosen ? FontWeight.Bold : FontWeight.Normal)
             .border({ width: index === this.frame.touched ? 3 : 0, color: $r('app.color.ink') })
         }, (word: string, index: number) => `${index} ${word} ${this.frame.chosen} ${this.frame.touched}`)
       }
