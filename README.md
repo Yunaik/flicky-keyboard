@@ -2,7 +2,7 @@
 
 <p align="center">An open source keyboard for Android, iPhone and HarmonyOS that corrects rough typing with a swipe.</p>
 
-<p align="center"><img src="docs/banner.svg" width="100%" alt="Flicky Keyboard. Swipe to correct rough typing. A key for your own AI agent. Swipe left deletes a word, swipe right fixes the word."></p>
+<p align="center"><img src="docs/banner.svg" width="100%" alt="Flicky Keyboard. Swipe to correct rough typing. The bar shows which swipe writes which word. Swipe left deletes a word, swipe right fixes the word."></p>
 
 <p align="center">
   <a href="https://github.com/Yunaik/flicky-keyboard/actions/workflows/ci.yml"><img src="https://github.com/Yunaik/flicky-keyboard/actions/workflows/ci.yml/badge.svg" alt="Tests"></a>
@@ -98,6 +98,7 @@ These things stay in the app's storage on the phone:
 | The emoji you used last, at most 32 | Delete the app's data |
 | Your shortcuts, with their text | With no text before the cursor: hold `123`, New shortcut, tap the key |
 | Settings, such as the language you type in, and a copy of your background photo | Delete the app's data |
+| Whether a swipe has corrected a word yet, so that the bar stops explaining it | Delete the app's data |
 | On iPhone: the first and the last day you opened the app, the number of such days, and when and for which version it last asked for a rating | Delete the app |
 | On Android: when the app last asked for a rating, and for which version | Delete the app's data |
 
@@ -120,13 +121,15 @@ keyboard fetches words only after you allow full access.
   empty field and when you begin to write one. After you sent the same sentence three times, the keyboard asks whether to pin it. A phrase
   has at least two words with a space between them.
 - **It edits with swipes.** Right corrects, left deletes a word, and up or down changes the word. These gestures follow Fleksy.
+  The bar above the keys shows the arrow of the swipe beside each word, and the word fills while your finger moves.
 - **It has 32 languages and variants.** Korean, Thai, Lao, Khmer, Burmese, Tibetan and Mongolian have keys without correction.
 - **It fits foldables.** The keys split on a wide screen, and one-handed keys fit a large phone.
 
 In a simulation with taps spread by a quarter of a key, 98.8% of English words came out right with swipes. Nobody has measured
 this on a phone yet. [How correction works](docs/correction.md) has the method, all results and their limits.
 
-The ✦ key is reserved for your own AI agent. It is not connected yet; [this guide](docs/connect-your-ai.md) shows how to do it.
+The action button can be a ✦ key for your own AI agent. It is not connected yet, and the button is Enter until you choose another
+action: hold `123`, Action button. [This guide](docs/connect-your-ai.md) shows how to connect an agent.
 
 ### Foldables and flip phones
 
