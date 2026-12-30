@@ -29,6 +29,16 @@ test('a record without hasSwiped keeps every choice that its user can have made'
   for (const chosen of ['enter', 'emoji', 'undo', 'settings']) assert.equal(parseSettings(JSON.stringify({ ...JSON.parse(EARLIER) as object, action: chosen })).action, chosen);
 });
 
+/** What version 0.2.0 stored after a choice of icons, theme and key layout. */
+const VERSION_0_2_0 = `{"theme":"midnight","keyLayout":"pill","icons":"tone","scheme":"auto","hue":180,"photo":"","corrects":true,"capitalizes":true,"learnsWords":true,"readsPrevious":true,"suggestsNext":false,"swipeReach":0,"holdTime":1,"deleteSpeed":1,"clips":[],"letters":{"en":"qwerty"},"language":"en","hasChosenLanguage":true,"bottomRow":true,"barAction":true,"action":"agent","sound":true,"vibration":"light","numberRow":false,"periodKey":false,"holdsShortcut":false,"split":"auto","hand":"both","bar":"suggestions","touchZones":true,"learnsTouch":true,"touch":{"all":{"x":0,"y":0,"touches":0},"letters":{}},"size":2,"highlightsRow":true,"popUps":true,"skinTone":0,"lift":0,"shortcuts":{"a":{"kind":"action","action":"selectAll"},"x":{"kind":"action","action":"cut"},"c":{"kind":"action","action":"copy"},"v":{"kind":"action","action":"paste"},"z":{"kind":"undo"},"l":{"kind":"text","text":"😂"},"h":{"kind":"text","text":"❤️"}},"emojis":["😂","❤️","😊","👍","🙏","😍","😭","🎉","🔥","😅","👏","💪","🤔","😘","🙌","👋","✨","😎","🥰","👌","🙈","☕","🚀","✅"],"counts":{"letters":0,"words":0,"corrected":0,"deletedWords":0,"shortcuts":0,"emoji":0},"days":[],"ownPairs":[],"ownUses":[],"pinsPhrases":false,"phrases":["On my way"],"sentences":[]}`;
+
+test('a record of version 0.2.0 keeps its icons, theme, key layout and phrases', () => {
+  const read = parseSettings(VERSION_0_2_0);
+  assert.deepEqual(read, { ...JSON.parse(VERSION_0_2_0) as object, action: 'enter', hasSwiped: true });
+  assert.deepEqual([read.icons, read.theme, read.keyLayout, read.phrases], ['tone', 'midnight', 'pill', ['On my way']]);
+  assert.deepEqual(parseSettings(JSON.stringify(read)), read);
+});
+
 test('the agent stays the action button when it is chosen', () => {
   assert.equal(defaultSettings().action, 'enter');
   assert.equal(parseSettings(JSON.stringify({ ...defaultSettings(), action: 'agent' })).action, 'agent');
