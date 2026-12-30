@@ -69,7 +69,7 @@ export const NL: GuideTexts = {
     {
       title: 'Op de andere toetsen',
       lines: [
-        { sign: '⇧', title: 'Shift', body: 'Rechts: symbolen. Omhoog: volgende taal. Omlaag: volgend toetsenbord. Vasthouden: correctie aan of uit.' },
+        { sign: '⇧', title: 'Shift', body: 'Rechts: symbolen, nog eens voor meer. Omhoog: volgende taal. Omlaag: volgend toetsenbord. Vasthouden: correctie aan of uit.' },
         { sign: '⌫', title: 'Wissen', body: 'Links: emoji. Omhoog: nieuwe regel. Omlaag: toetsenbord verbergen. Vasthouden: je snelteksten zien.' },
         { sign: '123', title: 'Cijfers', body: 'Vasthouden: instellingen. Omhoog: geplakte teksten.' },
       ],

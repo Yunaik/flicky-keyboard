@@ -1,7 +1,7 @@
 import type { Direction } from '../entry/src/main/ets/engine/gesture';
 import type { Settings } from '../entry/src/main/ets/engine/settings';
 
-/** Keys are named by their label, or by their kind: shift, back, space, layer, action. */
+/** Keys are named by their label, or by their kind: shift, page, back, space, layer, action. */
 export type Step =
   | { do: 'type'; keys: string }
   | { do: 'tap'; key: string; nth?: number }
@@ -224,6 +224,13 @@ export const DEMOS: Demo[] = [
   {
     id: 'symbols', group: SIDES, title: 'Symbols', how: 'Swipe right on shift, or tap 123',
     steps: [swipe('shift', 'right'), type('24/7'), text('24/7'), tap('layer'), expect({ key: 'q' }), tap('layer'), expect({ key: '1' })],
+  },
+  {
+    id: 'more-symbols', group: SIDES, title: 'More symbols', how: 'Tap #+= beside the symbols, or swipe right on it',
+    steps: [
+      tap('layer'), tap('page'), type('[%]'), text('[%]'), tap('page'), expect({ key: '1' }),
+      swipe('page', 'right'), expect({ key: '{' }), swipe('page', 'right'), expect({ key: 'q' }),
+    ],
   },
   {
     id: 'language', group: SIDES, title: 'Next language', how: 'Swipe up on shift', settings: ENGLISH_AND_GERMAN,

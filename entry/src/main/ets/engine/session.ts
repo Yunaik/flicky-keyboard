@@ -83,7 +83,7 @@ const WHOLE_BOARD: Shape = {
 };
 
 const PUNCTUATION = ['.', ',', '?', '!', ':', ';'];
-const CLOSING = '.,?!:;)';
+const CLOSING = '.,?!:;)]}';
 /** Chinese marks for the ones on the keys. */
 const WIDE_MARKS: Partial<Record<string, string>> = {
   ',': '，', '.': '。', '?': '？', '!': '！', ':': '：', ';': '；', '(': '（', ')': '）',

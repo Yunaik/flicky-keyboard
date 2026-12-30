@@ -69,7 +69,7 @@ export const DE: GuideTexts = {
     {
       title: 'Auf den anderen Tasten',
       lines: [
-        { sign: '⇧', title: 'Umschalten', body: 'Rechts: Symbole. Oben: nächste Sprache. Unten: nächste Tastatur. Halten: Korrektur an oder aus.' },
+        { sign: '⇧', title: 'Umschalten', body: 'Rechts: Symbole, noch einmal für weitere. Oben: nächste Sprache. Unten: nächste Tastatur. Halten: Korrektur an oder aus.' },
         { sign: '⌫', title: 'Löschen', body: 'Links: Emojis. Oben: neue Zeile. Unten: Tastatur ausblenden. Halten: deine Kürzel sehen.' },
         { sign: '123', title: 'Zahlen', body: 'Halten: Einstellungen. Oben: eingefügte Texte.' },
       ],
