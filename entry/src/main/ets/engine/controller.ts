@@ -267,7 +267,7 @@ export class Controller {
   private isPeeking = false;
   private page: Page | null = null;
   /** The chosen tab of the pages that have tabs. */
-  private tabs: Partial<Record<Layer, number>> = {};
+  private tabs: Partial<Record<Layer, number>> & { settings: number } = { settings: 0 };
   private emoji: Omit<EmojiPanel, 'grid'> | null = null;
   /** The other letter of the held key, written when the finger lifts. */
   private heldLetter: string | null = null;
@@ -685,7 +685,7 @@ export class Controller {
 
   private settingsPage(): Page {
     const page = settingsPage(this.settings, this.session.learnedWords().length, this.host.now(), this.texts, this.host.openApp !== undefined);
-    return settingsTab(page, this.tabs.settings ?? 0, this.texts);
+    return settingsTab(page, this.tabs.settings, this.texts);
   }
 
   private stripHeight(): number {
@@ -929,18 +929,19 @@ export class Controller {
 
   /** The height of the page above the keys, or 0 when it covers them. */
   private pageHeight(): number {
-    return this.preview().page;
+    const preview = this.preview();
+    return preview === null ? 0 : preview.page;
   }
 
-  /** Shares the panel between a page of settings and the keys, whose rows get lower where the screen is short. */
-  private preview(): { page: number; keys: number } {
-    if (!PREVIEW_LAYERS.includes(this.layer)) return { page: 0, keys: 0 };
+  /** Shares the panel between a page of settings and the keys, whose rows get lower where the screen is short; null without room for both. */
+  private preview(): { page: number; keys: number } | null {
+    if (!PREVIEW_LAYERS.includes(this.layer)) return null;
     const letters = this.lettersHeight();
     const around = this.stripHeight() + liftHeight(this.settings, this.screen, letters) + NAVIGATION_SPACE;
     const room = Math.floor(this.screen.height * TALLEST_PANEL - around);
     const rows = letterRows(this.shape);
     const [lowest, highest] = [rows * LOWEST_PREVIEW_ROW, room - SHORTEST_PAGE];
-    if (highest < lowest) return { page: 0, keys: 0 };
+    if (highest < lowest) return null;
     // Every key height shrinks by the same factor, so that a change of it shows.
     const tallest = rows * tallestRow(this.settings, this.screen);
     const keys = Math.max(Math.min(lowest, letters), letters * Math.min(1, highest / tallest));
@@ -948,7 +949,8 @@ export class Controller {
   }
 
   private boardHeight(): number {
-    if (this.pageHeight() > 0) return this.preview().keys;
+    const preview = this.preview();
+    if (preview !== null) return preview.keys;
     const wanted = PANEL_HEIGHTS[this.layer];
     if (wanted !== undefined) {
       return Math.max(this.lettersHeight(), Math.min(wanted, this.screen.height * TALLEST_BOARD - this.stripHeight()));

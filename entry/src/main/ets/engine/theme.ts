@@ -1,6 +1,6 @@
 import type { GalleryGroupName, GalleryName, Shape } from './gallery';
 import { CRISP, GALLERY, GALLERY_GROUPS, PILL, ROUND, SOFT } from './gallery';
-import { contrast, mix, READABLE } from './tint';
+import { contrast, farEnd, isApart, mix, READABLE } from './tint';
 
 type ClassicName =
   | 'lagoon' | 'sunset' | 'flat' | 'keys' | 'glass' | 'black' | 'contrast' | 'mechanical' | 'cobalt' | 'chalkboard'
@@ -250,8 +250,7 @@ function withoutKeys(palette: Palette): Palette {
 function withKeys(palette: Palette): Palette {
   const { ink } = palette;
   const [nearInk, farFromInk] = byInk(palette);
-  const away = contrast(ink, '#000000') > contrast(ink, '#FFFFFF') ? '#000000' : '#FFFFFF';
-  const lifted = mix(farFromInk, away, KEY_LIFT);
+  const lifted = mix(farFromInk, farEnd(ink), KEY_LIFT);
   const key = contrast(lifted, farFromInk) >= VISIBLE ? lifted : mix(nearInk, ink, KEY_TINT);
   return { ...palette, band: '', key, special: key, agent: key };
 }
@@ -292,14 +291,13 @@ const WRITTEN_TINT = 0.12;
 
 /** The filled part moves away from the letters, or towards them where there is no room. */
 function spotOf(color: string, ink: string): Spot {
-  const away = contrast(ink, '#000000') > contrast(ink, '#FFFFFF') ? '#000000' : '#FFFFFF';
-  const fill = FILL_SHARES.map((share) => mix(color, away, share)).find((candidate) => contrast(candidate, color) >= LEAST_FILL);
-  return { color, ink, fill: fill ?? mix(color, ink, WRITTEN_TINT) };
+  const away = FILL_SHARES.map((share) => mix(color, farEnd(ink), share)).find((candidate) => isApart(candidate, color, LEAST_FILL));
+  return { color, ink, fill: away === undefined ? mix(color, ink, WRITTEN_TINT) : away };
 }
 
 /** next: the word that a swipe to the right writes, in the accent colour of the theme; written: the chosen word once it is in the text. */
 export function barColors({ board, ink, quiet, agent, agentInk }: Palette): { quiet: string; next: Spot; written: Spot } {
-  const shows = (color: string): boolean => board.every((back) => contrast(color, back) >= LEAST_SPOT);
+  const shows = (color: string): boolean => board.every((back) => isApart(color, back, LEAST_SPOT));
   const [color, letters] = agent === '' ? [agentInk, board[0]] : shows(agent) ? [agent, agentInk] : [agentInk, agent];
   return { quiet, next: spotOf(color, letters), written: spotOf(mix(board[0], ink, WRITTEN_TINT), ink) };
 }
@@ -322,13 +320,13 @@ const CHIP_TINT = 0.06;
 
 /** Takes the first colour that is readable on all of these. */
 function readableOn(backs: string[], ...colors: string[]): string {
-  const found = colors.find((color) => backs.every((back) => contrast(color, back) >= READABLE));
+  const found = colors.find((color) => backs.every((back) => isApart(color, back, READABLE)));
   if (found === undefined) throw new Error(`none of ${colors.join(' ')} is readable on ${backs.join(' and ')}`);
   return found;
 }
 
 export function sheetOf({ board: [ground], ink, quiet, agent, agentInk, specialInk }: Palette): Sheet {
-  const isDark = contrast(ink, '#000000') > contrast(ink, '#FFFFFF');
+  const isDark = farEnd(ink) === '#000000';
   const card = isDark ? mix(ground, '#FFFFFF', CARD_LIFT) : '#FFFFFF';
   const backs = [ground, card];
   const accent = readableOn(backs, ...[agent, agentInk, specialInk].filter((color) => color !== ''), ink);

@@ -113,8 +113,9 @@ function headingOf({ title, tabs }: Page, choose: Choose): HTMLElement {
 }
 
 function pageOf(page: Page, { done }: Labels, choose: Choose): HTMLElement[] {
-  const head = made('header', '', headingOf(page, choose), button('done', done, () => choose(page.back, 0), done));
-  return [head, made('div', 'scroll', ...page.sections.map((section) => sectionOf(section, choose)))];
+  const leave = button('done', done, () => choose(page.back, 0), done);
+  leave.dataset.row = done;
+  return [made('header', '', headingOf(page, choose), leave), made('div', 'scroll', ...page.sections.map((section) => sectionOf(section, choose)))];
 }
 
 /** Draws a page over the keys, and keeps the scroll position while the same page changes. */

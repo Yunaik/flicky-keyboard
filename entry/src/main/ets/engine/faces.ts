@@ -148,6 +148,7 @@ export function actionFace(palette: Palette, scene: Scene): Face {
 export function facesOf(layout: Layout, palette: Palette, scene: Scene): Face[] {
   return layout.keys.map((key) => {
     const label = LABELS[key.kind]?.(key, scene) ?? key.label;
-    return { label, icon: ICONS[key.kind]?.(scene, key) ?? '', size: sizeOf(key.kind, label), ...colorsOf(key, palette, scene) };
+    const draws = ICONS[key.kind];
+    return { label, icon: draws === undefined ? '' : draws(scene, key), size: sizeOf(key.kind, label), ...colorsOf(key, palette, scene) };
   });
 }

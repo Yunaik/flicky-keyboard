@@ -43,7 +43,7 @@ class GestureReader {
     this.stopSweeps();
     const mayPair = open.length === 1 && time - open[0].pressedAt < PAIR_MILLISECONDS;
     if (!mayPair) this.completeOpen();
-    const finger         = { start, pressedAt: time, state: 'waiting', direction: 'up', steps: 0, leant: 0, dx: 0, sweptTo: 0, leftmost: 0, isBack: false, isRepeating: false, pause: this.feel.firstPause, cancelTimer: () => {} };
+    const finger         = { start, pressedAt: time, state: 'waiting', direction: 'up', steps: 0, leant: 0, x: start.x, sweptTo: start.x, leftmost: start.x, isBack: false, isRepeating: false, pause: this.feel.firstPause, cancelTimer: () => {} };
     this.fingers.set(id, finger);
     this.emit({ type: 'press', at: start });
     this.startTimer(finger, 'hold');
@@ -53,7 +53,7 @@ class GestureReader {
     if (finger === undefined) return;
     const dx = point.x - finger.start.x;
     const dy = point.y - finger.start.y;
-    finger.dx = dx;
+    finger.x = point.x;
     if (finger.state === 'holding') this.drag(finger, Math.trunc(dx / DRAG_STEP));
     if (finger.state === 'sweeping') this.sweep(finger);
     if (finger.state !== 'waiting') return;
@@ -113,31 +113,31 @@ class GestureReader {
     this.emit({ type: 'swipe', at: finger.start, direction: finger.direction });
     if (finger.direction !== 'left' || !this.isDown(finger)) return;
     finger.state = 'sweeping';
-    finger.leftmost = finger.dx;
+    finger.leftmost = finger.x;
     this.keepSweeping(finger, SWEEP_WAIT * this.feel.holdMilliseconds);
   }
           turnSweep(finger        )       {
-    if (finger.isBack && finger.dx < finger.leftmost) {
+    if (finger.isBack && finger.x < finger.leftmost) {
       finger.isBack = false;
       finger.pause = this.feel.firstPause;
       this.keepSweeping(finger, SWEEP_WAIT * this.feel.holdMilliseconds);
     }
-    finger.leftmost = Math.min(finger.leftmost, finger.dx);
-    if (finger.isBack || finger.dx < finger.leftmost + SWEEP_TURN) return;
+    finger.leftmost = Math.min(finger.leftmost, finger.x);
+    if (finger.isBack || finger.x < finger.leftmost + SWEEP_TURN) return;
     finger.isBack = true;
     finger.sweptTo = finger.leftmost;
     finger.cancelTimer();
   }
           sweep(finger        )       {
     this.turnSweep(finger);
-    const steps = Math.trunc((finger.sweptTo - finger.dx) / SWEEP_STEP);
+    const steps = Math.trunc((finger.sweptTo - finger.x) / SWEEP_STEP);
     if (steps === 0 || (steps > 0 && !finger.isRepeating)) return;
     finger.sweptTo -= steps * SWEEP_STEP;
     finger.cancelTimer();
     this.emit({ type: 'sweep', at: finger.start, steps });
     if (steps < 0 || !this.isDown(finger)) return;
     finger.isBack = false;
-    finger.leftmost = finger.dx;
+    finger.leftmost = finger.x;
     this.sweepOnAfterPause(finger);
   }
           sweepOnAfterPause(finger        )       {
@@ -147,7 +147,7 @@ class GestureReader {
           keepSweeping(finger        , wait        )       {
     finger.cancelTimer = this.schedule(() => {
       finger.isRepeating = true;
-      finger.sweptTo = finger.dx;
+      finger.sweptTo = finger.x;
       this.emit({ type: 'sweep', at: finger.start, steps: 1 });
       if (this.isDown(finger)) this.sweepOnAfterPause(finger);
     }, wait);
@@ -707,7 +707,15 @@ function contrast(a        , b        )         {
   const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
   return (high + 0.05) / (low + 0.05);
 }
-return { READABLE, parts, mix, contrast };
+/** Whether two colours have at least this contrast. */
+function isApart(a        , b        , least        )          {
+  return contrast(a, b) >= least;
+}
+/** Black or white, whichever is farther from a colour. */
+function farEnd(color        )                        {
+  return isApart(color, '#000000', contrast(color, '#FFFFFF')) ? '#000000' : '#FFFFFF';
+}
+return { READABLE, parts, mix, contrast, isApart, farEnd };
 })();
 const part9 = (() => {
 const { contrast, mix, READABLE } = part8;
@@ -877,7 +885,7 @@ return { SOFT, ROUND, PILL, CRISP, GALLERY, GALLERY_GROUPS };
 })();
 const part10 = (() => {
 const { CRISP, GALLERY, GALLERY_GROUPS, PILL, ROUND, SOFT } = part9;
-const { contrast, mix, READABLE } = part8;
+const { contrast, farEnd, isApart, mix, READABLE } = part8;
 /** A picture behind the keys; "photo" is the user's own. */
 /** The shape of the keys: the theme's own, letters without key shapes, or one of the others in the theme's colours. */
 const SCHEME_NAMES           = ['auto', 'light', 'dark'];
@@ -1056,8 +1064,7 @@ function withoutKeys(palette         )          {
 function withKeys(palette         )          {
   const { ink } = palette;
   const [nearInk, farFromInk] = byInk(palette);
-  const away = contrast(ink, '#000000') > contrast(ink, '#FFFFFF') ? '#000000' : '#FFFFFF';
-  const lifted = mix(farFromInk, away, KEY_LIFT);
+  const lifted = mix(farFromInk, farEnd(ink), KEY_LIFT);
   const key = contrast(lifted, farFromInk) >= VISIBLE ? lifted : mix(nearInk, ink, KEY_TINT);
   return { ...palette, band: '', key, special: key, agent: key };
 }
@@ -1087,13 +1094,12 @@ const FILL_SHARES = [0.28, 0.6, 1];
 const WRITTEN_TINT = 0.12;
 /** The filled part moves away from the letters, or towards them where there is no room. */
 function spotOf(color        , ink        )       {
-  const away = contrast(ink, '#000000') > contrast(ink, '#FFFFFF') ? '#000000' : '#FFFFFF';
-  const fill = FILL_SHARES.map((share) => mix(color, away, share)).find((candidate) => contrast(candidate, color) >= LEAST_FILL);
-  return { color, ink, fill: fill ?? mix(color, ink, WRITTEN_TINT) };
+  const away = FILL_SHARES.map((share) => mix(color, farEnd(ink), share)).find((candidate) => isApart(candidate, color, LEAST_FILL));
+  return { color, ink, fill: away === undefined ? mix(color, ink, WRITTEN_TINT) : away };
 }
 /** next: the word that a swipe to the right writes, in the accent colour of the theme; written: the chosen word once it is in the text. */
 function barColors({ board, ink, quiet, agent, agentInk }         )                                               {
-  const shows = (color        )          => board.every((back) => contrast(color, back) >= LEAST_SPOT);
+  const shows = (color        )          => board.every((back) => isApart(color, back, LEAST_SPOT));
   const [color, letters] = agent === '' ? [agentInk, board[0]] : shows(agent) ? [agent, agentInk] : [agentInk, agent];
   return { quiet, next: spotOf(color, letters), written: spotOf(mix(board[0], ink, WRITTEN_TINT), ink) };
 }
@@ -1102,12 +1108,12 @@ const CARD_LIFT = 0.09;
 const CHIP_TINT = 0.06;
 /** Takes the first colour that is readable on all of these. */
 function readableOn(backs          , ...colors          )         {
-  const found = colors.find((color) => backs.every((back) => contrast(color, back) >= READABLE));
+  const found = colors.find((color) => backs.every((back) => isApart(color, back, READABLE)));
   if (found === undefined) throw new Error(`none of ${colors.join(' ')} is readable on ${backs.join(' and ')}`);
   return found;
 }
 function sheetOf({ board: [ground], ink, quiet, agent, agentInk, specialInk }         )        {
-  const isDark = contrast(ink, '#000000') > contrast(ink, '#FFFFFF');
+  const isDark = farEnd(ink) === '#000000';
   const card = isDark ? mix(ground, '#FFFFFF', CARD_LIFT) : '#FFFFFF';
   const backs = [ground, card];
   const accent = readableOn(backs, ...[agent, agentInk, specialInk].filter((color) => color !== ''), ink);
@@ -1465,7 +1471,8 @@ function actionFace(palette         , scene       )       {
 function facesOf(layout        , palette         , scene       )         {
   return layout.keys.map((key) => {
     const label = LABELS[key.kind]?.(key, scene) ?? key.label;
-    return { label, icon: ICONS[key.kind]?.(scene, key) ?? '', size: sizeOf(key.kind, label), ...colorsOf(key, palette, scene) };
+    const draws = ICONS[key.kind];
+    return { label, icon: draws === undefined ? '' : draws(scene, key), size: sizeOf(key.kind, label), ...colorsOf(key, palette, scene) };
   });
 }
 return { shorten, shortcutLabel, actionFace, facesOf };
@@ -3560,7 +3567,7 @@ class Controller {
           isPeeking = false;
           page              = null;
   /** The chosen tab of the pages that have tabs. */
-          tabs                                 = {};
+          tabs                                                        = { settings: 0 };
           emoji                                  = null;
   /** The other letter of the held key, written when the finger lifts. */
           heldLetter                = null;
@@ -3943,7 +3950,7 @@ class Controller {
   }
           settingsPage()       {
     const page = settingsPage(this.settings, this.session.learnedWords().length, this.host.now(), this.texts, this.host.openApp !== undefined);
-    return settingsTab(page, this.tabs.settings ?? 0, this.texts);
+    return settingsTab(page, this.tabs.settings, this.texts);
   }
           stripHeight()         {
     return stripHeight(this.settings, this.screen);
@@ -4152,24 +4159,26 @@ class Controller {
   }
   /** The height of the page above the keys, or 0 when it covers them. */
           pageHeight()         {
-    return this.preview().page;
+    const preview = this.preview();
+    return preview === null ? 0 : preview.page;
   }
-  /** Shares the panel between a page of settings and the keys, whose rows get lower where the screen is short. */
-          preview()                                 {
-    if (!PREVIEW_LAYERS.includes(this.layer)) return { page: 0, keys: 0 };
+  /** Shares the panel between a page of settings and the keys, whose rows get lower where the screen is short; null without room for both. */
+          preview()                                        {
+    if (!PREVIEW_LAYERS.includes(this.layer)) return null;
     const letters = this.lettersHeight();
     const around = this.stripHeight() + liftHeight(this.settings, this.screen, letters) + NAVIGATION_SPACE;
     const room = Math.floor(this.screen.height * TALLEST_PANEL - around);
     const rows = letterRows(this.shape);
     const [lowest, highest] = [rows * LOWEST_PREVIEW_ROW, room - SHORTEST_PAGE];
-    if (highest < lowest) return { page: 0, keys: 0 };
+    if (highest < lowest) return null;
     // Every key height shrinks by the same factor, so that a change of it shows.
     const tallest = rows * tallestRow(this.settings, this.screen);
     const keys = Math.max(Math.min(lowest, letters), letters * Math.min(1, highest / tallest));
     return { page: Math.min(this.layer === 'start' ? TALLEST_START_PAGE : TALLEST_PAGE, Math.max(SHORTEST_PAGE, Math.floor(room - keys))), keys };
   }
           boardHeight()         {
-    if (this.pageHeight() > 0) return this.preview().keys;
+    const preview = this.preview();
+    if (preview !== null) return preview.keys;
     const wanted = PANEL_HEIGHTS[this.layer];
     if (wanted !== undefined) {
       return Math.max(this.lettersHeight(), Math.min(wanted, this.screen.height * TALLEST_BOARD - this.stripHeight()));
