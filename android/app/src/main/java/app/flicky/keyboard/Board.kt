@@ -59,6 +59,28 @@ class Face(json: JSONObject) {
 
 data class Options(val words: List<String>, val index: Int)
 
+/** One place of the strip; `Place` in bar.ts describes the fields. */
+class Place(json: JSONObject) {
+    val text: String = json.getString("text")
+    /** What TalkBack says. */
+    val label: String = json.getString("label")
+    val icon: String = json.getString("icon")
+    val size = json.float("size")
+    val ink = checkNotNull(colourOf(json.getString("ink")))
+    val color = colourOf(json.getString("color"))
+    val share = json.float("share")
+    val fill = colourOf(json.getString("fill"))
+    val fillsBack = json.getBoolean("fillsBack")
+}
+
+/** The colours of the pages; `Sheet` in theme.ts describes the fields. */
+data class Sheet(val isDark: Boolean, val ground: Int, val card: Int, val ink: Int, val quiet: Int, val chip: Int, val accent: Int, val onAccent: Int)
+
+private fun sheetOf(json: JSONObject): Sheet {
+    val color = { name: String -> checkNotNull(colourOf(json.getString(name))) }
+    return Sheet(json.getBoolean("isDark"), color("ground"), color("card"), color("ink"), color("quiet"), color("chip"), color("accent"), color("onAccent"))
+}
+
 data class PopUp(val label: String, val left: Float, val top: Float, val width: Float, val height: Float)
 
 /** The button at the right end of the strip. */
@@ -96,6 +118,8 @@ class Board(json: JSONObject, previous: Board?) {
     val pressed = json.getInt("pressed")
     val options = json.getJSONObject("options").let { Options(it.getJSONArray("words").strings(), it.getInt("index")) }
     val notice: String = json.getString("notice")
+    val bar = json.getJSONArray("bar").objects().map(::Place)
+    val sheet = sheetOf(json.getJSONObject("sheet"))
     val popUp = json.part("popUp")?.let { PopUp(it.getString("label"), it.float("left"), it.float("top"), it.float("width"), it.float("height")) }
     val left = json.float("left")
     val right = json.float("right")
@@ -106,6 +130,8 @@ class Board(json: JSONObject, previous: Board?) {
     val action = json.part("action")?.let(::ActionButton)
     /** Covers the strip and the keys. */
     val page = json.part("page")?.let(::Page)
+    /** The height of the page when it stands above the strip, or 0. */
+    val pageHeight = json.float("pageHeight")
     val emoji = json.part("emoji")?.let(::emojiPanel)
     val search = json.part("search")?.let { Search(it.getString("text"), it.float("height")) }
 
@@ -152,15 +178,36 @@ class Page(json: JSONObject) {
         val value = json.getInt("value")
     }
 
+    /** A theme as a small picture of its keys. */
+    class Tile(json: JSONObject) {
+        val id: String = json.getString("id")
+        val title: String = json.getString("title")
+        val isChosen = json.getBoolean("isChosen")
+        val board = json.getJSONArray("board").strings().map { checkNotNull(colourOf(it)) }
+        val key = colourOf(json.getString("key"))
+        val special = colourOf(json.getString("special"))
+        val accent = checkNotNull(colourOf(json.getString("accent")))
+        val ink = checkNotNull(colourOf(json.getString("ink")))
+        val radius = json.float("radius")
+    }
+
+    class Tabs(json: JSONObject) {
+        val names = json.getJSONArray("names").strings()
+        val chosen = json.getInt("chosen")
+    }
+
     class Section(json: JSONObject) {
         val title: String = json.getString("title")
         val bars = json.getJSONArray("bars").objects().map(::Bar)
         val rows = json.getJSONArray("rows").objects().map(::Row)
+        val tiles = json.optJSONArray("tiles")?.objects()?.map(::Tile).orEmpty()
     }
 
     val title: String = json.getString("title")
     val back: String = json.getString("back")
     val sections = json.getJSONArray("sections").objects().map(::Section)
+    /** They stand in the place of the title. */
+    val tabs = json.part("tabs")?.let(::Tabs)
 }
 
 class EmojiGroup(json: JSONObject) {

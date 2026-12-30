@@ -93,7 +93,7 @@ class BoardView(context: Context, private val target: TouchTarget) : FrameLayout
         if (board.search != null && y < board.search.height) {
             target.tapSearch()
         } else if (y < board.stripHeight && x < wordsWidth) {
-            val words = if (board.notice.isEmpty()) board.options.words.size else 0
+            val words = if (board.notice.isEmpty()) board.bar.size else 0
             if (words > 0) target.tapBar((x / wordsWidth * words).toInt().coerceIn(0, words - 1))
         } else {
             lastFinger++
@@ -141,11 +141,15 @@ private abstract class Layer(context: Context) : View(context) {
     }
 
     /** The size of a word in the bar; the name of a correction may need smaller letters to fit. */
-    protected fun fittingSize(text: String, width: Float): Float {
-        letters.textSize = WORD_SIZE
+    protected fun fittingSize(text: String, size: Float, width: Float): Float {
+        val natural = widthOf(text, size)
+        return if (natural <= width) size else maxOf(10f, size * width / natural)
+    }
+
+    protected fun widthOf(text: String, size: Float): Float {
+        letters.textSize = size
         letters.typeface = MEDIUM
-        val natural = letters.measureText(text)
-        return if (natural <= width) WORD_SIZE else maxOf(10f, WORD_SIZE * width / natural)
+        return letters.measureText(text)
     }
 
     /** The label or icon of a key. */
@@ -225,7 +229,7 @@ private class OverlayView(context: Context, private val picture: (String) -> Pic
 
     override fun draw(canvas: Canvas, board: Board) {
         val palette = board.palette
-        drawStrip(canvas, board, palette.ink, palette.quiet)
+        drawStrip(canvas, board)
         board.action?.let { drawAction(canvas, it, board) }
         if (board.pressed >= 0 && palette.pressed != null) {
             val frame = board.frame(board.layout.keys[board.pressed], across)
@@ -262,21 +266,52 @@ private class OverlayView(context: Context, private val picture: (String) -> Pic
         drawText(canvas, "✕", 15f, quiet, RectF(frame.right - SIDE, frame.top, frame.right, frame.bottom), false)
     }
 
-    private fun drawStrip(canvas: Canvas, board: Board, ink: Int, quiet: Int) {
-        board.search?.let { drawField(canvas, it, board.labels.search, ink, quiet) }
+    private fun drawStrip(canvas: Canvas, board: Board) {
+        board.search?.let { drawField(canvas, it, board.labels.search, board.palette.ink, board.palette.quiet) }
         val strip = RectF(0f, board.search?.height ?: 0f, board.wordsWidth(across), board.stripHeight)
-        if (board.notice.isNotEmpty()) return drawText(canvas, board.notice, 14f, quiet, strip, false)
-        val width = strip.width() / maxOf(1, board.options.words.size)
-        board.options.words.forEachIndexed { index, word ->
-            val isChosen = index == board.options.index
-            val size = if (board.search == null) fittingSize(word, width) else EMOJI_SIZE
-            drawText(canvas, word, size, if (isChosen) ink else quiet, RectF(index * width, strip.top, (index + 1) * width, strip.bottom), isChosen)
+        val width = strip.width() / maxOf(1, board.bar.size)
+        board.bar.forEachIndexed { index, place -> drawPlace(canvas, place, RectF(index * width, strip.top, (index + 1) * width, strip.bottom)) }
+    }
+
+    /** The text without a shape, after its picture. */
+    private fun drawBare(canvas: Canvas, place: Place, frame: RectF) {
+        val lead = if (place.icon.isEmpty()) 0f else PLACE_ICON_SIZE + 5
+        val room = frame.width() - lead
+        val size = fittingSize(place.text, place.size, room)
+        val left = frame.centerX() - (lead + minOf(room, widthOf(place.text, size))) / 2
+        if (place.icon.isNotEmpty()) {
+            val top = frame.centerY() - PLACE_ICON_SIZE / 2
+            picture(place.icon).draw(canvas, RectF(left, top, left + PLACE_ICON_SIZE, top + PLACE_ICON_SIZE), place.ink)
         }
+        drawText(canvas, place.text, size, place.ink, RectF(left + lead, frame.top, 2 * frame.centerX() - left, frame.bottom), false)
+    }
+
+    /** The text on its shape, which the moving finger fills from one end. */
+    private fun drawPlace(canvas: Canvas, place: Place, frame: RectF) {
+        val color = place.color ?: return drawBare(canvas, place, frame)
+        val room = frame.width() - 2 * (SHAPE_PADDING + SHAPE_MARGIN)
+        val size = fittingSize(place.text, place.size, room)
+        val width = minOf(room, widthOf(place.text, size)) + 2 * SHAPE_PADDING
+        val height = minOf(SHAPE_HEIGHT, frame.height() - 4)
+        val shape = RectF(frame.centerX() - width / 2, frame.centerY() - height / 2, frame.centerX() + width / 2, frame.centerY() + height / 2)
+        fillRounded(canvas, shape, height / 2, color)
+        if (place.fill != null && place.share > 0) {
+            val part = width * place.share
+            val saved = canvas.save()
+            if (place.fillsBack) canvas.clipRect(shape.right - part, shape.top, shape.right, shape.bottom) else canvas.clipRect(shape.left, shape.top, shape.left + part, shape.bottom)
+            fillRounded(canvas, shape, height / 2, place.fill)
+            canvas.restoreToCount(saved)
+        }
+        // The measured width must not cut the last letter.
+        drawText(canvas, place.text, size, place.ink, RectF(shape.left + SHAPE_PADDING - 1, shape.top, shape.right - SHAPE_PADDING + 1, shape.bottom), true)
     }
 
     private companion object {
         const val ACTION_ICON_SIZE = 20f
-        const val EMOJI_SIZE = 30f
+        const val PLACE_ICON_SIZE = 18f
+        const val SHAPE_HEIGHT = 36f
+        const val SHAPE_PADDING = 13f
+        const val SHAPE_MARGIN = 2f
         const val FIELD_ALPHA = 41
         /** The free space at the ends of the search field; the right one has the cross. */
         const val SIDE = 34f

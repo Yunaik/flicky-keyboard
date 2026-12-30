@@ -9,6 +9,7 @@ import android.system.OsConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.HorizontalScrollView
 import android.widget.ListView
 import android.widget.TextView
@@ -67,6 +68,8 @@ class ViewsTest {
         layout(0, 0, width, height)
     }
 
+    private fun place(text: String) = JSONObject("""{"label":"$text","text":"$text","icon":"","size":16,"ink":"#111111","color":"#EEEEEE","share":0,"fill":"#CCCCCC","fillsBack":false}""")
+
     private fun viewOf(board: Board, width: Int): BoardView = BoardView(context, touches).also {
         it.board = board
         it.place(width, it.fullHeight)
@@ -88,7 +91,7 @@ class ViewsTest {
 
     private fun show(page: Page, choose: (String, Int) -> Unit): PageView {
         val labels = Labels(JSONObject("""{"done":"","search":"","forget":""}"""))
-        return PageView(context, page, labels, { name -> context.assets.open("$name.svg").use(::Picture) }, choose).also { it.settle() }
+        return PageView(context, page, boardOf {}.sheet, labels, { name -> context.assets.open("$name.svg").use(::Picture) }, choose).also { it.settle() }
     }
 
     @Test
@@ -164,7 +167,7 @@ class ViewsTest {
         val words = List(300) { (1..random.nextInt(11, 17)).map { random.nextInt('a'.code, 'z'.code + 1).toChar() }.joinToString("") }
         for (across in listOf(320, 360, 411)) {
             for (word in words) {
-                val board = boardOf { getJSONObject("options").getJSONArray("words").put(word).put("b").put("c") }
+                val board = boardOf { put("bar", JSONArray(listOf(word, "b", "c").map(::place))) }
                 val drawn = pictureOf(viewOf(board, Math.round(across * density))).second.texts
                 // Smaller letters than these are not readable, so a word that needs them ends with dots.
                 val isSmallest = drawn.values.any { it.size == 10f }
@@ -239,10 +242,49 @@ class ViewsTest {
         assertEquals(Color.WHITE, inkOf(true, ""))
     }
 
+    @Test
+    fun theFingerFillsAWordFromTheEndWhereItStarted() = onMain {
+        for (fillsBack in listOf(false, true)) {
+            val board = boardOf { put("bar", JSONArray(listOf(place("mmmmmmmm").put("share", 0.5).put("fill", "#FF0000").put("fillsBack", fillsBack)))) }
+            val (bitmap, _) = pictureOf(viewOf(board, Math.round(200 * density)))
+            val line = (0 until bitmap.width).filter { bitmap.getPixel(it, Math.round(6 * density)) == Color.RED }
+            assertTrue("$fillsBack $line", line.isNotEmpty() && line.all { if (fillsBack) it > bitmap.width / 2 - 2 else it < bitmap.width / 2 + 2 })
+        }
+    }
+
+    @Test
+    fun talkBackKnowsTheKeysAndTheWordsOfTheBarAndPressesThem() = onMain {
+        val pressed = mutableListOf<String>()
+        val layout = JSONObject("""{"columns":2,"rows":1,"keys":[{"kind":"letter","label":"q","x":0,"y":0,"w":1},{"kind":"back","label":"back","x":1,"y":0,"w":1}]}""")
+        val faces = JSONArray(listOf("Q", "Delete").map { JSONObject("""{"label":"$it","icon":"","size":16,"ink":"#111111","color":""}""") })
+        val board = boardOf { put("layout", layout).put("faces", faces).put("bar", JSONArray(listOf(place("Hello").put("text", "Hello →")))) }
+        val spoken = SpokenKeys(context, { pressed += it.label }, { pressed += "bar $it" })
+        spoken.show(board, 400)
+        val spots = List(spoken.childCount, spoken::getChildAt)
+        assertEquals(listOf("Hello", "Q", "Delete"), spots.map { "${it.contentDescription}" })
+        spots.forEach { it.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null) }
+        assertEquals(listOf("bar 0", "q", "back"), pressed)
+        spoken.show(boardOf { put("layout", layout).put("faces", faces).put("bar", JSONArray(listOf(place("world")))) }, 400)
+        assertEquals("world", "${spoken.getChildAt(0).contentDescription}")
+    }
+
+    @Test
+    fun aTapOnATabOrAThemeChoosesIt() = onMain {
+        val chosen = mutableListOf<String>()
+        val tile = """{"id":"theme teal","title":"Teal","isChosen":true,"board":["#FFFFFF","#EEEEEE"],"key":"","special":"#CCCCCC","accent":"#0B7285","ink":"#111111","radius":9}"""
+        val page = Page(JSONObject("""{"title":"Theme","back":"done","tabs":{"names":["Neutral","Accent"],"chosen":1},"sections":[{"title":"","bars":[],"rows":[],"tiles":[$tile]}]}"""))
+        val view = show(page) { row, option -> chosen += "$row $option" }
+        view.all<TextView>().first { it.text == "Neutral" }.performClick()
+        (view.all<TextView>().first { it.text == "Teal" }.parent as View).performClick()
+        assertEquals(listOf("tab 0", "theme teal 0"), chosen)
+        pictureOf(view)
+    }
+
     private companion object {
         const val BOARD = """{
             "palette":{"board":["#101010","#101010"],"backdrop":"","shade":0,"band":"","pressed":"#CCCCCC","ink":"#111111","quiet":"#555555","edge":"","gap":2,"radius":4,"depth":0},
-            "layout":{"columns":1,"rows":1,"keys":[]},"faces":[],"photo":"","pressed":-1,"options":{"words":[],"index":0},"notice":"",
+            "layout":{"columns":1,"rows":1,"keys":[]},"faces":[],"photo":"","pressed":-1,"options":{"words":[],"index":0},"notice":"","bar":[],"pageHeight":0,
+            "sheet":{"isDark":false,"ground":"#EEEEEE","card":"#FFFFFF","ink":"#111111","quiet":"#555555","chip":"#DDDDDD","accent":"#0B7285","onAccent":"#FFFFFF"},
             "left":0,"right":0,"stripHeight":40,"boardHeight":200,"lift":0,"bandRow":-1,
             "labels":{"done":"","search":"","forget":""}
         }"""
