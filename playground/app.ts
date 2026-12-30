@@ -151,14 +151,14 @@ function drawAction(view: View): void {
 }
 
 /** A word with the arrow of its swipe; the moving finger fills the shape behind it. */
-function placeOf({ text, icon, size, ink, isChosen, color, share, fill }: Place): HTMLElement {
+function placeOf({ text, icon, size, ink, isChosen, hasRoom, color, share, fill }: Place): HTMLElement {
   const [place, pill] = [element('div', ''), element('span', text)];
   if (icon !== '') pill.prepend(iconOf(icon));
   pill.style.cssText = `font-size:${size}px;color:${ink}`;
   pill.classList.toggle('chosen', isChosen);
+  pill.classList.toggle('roomy', hasRoom);
   if (color !== '') {
     const end = `calc(100% * ${share})`;
-    pill.classList.add('shape');
     pill.style.background = `linear-gradient(to right, ${fill} ${end}, ${color} ${end})`;
   }
   place.append(pill);

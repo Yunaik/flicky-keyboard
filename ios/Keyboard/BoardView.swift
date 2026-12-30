@@ -262,7 +262,7 @@ private final class OverlayView: UIView {
     /// The text without a shape, after its picture.
     private func drawBare(_ place: Board.Place, ink: CGColor, in frame: CGRect, _ context: CGContext) {
         let (side, gap) = place.icon.isEmpty ? (0.0, 0.0) : (Self.placeIconSize, 5.0)
-        let room = frame.width - side - gap
+        let room = frame.width - (place.hasRoom ? 2 * (Self.shapePadding + Self.shapeMargin) : side + gap)
         let size = fittingSize(place.text, place.size, in: room)
         let left = frame.midX - (side + gap + min(room, textWidth(place.text, size))) / 2
         if !place.icon.isEmpty {

@@ -149,6 +149,11 @@ export class GestureReader {
     this.fingers.clear();
   }
 
+  /** True while a finger that deleted a word is still down and may delete more. */
+  isSweeping(): boolean {
+    return [...this.fingers.values()].some(({ state }) => state === 'sweeping');
+  }
+
   /** Lets the fingers that are still down take effect, before something that was touched after them. */
   completeOpen(): void {
     this.stopSweeps();

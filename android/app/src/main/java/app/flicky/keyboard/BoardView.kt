@@ -276,7 +276,7 @@ private class OverlayView(context: Context, private val picture: (String) -> Pic
     /** The text without a shape, after its picture. */
     private fun drawBare(canvas: Canvas, place: Place, frame: RectF) {
         val lead = if (place.icon.isEmpty()) 0f else PLACE_ICON_SIZE + 5
-        val room = frame.width() - lead
+        val room = frame.width() - if (place.hasRoom) 2 * (SHAPE_PADDING + SHAPE_MARGIN) else lead
         val size = fittingSize(place.text, place.size, room)
         val left = frame.centerX() - (lead + minOf(room, widthOf(place.text, size))) / 2
         if (place.icon.isNotEmpty()) {

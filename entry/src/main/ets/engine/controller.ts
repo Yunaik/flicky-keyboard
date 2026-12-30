@@ -259,8 +259,6 @@ export class Controller {
   private drawnBar: Place[] = [];
   /** Stays in the bar from a deleted word until the words before the cursor are ranked again. */
   private heldBar: Place[] | null = null;
-  /** The finger that deleted a word is still down and may delete more. */
-  private isDeleting = false;
   /** The word that the last swipe up or down chose; the next one goes on from every key. */
   private cycled: Choice | null = null;
   /** Next words and phrases; they take the place of the options. */
@@ -790,7 +788,7 @@ export class Controller {
     if (this.spelling !== null || this.assigning !== null || this.mark !== null || this.emoji !== null) return;
     const use = this.barOptions().words.length > 0 ? this.drawnInBar(index) : this.toolAt(index);
     // The held bar shows words that are deleted already.
-    const isStale = this.isDeleting && this.showsWords();
+    const isStale = this.heldBar !== null && this.showsWords();
     this.gestures.completeOpen();
     this.writeHeldLetter();
     if (!isStale) use();
@@ -845,7 +843,7 @@ export class Controller {
       && labelsOf(offers).join('\n') === labelsOf(this.offers).join('\n');
     this.drawOptions(options);
     this.offers = offers;
-    const wasHeld = this.heldBar !== null && !this.isDeleting;
+    const wasHeld = this.heldBar !== null && !this.gestures.isSweeping();
     if (wasHeld) this.heldBar = null;
     if (!isSame || wasHeld) this.refresh();
   }
@@ -1101,7 +1099,6 @@ export class Controller {
 
   private onGesture(gesture: Gesture): void {
     this.lean = null;
-    if (gesture.type === 'press' || gesture.type === 'release') this.isDeleting = false;
     if (gesture.type === 'lean') this.leanTo(gesture.at, gesture.direction, gesture.share);
     else this.follow(gesture);
   }
@@ -1389,7 +1386,6 @@ export class Controller {
   }
 
   private deleteWord(): void {
-    this.isDeleting = true;
     this.heldBar ??= this.drawnBar;
     this.count('deletedWords');
     this.host.edit(this.session.deleteWord());

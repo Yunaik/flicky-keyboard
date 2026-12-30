@@ -240,7 +240,7 @@ struct Keyboard {
       .accessibilityText(place.label)
       .accessibilityLevel(place.label.length > 0 ? 'auto' : 'no')
       .flexShrink(1)
-      .padding({ left: place.color.length > 0 ? 13 : 2, right: place.color.length > 0 ? 13 : 2, top: 7, bottom: 7 })
+      .padding({ left: place.hasRoom ? 13 : 2, right: place.hasRoom ? 13 : 2, top: 7, bottom: 7 })
       .borderRadius(18)
       .linearGradient({ direction: GradientDirection.Right, colors: this.fillOf(place) })
   }

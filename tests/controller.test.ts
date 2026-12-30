@@ -1735,13 +1735,14 @@ function wordsOnPage(): string[] {
   return (view.page?.sections ?? []).flatMap(({ rows }) => rows).filter(({ kind }) => kind === 'word').map(({ title }) => title);
 }
 
-/** Taps the word in the bar that is in the text. */
+/** Taps a word where the bar shows it. */
 function tapWord(word: string): void {
   const { words } = view.options;
   assert.ok(words.includes(word), `no ${word} in ${words.join(' ')}`);
   controller.tapBar(orderOf(view.options).indexOf(words.indexOf(word)));
 }
 
+/** Taps the word in the bar that is in the text. */
 function tapWritten(): void {
   tapWord(view.options.words[view.options.index]);
 }
@@ -2419,7 +2420,6 @@ test('the first report of a screen draws the keys, a repeated one draws nothing'
   assert.equal(draws, 1);
 });
 
-/** What the bar says about a correction in the place of its word. */
 /** The text and the chosen word of the bar after each swipe. */
 function swipesSeen(...directions: number[]): [string, string][] {
   return directions.map((dy) => {

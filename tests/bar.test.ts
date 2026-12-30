@@ -174,6 +174,64 @@ test('the bar stays as it is while a swipe deletes words, and changes once when 
   }
 });
 
+test('the bar stays as it is when the finger of the last letter lifts while another one deletes', () => {
+  const phone = new Phone(PRACTISED);
+  phone.type('hello');
+  phone.swipe('g', 'right');
+  phone.type('hwll');
+  const { controller, bars, tick, bar } = phone.keyboard;
+  const { layout, boardHeight } = phone.keyboard.view();
+  const middle = (name: string): [number, number] => {
+    const key = layout.keys.find(({ label }) => label === name);
+    assert.ok(key);
+    const { x, y } = centerOf(key);
+    return [(x / layout.columns) * WIDTH, (y / layout.rows) * boardHeight];
+  };
+  controller.down(1, ...middle('o'), 0);
+  const [x, y] = middle('g');
+  controller.down(2, x, y, 200);
+  const before = phone.places();
+  bars.length = 0;
+  controller.move(2, x - 60, y);
+  tick();
+  controller.up(1);
+  for (let i = 0; i < 3; i++) tick();
+  assert.equal(changes([before, ...bars]).length, 1, changes([before, ...bars]).join(' then '));
+  controller.up(2);
+  bar();
+  assert.equal(changes([before, ...bars]).length, 2, changes([before, ...bars]).join(' then '));
+});
+
+test('a tap right after the lift writes nothing while the bar still shows the deleted words', () => {
+  const phone = new Phone(PRACTISED);
+  for (const word of ['hello', 'hello', 'hello', 'world']) { phone.type(word); phone.swipe('g', 'right'); }
+  phone.lean('g', 'left', 1);
+  phone.keyboard.tick();
+  phone.keyboard.controller.up(1);
+  assert.equal(phone.places()[1].label, 'world');
+  const left = phone.keyboard.text();
+  phone.keyboard.controller.tapBar(2);
+  assert.equal(phone.keyboard.text(), left);
+});
+
+test('a word that a swipe can fill has room for its shape before the shape appears', () => {
+  const phone = new Phone(PRACTISED);
+  phone.type('hwllo');
+  const [x, y] = phone.put('g');
+  for (const isWritten of [false, true]) {
+    const before = phone.places();
+    for (const [dx, dy] of [[20, 0], [0, -20], [0, 20]]) {
+      phone.keyboard.controller.move(1, x + dx, y + dy);
+      const at = phone.places().findIndex(({ color }) => color !== '');
+      if (at >= 0) assert.ok(before[at].hasRoom && phone.places()[at].hasRoom, `${isWritten} ${dx} ${dy}`);
+    }
+    phone.keyboard.controller.move(1, x + 60, y);
+    phone.lift();
+    phone.put('g');
+  }
+  assert.ok(phone.places()[1].hasRoom);
+});
+
 test('a finger that turns from the right to the left keeps no shape in the bar while it deletes', () => {
   const phone = new Phone(PRACTISED);
   phone.type('hwllo');

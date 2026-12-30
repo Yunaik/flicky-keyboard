@@ -21,6 +21,8 @@ export interface Place {
   ink: string;
   /** Has heavier letters. */
   isChosen: boolean;
+  /** The letters leave room for the shape, so that they keep their size when it appears. */
+  hasRoom: boolean;
   /** The shape behind the word, or an empty text. */
   color: string;
   /** The part that the moving finger has filled, from 0 to 1, and its colour. */
@@ -75,7 +77,7 @@ const EMOJI_SIZE = 28;
 const ARROWS: Record<Swipe, string> = { up: '↑', down: '↓', right: '→' };
 
 function plain(label: string, size: number, { quiet }: BarColors): Place {
-  return { text: label, label, name: label, icon: '', arrow: '', size, ink: quiet, isChosen: false, color: '', share: 0, fill: '' };
+  return { text: label, label, name: label, icon: '', arrow: '', size, ink: quiet, isChosen: false, hasRoom: false, color: '', share: 0, fill: '' };
 }
 
 /** An arrow to the right points away from its word, and the others lead to theirs. */
@@ -85,7 +87,7 @@ function withArrow(place: Place, arrow: Swipe | ''): Place {
 }
 
 function filled(place: Place, { ink, shape, fill }: BarColors, share: number): Place {
-  return { ...place, ink, color: shape, fill, share };
+  return { ...place, ink, hasRoom: true, color: shape, fill, share };
 }
 
 /** The swipe that writes the word at this distance from the chosen one. */
@@ -106,7 +108,7 @@ export function orderOf({ words, index }: Options): (number | null)[] {
 
 function wordOf(i: number, { options: { words, index }, isWritten, lean }: Bar, colors: BarColors): Place {
   const arrow = arrowOf(i - index, isWritten);
-  const place = withArrow(plain(words[i], WORD_SIZE, colors), arrow);
+  const place = { ...withArrow(plain(words[i], WORD_SIZE, colors), arrow), hasRoom: arrow !== '' || i === index };
   const shown = lean !== null && lean.direction === arrow ? filled(place, colors, lean.share) : place;
   return i === index ? { ...shown, ink: colors.ink, isChosen: true } : shown;
 }

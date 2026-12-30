@@ -88,6 +88,10 @@ class GestureReader {
     }
     this.fingers.clear();
   }
+  /** True while a finger that deleted a word is still down and may delete more. */
+  isSweeping()          {
+    return [...this.fingers.values()].some(({ state }) => state === 'sweeping');
+  }
   /** Lets the fingers that are still down take effect, before something that was touched after them. */
   completeOpen()       {
     this.stopSweeps();
@@ -1558,7 +1562,7 @@ const TEXT_SIZE = 14;
 const EMOJI_SIZE = 28;
 const ARROWS                        = { up: '↑', down: '↓', right: '→' };
 function plain(label        , size        , { quiet }           )        {
-  return { text: label, label, name: label, icon: '', arrow: '', size, ink: quiet, isChosen: false, color: '', share: 0, fill: '' };
+  return { text: label, label, name: label, icon: '', arrow: '', size, ink: quiet, isChosen: false, hasRoom: false, color: '', share: 0, fill: '' };
 }
 /** An arrow to the right points away from its word, and the others lead to theirs. */
 function withArrow(place       , arrow            )        {
@@ -1566,7 +1570,7 @@ function withArrow(place       , arrow            )        {
   return { ...place, arrow, text: arrow === 'right' ? `${place.label} ${ARROWS[arrow]}` : `${ARROWS[arrow]} ${place.label}` };
 }
 function filled(place       , { ink, shape, fill }           , share        )        {
-  return { ...place, ink, color: shape, fill, share };
+  return { ...place, ink, hasRoom: true, color: shape, fill, share };
 }
 /** The swipe that writes the word at this distance from the chosen one. */
 function arrowOf(distance        , isWritten         )             {
@@ -1584,7 +1588,7 @@ function orderOf({ words, index }         )                    {
 }
 function wordOf(i        , { options: { words, index }, isWritten, lean }     , colors           )        {
   const arrow = arrowOf(i - index, isWritten);
-  const place = withArrow(plain(words[i], WORD_SIZE, colors), arrow);
+  const place = { ...withArrow(plain(words[i], WORD_SIZE, colors), arrow), hasRoom: arrow !== '' || i === index };
   const shown = lean !== null && lean.direction === arrow ? filled(place, colors, lean.share) : place;
   return i === index ? { ...shown, ink: colors.ink, isChosen: true } : shown;
 }
@@ -3573,8 +3577,6 @@ class Controller {
           drawnBar          = [];
   /** Stays in the bar from a deleted word until the words before the cursor are ranked again. */
           heldBar                 = null;
-  /** The finger that deleted a word is still down and may delete more. */
-          isDeleting = false;
   /** The word that the last swipe up or down chose; the next one goes on from every key. */
           cycled                = null;
   /** Next words and phrases; they take the place of the options. */
@@ -4053,7 +4055,7 @@ class Controller {
     if (this.spelling !== null || this.assigning !== null || this.mark !== null || this.emoji !== null) return;
     const use = this.barOptions().words.length > 0 ? this.drawnInBar(index) : this.toolAt(index);
     // The held bar shows words that are deleted already.
-    const isStale = this.isDeleting && this.showsWords();
+    const isStale = this.heldBar !== null && this.showsWords();
     this.gestures.completeOpen();
     this.writeHeldLetter();
     if (!isStale) use();
@@ -4103,7 +4105,7 @@ class Controller {
       && labelsOf(offers).join('\n') === labelsOf(this.offers).join('\n');
     this.drawOptions(options);
     this.offers = offers;
-    const wasHeld = this.heldBar !== null && !this.isDeleting;
+    const wasHeld = this.heldBar !== null && !this.gestures.isSweeping();
     if (wasHeld) this.heldBar = null;
     if (!isSame || wasHeld) this.refresh();
   }
@@ -4320,7 +4322,6 @@ class Controller {
   }
           onGesture(gesture         )       {
     this.lean = null;
-    if (gesture.type === 'press' || gesture.type === 'release') this.isDeleting = false;
     if (gesture.type === 'lean') this.leanTo(gesture.at, gesture.direction, gesture.share);
     else this.follow(gesture);
   }
@@ -4578,7 +4579,6 @@ class Controller {
     }
   }
           deleteWord()       {
-    this.isDeleting = true;
     this.heldBar ??= this.drawnBar;
     this.count('deletedWords');
     this.host.edit(this.session.deleteWord());

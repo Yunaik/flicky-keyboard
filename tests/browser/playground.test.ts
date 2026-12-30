@@ -94,6 +94,19 @@ test('a long word gets smaller letters until it fits, and short words keep their
   assert.equal(Math.min(...await sizes()), 10);
 });
 
+test('a long word keeps the size of its letters when its shape appears', async () => {
+  const size = (): Promise<string> => phone.evaluate("document.querySelector('#strip .chosen').style.fontSize");
+  await phone.resize(320, 780);
+  await phone.tap(...'definately');
+  await phone.until("document.querySelector('#strip .chosen')?.textContent === 'Definitely →'");
+  const before = await size();
+  assert.ok(parseFloat(before) < 16, before);
+  await phone.lean('g', [18, 0], async () => {
+    await phone.until("document.querySelector('#strip span[style*=gradient]') !== null");
+    assert.equal(await size(), before);
+  });
+});
+
 test('the tools in the bar have pictures, and words have none', async () => {
   const seen = (): Promise<string> => phone.evaluate("[...document.querySelector('#strip').children].map((place) => `${place.textContent}: ${place.querySelectorAll('.icon').length}`).join(', ')");
   await phone.loadWith(JSON.stringify({ hasChosenLanguage: true, hasSwiped: true }));
@@ -112,7 +125,7 @@ test('a word has a shape only while a swipe goes to it, and a finger to the left
   const quiet = await fills();
   assert.ok(quiet.every((word) => word.endsWith(' ')), quiet.join(', '));
   await phone.lean('g', [18, 0], async () => {
-    await phone.until("document.querySelector('#strip .shape')?.textContent === 'Hello →'");
+    await phone.until("document.querySelector('#strip span[style*=gradient]')?.textContent === 'Hello →'");
     assert.match((await fills())[1], /^Hello → 57\.\d+%$/);
   });
   await phone.lean('g', [-18, 0], async () => assert.deepEqual(await fills(), quiet));
