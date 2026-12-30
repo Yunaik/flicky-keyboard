@@ -32,7 +32,7 @@ public struct Board: Equatable {
 
     /// One place of the strip; `Place` in bar.ts describes the fields.
     public struct Place: Decodable, Equatable {
-        public let text, label, icon, ink, color, fill: String
+        public let text, name, icon, ink, color, fill: String
         public let size, share: Double
         public let fillsBack: Bool
     }

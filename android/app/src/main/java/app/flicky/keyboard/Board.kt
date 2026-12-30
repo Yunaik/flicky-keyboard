@@ -64,8 +64,8 @@ data class Options(val words: List<String>, val index: Int)
 /** One place of the strip; `Place` in bar.ts describes the fields. */
 class Place(json: JSONObject) {
     val text: String = json.getString("text")
-    /** What TalkBack says. */
-    val label: String = json.getString("label")
+    /** What TalkBack says, or an empty text. */
+    val name: String = json.getString("name")
     val icon: String = json.getString("icon")
     val size = json.float("size")
     val ink = checkNotNull(colourOf(json.getString("ink")))

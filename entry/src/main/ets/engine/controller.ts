@@ -695,7 +695,7 @@ export class Controller {
   private barOf(options: Options): Bar {
     return {
       lean: this.lean, notice: this.shownNotice(options), options, isWritten: this.drawnWord !== null || !this.session.isWriting(),
-      hasArrows: this.showsSwipes(), isSearch: this.search !== null, lesson: this.lesson(), tools: this.tools(),
+      hasArrows: this.showsSwipes(), isSearch: this.search !== null, lesson: this.lesson(), tools: this.tools(), isPrivate: this.session.isPrivate(),
     };
   }
 

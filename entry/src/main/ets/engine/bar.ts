@@ -1,3 +1,4 @@
+import { nameOf } from './faces';
 import type { Direction } from './gesture';
 import type { Icon } from './icons';
 import type { Options } from './written';
@@ -8,6 +9,8 @@ export interface Place {
   /** The label with its arrow. */
   text: string;
   label: string;
+  /** What a screen reader says, or an empty text. */
+  name: string;
   /** Drawn before the text when it is not empty. */
   icon: Icon | '';
   /** The swipe that does what the label says, or an empty text. */
@@ -56,6 +59,7 @@ export interface Bar {
   /** Explains the first swipe, or an empty text. */
   lesson: string;
   tools: Tool[];
+  isPrivate: boolean;
 }
 
 const WORD_SIZE = 16;
@@ -65,7 +69,7 @@ const EMOJI_SIZE = 28;
 const ARROWS: Record<Direction, string> = { up: '↑', down: '↓', left: '←', right: '→' };
 
 function plain(label: string, size: number, { quiet }: BarColors): Place {
-  return { text: label, label, icon: '', arrow: '', size, ink: quiet, color: '', share: 0, fill: '', fillsBack: false };
+  return { text: label, label, name: label, icon: '', arrow: '', size, ink: quiet, color: '', share: 0, fill: '', fillsBack: false };
 }
 
 /** An arrow to the right points away from its word, and the others lead to theirs. */
@@ -101,10 +105,14 @@ function doing({ direction, share, label }: Lean, colors: BarColors): Place {
   return { ...filled(withArrow(plain(label, WORD_SIZE, colors), direction), colors.written, share), fillsBack: direction === 'left' };
 }
 
-export function placesOf(bar: Bar, colors: BarColors): Place[] {
+function shownIn(bar: Bar, colors: BarColors): Place[] {
   if (bar.lean !== null && bar.lean.label !== '') return [doing(bar.lean, colors)];
   if (bar.notice !== '') return [plain(bar.notice, TEXT_SIZE, colors)];
   if (bar.options.words.length > 0) return wordsOf(bar, colors);
   if (bar.lesson !== '') return [withArrow(plain(bar.lesson, TEXT_SIZE, colors), 'right')];
   return bar.tools.map(({ label, icon }) => ({ ...plain(label, TEXT_SIZE, colors), icon }));
+}
+
+export function placesOf(bar: Bar, colors: BarColors): Place[] {
+  return shownIn(bar, colors).map((place) => ({ ...place, name: nameOf(place.label, 'bar', bar.isPrivate) }));
 }

@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Place } from '../entry/src/main/ets/engine/bar';
+import type { Layer } from '../entry/src/main/ets/engine/controller';
 import type { Direction } from '../entry/src/main/ets/engine/gesture';
 import { centerOf } from '../entry/src/main/ets/engine/layout';
-import { PLAIN_FIELD } from '../entry/src/main/ets/engine/session';
+import { PLAIN_FIELD, TEXT_FIELD } from '../entry/src/main/ets/engine/session';
 import type { Settings } from '../entry/src/main/ets/engine/settings';
 import { defaultSettings } from '../entry/src/main/ets/engine/settings';
 import type { KeyLayout, Scheme } from '../entry/src/main/ets/engine/theme';
 import { barColors, HUE_STEP, KEY_LAYOUTS, paletteFor, paletteFromHue, THEME_NAMES } from '../entry/src/main/ets/engine/theme';
+import { EN } from '../entry/src/main/ets/engine/texts/en';
 import { contrast } from '../entry/src/main/ets/engine/tint';
 import { keyboard } from './smallKeyboard';
 
@@ -342,20 +344,63 @@ test('the first swipe is explained until the space bar corrected a word', () => 
   assert.equal(phone.keyboard.saved().hasSwiped, true);
 });
 
-test('a screen reader hears no letter, digit or symbol of a private field, and still the other keys', () => {
-  const phone = new Phone(PRACTISED);
-  const named = (): string[] => {
-    const { layout, faces } = phone.keyboard.view();
-    return layout.keys.filter((_, i) => faces[i].name !== '').map(({ kind }) => kind);
-  };
-  assert.equal(named().length, phone.keyboard.view().layout.keys.length);
-  phone.keyboard.session.start('', PLAIN_FIELD);
-  phone.keyboard.controller.open('letters');
-  assert.deepEqual(named().sort(), ['action', 'back', 'layer', 'shift', 'space']);
-  phone.put('layer');
-  phone.lift();
-  assert.deepEqual(named().sort(), ['action', 'back', 'layer', 'page', 'space']);
-  assert.ok(phone.keyboard.view().faces.some(({ label }) => label === '5'));
+const LAYERS: Layer[] = ['letters', 'symbols', 'moreSymbols', 'emoji', 'settings', 'themes', 'clips', 'words', 'phrases', 'statistics', 'languages', 'characters', 'start'];
+/** All that a screen reader may say about the keyboard in a private field. */
+const CONTROL_NAMES = new Set(['', 'shift', 'Delete', '123', 'ABC', '#+=', 'English', 'Enter', 'Paste', 'Done', 'Search emoji', ...EN.labels.emojiGroups]);
+const OWN_TEXTS: Settings = {
+  ...PRACTISED, periodKey: true, numberRow: true, clips: ['copied secret'], phrases: ['kept secret'], emojis: ['🍕'], shortcuts: { ...PRACTISED.shortcuts, p: { kind: 'text', text: 'own secret' } },
+};
+
+/** The names of the keys, of the action button in the bar and of the places in the bar. */
+function namesOf(phone: Phone): string[] {
+  const { faces, action, bar } = phone.keyboard.view();
+  return [...faces, ...(action === null ? [] : [action.face]), ...bar].map(({ name }) => name);
+}
+
+/** What a screen reader finds while the user goes through all that a field can show. */
+function namesEverywhere(settings: Settings, rules: typeof PLAIN_FIELD): Set<string> {
+  const phone = new Phone(settings);
+  const { controller, session } = phone.keyboard;
+  session.start('', rules);
+  const names = new Set<string>();
+  const look = (): void => namesOf(phone).forEach((name) => names.add(name));
+  for (const layer of LAYERS) {
+    controller.open(layer);
+    look();
+    for (const { kind, label } of phone.keyboard.view().layout.keys) {
+      for (const to of ['none', 'left', 'right', 'up', 'down'] as const) {
+        controller.open(layer);
+        const name = kind === 'letter' || kind === 'digit' || kind === 'extra' ? label : kind;
+        // A copied text that was held is gone.
+        if (!phone.keyboard.view().layout.keys.some((key) => key.kind === kind && key.label === label)) continue;
+        if (to === 'none') phone.put(name);
+        else phone.lean(name, to, 0.5);
+        look();
+        // A key that stays down does what it does when it is held.
+        phone.keyboard.tick();
+        look();
+        phone.lift();
+        look();
+      }
+    }
+  }
+  controller.open('letters');
+  controller.say('Something new');
+  look();
+  return names;
+}
+
+test('a screen reader hears only the names of controls in a private field, whatever it shows', () => {
+  for (const bar of ['suggestions', 'shortcuts', 'off'] as const) for (const bottomRow of [true, false]) {
+    const heard = namesEverywhere({ ...OWN_TEXTS, bar, bottomRow }, PLAIN_FIELD);
+    assert.deepEqual([...heard].filter((name) => !CONTROL_NAMES.has(name)), [], `${bar} ${bottomRow}`);
+    for (const name of ['shift', 'Delete', 'Enter', 'Paste', 'Search emoji']) assert.ok(heard.has(name), `${bar} ${bottomRow} ${name}`);
+  }
+});
+
+test('a screen reader hears the texts, marks and words of any other field', () => {
+  const heard = namesEverywhere(OWN_TEXTS, TEXT_FIELD);
+  for (const name of ['q', '5', '€', 'copied secret', '…', 'Something new', 'Emoji']) assert.ok(heard.has(name), name);
 });
 
 function assertReadable(palette: ReturnType<typeof paletteFor>, name: string): void {

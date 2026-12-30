@@ -67,12 +67,13 @@ final class BoardView: UIView {
         }
         let width = board.wordsWidth(bounds.width) / Double(max(1, board.bar.count))
         let group = board.emoji.map { "\($0.group)" }
+        let places = board.bar.enumerated().filter { !$0.element.name.isEmpty }
         let keys = zip(board.layout.keys, board.faces).filter { !$0.1.name.isEmpty }
         // The same elements stay, or VoiceOver would lose its place.
-        barElements = resized(barElements, to: board.bar.count)
+        barElements = resized(barElements, to: places.count)
         keyElements = resized(keyElements, to: keys.count)
-        for (index, (element, place)) in zip(barElements, board.bar).enumerated() {
-            element.show(place.label, .button, CGRect(x: Double(index) * width, y: 0, width: width, height: board.stripHeight))
+        for (element, (index, place)) in zip(barElements, places) {
+            element.show(place.name, .button, CGRect(x: Double(index) * width, y: 0, width: width, height: board.stripHeight))
         }
         for (element, (key, face)) in zip(keyElements, keys) {
             let traits: UIAccessibilityTraits = group == nil ? .keyboardKey : key.kind == "emojiGroup" && key.label == group ? [.button, .selected] : .button

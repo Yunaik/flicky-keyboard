@@ -55,7 +55,7 @@ class SpokenKeys(context: Context, private val press: (Key) -> Unit, private val
         }
         barPlaces = nextBar
         keyPlaces = nextKeys
-        bar.zip(board.bar) { spot, place -> spot.show(place.label) }
+        bar.zip(board.bar) { spot, place -> spot.show(place.name) }
         keys.zip(board.faces) { spot, face -> spot.show(face.name) }
         keys.zip(board.layout.keys) { spot, key -> spot.isSelected = key.kind == "emojiGroup" && key.label == "${board.emoji?.group}" }
     }

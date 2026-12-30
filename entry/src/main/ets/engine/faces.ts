@@ -48,11 +48,16 @@ export interface Scene {
 const SHORTCUT_LABEL_LENGTH = 4;
 const CLIP_LABEL_LENGTH = 20;
 const SPECIAL: KeyKind[] = ['shift', 'page', 'back', 'layer', 'emojiGroup', 'search'];
-/** The keys that write what they show. */
-const SECRET: KeyKind[] = ['letter', 'digit', 'extra', 'period', 'character'];
+/** The keys whose names say nothing about a text. */
+const CONTROLS: (KeyKind | 'bar')[] = ['shift', 'page', 'back', 'layer', 'space', 'action', 'setting', 'paste', 'emojiGroup', 'search'];
 const PANEL_KINDS: KeyKind[] = ['setting', 'clip', 'paste', 'character'];
 /** How much of the letter colour fills a box in themes without key shapes. */
 const BOX_FILL = 0.1;
+
+/** What a screen reader says about a key or a place of the bar; a private field leaves only the controls. */
+export function nameOf(label: string, kind: KeyKind | 'bar', isPrivate: boolean): string {
+  return isPrivate && !CONTROLS.includes(kind) ? '' : label;
+}
 
 /** A text on one line, cut after so many characters. */
 export function shorten(text: string, length: number): string {
@@ -154,7 +159,6 @@ export function facesOf(layout: Layout, palette: Palette, scene: Scene): Face[] 
   return layout.keys.map((key) => {
     const label = LABELS[key.kind]?.(key, scene) ?? key.label;
     const draws = ICONS[key.kind];
-    const name = scene.isPrivate && SECRET.includes(key.kind) ? '' : label;
-    return { label, name, icon: draws === undefined ? '' : draws(scene, key), size: sizeOf(key.kind, label), ...colorsOf(key, palette, scene) };
+    return { label, name: nameOf(label, key.kind, scene.isPrivate), icon: draws === undefined ? '' : draws(scene, key), size: sizeOf(key.kind, label), ...colorsOf(key, palette, scene) };
   });
 }

@@ -69,7 +69,7 @@ class ViewsTest {
         layout(0, 0, width, height)
     }
 
-    private fun place(text: String) = JSONObject("""{"label":"$text","text":"$text","icon":"","size":16,"ink":"#111111","color":"#EEEEEE","share":0,"fill":"#CCCCCC","fillsBack":false}""")
+    private fun place(text: String) = JSONObject("""{"name":"$text","text":"$text","icon":"","size":16,"ink":"#111111","color":"#EEEEEE","share":0,"fill":"#CCCCCC","fillsBack":false}""")
 
     private fun viewOf(board: Board, width: Int): BoardView = BoardView(context, touches).also {
         it.board = board

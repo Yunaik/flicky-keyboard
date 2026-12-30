@@ -1381,11 +1381,15 @@ const { parts } = part8;
 const SHORTCUT_LABEL_LENGTH = 4;
 const CLIP_LABEL_LENGTH = 20;
 const SPECIAL            = ['shift', 'page', 'back', 'layer', 'emojiGroup', 'search'];
-/** The keys that write what they show. */
-const SECRET            = ['letter', 'digit', 'extra', 'period', 'character'];
+/** The keys whose names say nothing about a text. */
+const CONTROLS                      = ['shift', 'page', 'back', 'layer', 'space', 'action', 'setting', 'paste', 'emojiGroup', 'search'];
 const PANEL_KINDS            = ['setting', 'clip', 'paste', 'character'];
 /** How much of the letter colour fills a box in themes without key shapes. */
 const BOX_FILL = 0.1;
+/** What a screen reader says about a key or a place of the bar; a private field leaves only the controls. */
+function nameOf(label        , kind                 , isPrivate         )         {
+  return isPrivate && !CONTROLS.includes(kind) ? '' : label;
+}
 /** A text on one line, cut after so many characters. */
 function shorten(text        , length        )         {
   const letters = graphemes(text.replace(/\s+/g, ' '));
@@ -1475,11 +1479,10 @@ function facesOf(layout        , palette         , scene       )         {
   return layout.keys.map((key) => {
     const label = LABELS[key.kind]?.(key, scene) ?? key.label;
     const draws = ICONS[key.kind];
-    const name = scene.isPrivate && SECRET.includes(key.kind) ? '' : label;
-    return { label, name, icon: draws === undefined ? '' : draws(scene, key), size: sizeOf(key.kind, label), ...colorsOf(key, palette, scene) };
+    return { label, name: nameOf(label, key.kind, scene.isPrivate), icon: draws === undefined ? '' : draws(scene, key), size: sizeOf(key.kind, label), ...colorsOf(key, palette, scene) };
   });
 }
-return { shorten, shortcutLabel, actionFace, facesOf };
+return { nameOf, shorten, shortcutLabel, actionFace, facesOf };
 })();
 const part13 = (() => {
 /** Written by npm run words. */
@@ -1551,6 +1554,7 @@ function megabytes(downloads            )         {
 return { isBundled, storedName, downloadsOf, megabytes };
 })();
 const part15 = (() => {
+const { nameOf } = part12;
 /** One place of the bar above the keys; the places share its width. */
 /** Where a finger moves before it lifts or swipes. */
 /** The colours of the words; `barColors` in theme.ts makes them. */
@@ -1561,7 +1565,7 @@ const TEXT_SIZE = 14;
 const EMOJI_SIZE = 28;
 const ARROWS                            = { up: '↑', down: '↓', left: '←', right: '→' };
 function plain(label        , size        , { quiet }           )        {
-  return { text: label, label, icon: '', arrow: '', size, ink: quiet, color: '', share: 0, fill: '', fillsBack: false };
+  return { text: label, label, name: label, icon: '', arrow: '', size, ink: quiet, color: '', share: 0, fill: '', fillsBack: false };
 }
 /** An arrow to the right points away from its word, and the others lead to theirs. */
 function withArrow(place       , arrow                )        {
@@ -1591,12 +1595,15 @@ function wordsOf({ options: { words, index }, isWritten, hasArrows, isSearch, le
 function doing({ direction, share, label }      , colors           )        {
   return { ...filled(withArrow(plain(label, WORD_SIZE, colors), direction), colors.written, share), fillsBack: direction === 'left' };
 }
-function placesOf(bar     , colors           )          {
+function shownIn(bar     , colors           )          {
   if (bar.lean !== null && bar.lean.label !== '') return [doing(bar.lean, colors)];
   if (bar.notice !== '') return [plain(bar.notice, TEXT_SIZE, colors)];
   if (bar.options.words.length > 0) return wordsOf(bar, colors);
   if (bar.lesson !== '') return [withArrow(plain(bar.lesson, TEXT_SIZE, colors), 'right')];
   return bar.tools.map(({ label, icon }) => ({ ...plain(label, TEXT_SIZE, colors), icon }));
+}
+function placesOf(bar     , colors           )          {
+  return shownIn(bar, colors).map((place) => ({ ...place, name: nameOf(place.label, 'bar', bar.isPrivate) }));
 }
 return { placesOf };
 })();
@@ -3962,7 +3969,7 @@ class Controller {
           barOf(options         )      {
     return {
       lean: this.lean, notice: this.shownNotice(options), options, isWritten: this.drawnWord !== null || !this.session.isWriting(),
-      hasArrows: this.showsSwipes(), isSearch: this.search !== null, lesson: this.lesson(), tools: this.tools(),
+      hasArrows: this.showsSwipes(), isSearch: this.search !== null, lesson: this.lesson(), tools: this.tools(), isPrivate: this.session.isPrivate(),
     };
   }
   /** True while the bar has nothing to say about a word. */
