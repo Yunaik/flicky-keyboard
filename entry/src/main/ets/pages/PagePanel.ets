@@ -55,6 +55,7 @@ export struct PagePanel {
   private shown: string = '';
   private readonly lines: Lines<Line> = new Lines();
   private readonly scroller: Scroller = new Scroller();
+  private readonly tabScroller: Scroller = new Scroller();
 
   aboutToAppear(): void {
     this.pageChanged();
@@ -74,6 +75,14 @@ export struct PagePanel {
     if (shown !== this.shown) {
       this.shown = shown;
       this.scroller.scrollToIndex(0);
+      this.showChosenTab();
+    }
+  }
+
+  private showChosenTab(): void {
+    const chosen = this.page?.tabs?.chosen;
+    if (chosen !== undefined) {
+      this.tabScroller.scrollToIndex(chosen, false, ScrollAlign.CENTER);
     }
   }
 
@@ -125,9 +134,9 @@ export struct PagePanel {
   /** The parts of the page stand in the place of its title. */
   @Builder
   tabs() {
-    Scroll() {
-      Row({ space: 4 }) {
-        ForEach(this.page?.tabs?.names ?? [], (name: string, index: number) => {
+    List({ space: 4, scroller: this.tabScroller }) {
+      ForEach(this.page?.tabs?.names ?? [], (name: string, index: number) => {
+        ListItem() {
           Text(name)
             .fontSize(15)
             .fontColor(index === this.page?.tabs?.chosen ? this.sheet.ink : this.sheet.quiet)
@@ -135,14 +144,16 @@ export struct PagePanel {
             .borderRadius(19)
             .backgroundColor(index === this.page?.tabs?.chosen ? this.sheet.chip : Color.Transparent)
             .onClick(() => this.choose(CHOOSE_TAB, index))
-        }, (name: string, index: number) => `${name} ${index === this.page?.tabs?.chosen} ${this.sheet.ground}`)
-      }
-      .padding({ left: 12, right: 12 })
+        }
+      }, (name: string, index: number) => `${name} ${index === this.page?.tabs?.chosen} ${this.sheet.ground}`)
     }
-    .scrollable(ScrollDirection.Horizontal)
+    .listDirection(Axis.Horizontal)
+    .alignListItem(ListItemAlign.Center)
     .scrollBar(BarState.Off)
-    .align(Alignment.Start)
+    .padding({ left: 12, right: 12 })
+    .height('100%')
     .layoutWeight(1)
+    .onAppear(() => this.showChosenTab())
   }
 
   @Builder
