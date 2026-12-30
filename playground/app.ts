@@ -191,7 +191,7 @@ function draw(view: View): void {
   const { columns, rows, keys } = view.layout;
   const unit = (keyboardWidth() - view.left - view.right) / columns;
   const row = view.boardHeight / rows;
-  const faces = JSON.stringify([view.faces, unit, row, view.left, view.lift, view.bandRow, view.palette, view.photo, view.page !== null]);
+  const faces = JSON.stringify([view.faces, unit, row, view.left, view.lift, view.bandRow, view.palette, view.photo]);
   if (faces !== drawn) {
     drawn = faces;
     drawBoard(view, unit, row);

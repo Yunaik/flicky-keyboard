@@ -84,6 +84,15 @@ test('the bar shows the swipe of each word, and the word of the last swipe is ma
   await phone.until("document.querySelector('#strip .chosen')?.textContent === 'Hwllo'");
 });
 
+test('the tools in the bar have pictures, and words have none', async () => {
+  const seen = (): Promise<string> => phone.evaluate("[...document.querySelector('#strip').children].map((place) => `${place.textContent}: ${place.querySelectorAll('.icon').length}`).join(', ')");
+  await phone.loadWith(JSON.stringify({ hasChosenLanguage: true, hasSwiped: true }));
+  assert.equal(await seen(), 'Emoji: 1, Undo: 1, Paste: 1, Settings: 1');
+  await phone.tap(...'hwllo');
+  await phone.until("document.querySelector('#strip .chosen') !== null");
+  assert.match(await seen(), /^↑ Hwllo: 0, Hello →: 0/);
+});
+
 /** The computed colours of the shapes behind the words of the bar. */
 const fills = (): Promise<string> => phone.evaluate("[...document.querySelectorAll('#strip span')].map((word) => getComputedStyle(word).backgroundImage).join('; ')");
 
