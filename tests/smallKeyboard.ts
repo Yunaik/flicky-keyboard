@@ -24,6 +24,7 @@ export function keyboard(settings: Settings): { bar: () => View['options']; cont
   );
   session.start('', TEXT_FIELD);
   const nothing = (): void => {};
+  const bars: View['bar'][] = [];
   const controller: Controller = new Controller(
     session,
     {
@@ -31,7 +32,7 @@ export function keyboard(settings: Settings): { bar: () => View['options']; cont
       act: nothing, moveCursor: nothing, enter: nothing, hide: nothing, switchKeyboard: nothing, choosePhoto: nothing, fetchWords: nothing, paste: nothing,
       vibrate: nothing, click: nothing, save: (next) => { saved = next; }, now: () => new Date(2026, 11, 8),
     },
-    EN, settings, (run) => { timers.push(run); return () => { timers = timers.filter((other) => other !== run); }; }, (next) => { view = next; },
+    EN, settings, (run) => { timers.push(run); return () => { timers = timers.filter((other) => other !== run); }; }, (next) => { view = next; bars.push(next.bar); },
   );
   controller.setScreen({ width: 360, height: 780, halfFolded: false });
   controller.open('letters');
@@ -41,5 +42,5 @@ export function keyboard(settings: Settings): { bar: () => View['options']; cont
     return (view as unknown as View).options;
   };
   const drawn = (): View => view as unknown as View;
-  return { bar, controller, session, text: () => text, saved: () => saved, page: () => drawn().page, notice: () => drawn().notice, view: drawn, tick };
+  return { bar, controller, session, text: () => text, saved: () => saved, page: () => drawn().page, notice: () => drawn().notice, view: drawn, bars, tick };
 }

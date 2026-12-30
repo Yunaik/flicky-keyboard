@@ -140,7 +140,7 @@ private abstract class Layer(context: Context) : View(context) {
         canvas.drawText(shown, 0, shown.length, frame.centerX(), line, letters)
     }
 
-    /** The size of a word in the bar; the name of a correction may need smaller letters to fit. */
+    /** The size of a word in the bar; a long word may need smaller letters to fit. */
     protected fun fittingSize(text: String, size: Float, width: Float): Float {
         val natural = widthOf(text, size)
         return if (natural <= width) size else maxOf(10f, size * width / natural)
@@ -276,17 +276,17 @@ private class OverlayView(context: Context, private val picture: (String) -> Pic
     /** The text without a shape, after its picture. */
     private fun drawBare(canvas: Canvas, place: Place, frame: RectF) {
         val lead = if (place.icon.isEmpty()) 0f else PLACE_ICON_SIZE + 5
-        val room = frame.width() - lead
+        val room = frame.width() - if (place.hasRoom) 2 * (SHAPE_PADDING + SHAPE_MARGIN) else lead
         val size = fittingSize(place.text, place.size, room)
         val left = frame.centerX() - (lead + minOf(room, widthOf(place.text, size))) / 2
         if (place.icon.isNotEmpty()) {
             val top = frame.centerY() - PLACE_ICON_SIZE / 2
             picture(place.icon).draw(canvas, RectF(left, top, left + PLACE_ICON_SIZE, top + PLACE_ICON_SIZE), place.ink)
         }
-        drawText(canvas, place.text, size, place.ink, RectF(left + lead, frame.top, 2 * frame.centerX() - left, frame.bottom), false)
+        drawText(canvas, place.text, size, place.ink, RectF(left + lead, frame.top, 2 * frame.centerX() - left, frame.bottom), place.isChosen)
     }
 
-    /** The text on its shape, which the moving finger fills from one end. */
+    /** The text on its shape, which the moving finger fills from the left. */
     private fun drawPlace(canvas: Canvas, place: Place, frame: RectF) {
         val color = place.color ?: return drawBare(canvas, place, frame)
         val room = frame.width() - 2 * (SHAPE_PADDING + SHAPE_MARGIN)
@@ -298,12 +298,12 @@ private class OverlayView(context: Context, private val picture: (String) -> Pic
         if (place.fill != null && place.share > 0) {
             val part = width * place.share
             val saved = canvas.save()
-            if (place.fillsBack) canvas.clipRect(shape.right - part, shape.top, shape.right, shape.bottom) else canvas.clipRect(shape.left, shape.top, shape.left + part, shape.bottom)
+            canvas.clipRect(shape.left, shape.top, shape.left + part, shape.bottom)
             fillRounded(canvas, shape, height / 2, place.fill)
             canvas.restoreToCount(saved)
         }
         // The measured width must not cut the last letter.
-        drawText(canvas, place.text, size, place.ink, RectF(shape.left + SHAPE_PADDING - 1, shape.top, shape.right - SHAPE_PADDING + 1, shape.bottom), true)
+        drawText(canvas, place.text, size, place.ink, RectF(shape.left + SHAPE_PADDING - 1, shape.top, shape.right - SHAPE_PADDING + 1, shape.bottom), place.isChosen)
     }
 
     private companion object {

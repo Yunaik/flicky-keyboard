@@ -47,8 +47,10 @@ interface Finger {
 }
 
 const PAIR_MILLISECONDS = 70;
-/** A swipe is reported in this many steps while it grows; the first one is too short to mean anything. */
+/** A swipe is reported in this many steps while it grows. */
 const LEAN_STEPS = 7;
+/** Fewer steps can be the slide of a tap, so they have no share. */
+const FIRST_LEAN = 4;
 const DRAG_STEP = 9;
 /** How far a swipe to the left goes on for each further step, in vp. */
 const SWEEP_STEP = 80;
@@ -128,7 +130,7 @@ export class GestureReader {
     const direction = directionOf(dx, dy);
     if ((leant === finger.leant && direction === finger.direction) || this.openFingers().length > 1) return;
     [finger.leant, finger.direction] = [leant, direction];
-    this.emit({ type: 'lean', at: finger.start, direction, share: leant < 2 ? 0 : leant / LEAN_STEPS });
+    this.emit({ type: 'lean', at: finger.start, direction, share: leant < FIRST_LEAN ? 0 : leant / LEAN_STEPS });
   }
 
   up(id: number): void {
@@ -145,6 +147,11 @@ export class GestureReader {
       this.emit({ type: 'release', at: finger.start });
     }
     this.fingers.clear();
+  }
+
+  /** True while a finger that deleted a word is still down and may delete more. */
+  isSweeping(): boolean {
+    return [...this.fingers.values()].some(({ state }) => state === 'sweeping');
   }
 
   /** Lets the fingers that are still down take effect, before something that was touched after them. */

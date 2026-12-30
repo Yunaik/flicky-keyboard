@@ -28,8 +28,8 @@ const PHONE: Spot = [390, 560];
 const SWIPES: Record<Direction, Spot> = { left: [-60, 0], right: [60, 0], up: [0, -45], down: [0, 45] };
 const LEAN = 0.4;
 const CURSOR_STEP = 9;
-/** The first word goes at once, the second one after a wait and each further one after a shorter one. */
-const sweepTime = (words: number): number => (words < 2 ? 0 : 640 + 400 * (words - 2) + 200);
+/** How long a finger stays down to delete this many words; it lifts in the middle between two deletions. */
+export const sweepTime = (words: number): number => 110 + 340 * words;
 const NOW = '2026-12-28T14:05:00';
 const PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" width="780" height="600"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#F7B267"/>
 <stop offset=".6" stop-color="#E4572E"/><stop offset="1" stop-color="#5B2333"/></linearGradient></defs><rect width="780" height="600" fill="url(#g)"/>

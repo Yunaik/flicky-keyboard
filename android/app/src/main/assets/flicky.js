@@ -5,8 +5,10 @@ const part0 = (() => {
 /** leaning: swiped while a second finger may still do the same; rising: swiped up, may become a raise;
  * sweeping: swiped to the left and still down. */
 const PAIR_MILLISECONDS = 70;
-/** A swipe is reported in this many steps while it grows; the first one is too short to mean anything. */
+/** A swipe is reported in this many steps while it grows. */
 const LEAN_STEPS = 7;
+/** Fewer steps can be the slide of a tap, so they have no share. */
+const FIRST_LEAN = 4;
 const DRAG_STEP = 9;
 /** How far a swipe to the left goes on for each further step, in vp. */
 const SWEEP_STEP = 80;
@@ -70,7 +72,7 @@ class GestureReader {
     const direction = directionOf(dx, dy);
     if ((leant === finger.leant && direction === finger.direction) || this.openFingers().length > 1) return;
     [finger.leant, finger.direction] = [leant, direction];
-    this.emit({ type: 'lean', at: finger.start, direction, share: leant < 2 ? 0 : leant / LEAN_STEPS });
+    this.emit({ type: 'lean', at: finger.start, direction, share: leant < FIRST_LEAN ? 0 : leant / LEAN_STEPS });
   }
   up(id        )       {
     const finger = this.fingers.get(id);
@@ -85,6 +87,10 @@ class GestureReader {
       this.emit({ type: 'release', at: finger.start });
     }
     this.fingers.clear();
+  }
+  /** True while a finger that deleted a word is still down and may delete more. */
+  isSweeping()          {
+    return [...this.fingers.values()].some(({ state }) => state === 'sweeping');
   }
   /** Lets the fingers that are still down take effect, before something that was touched after them. */
   completeOpen()       {
@@ -1087,21 +1093,11 @@ function ownPalette({ theme, scheme, hue }      , isSystemDark         )        
 function paletteFor(look      , isSystemDark         )          {
   return shaped(ownPalette(look, isSystemDark), look.keyLayout);
 }
-/** The colours of a word in the bar, and of the part that a moving finger has filled. */
-const LEAST_SPOT = 1.5;
-const LEAST_FILL = 1.15;
-const FILL_SHARES = [0.28, 0.6, 1];
-const WRITTEN_TINT = 0.12;
-/** The filled part moves away from the letters, or towards them where there is no room. */
-function spotOf(color        , ink        )       {
-  const away = FILL_SHARES.map((share) => mix(color, farEnd(ink), share)).find((candidate) => isApart(candidate, color, LEAST_FILL));
-  return { color, ink, fill: away === undefined ? mix(color, ink, WRITTEN_TINT) : away };
-}
-/** next: the word that a swipe to the right writes, in the accent colour of the theme; written: the chosen word once it is in the text. */
-function barColors({ board, ink, quiet, agent, agentInk }         )                                               {
-  const shows = (color        )          => board.every((back) => isApart(color, back, LEAST_SPOT));
-  const [color, letters] = agent === '' ? [agentInk, board[0]] : shows(agent) ? [agent, agentInk] : [agentInk, agent];
-  return { quiet, next: spotOf(color, letters), written: spotOf(mix(board[0], ink, WRITTEN_TINT), ink) };
+const SHAPE_TINT = 0.05;
+const FILL_TINT = 0.15;
+/** The shape stays close to the background, because it moves right above the text that the user reads. */
+function barColors({ board: [ground], ink, quiet }         )            {
+  return { quiet, ink, shape: mix(ground, ink, SHAPE_TINT), fill: mix(ground, ink, FILL_TINT) };
 }
 /** The colours of the pages that stand above the keys. */
 const CARD_LIFT = 0.09;
@@ -1555,6 +1551,7 @@ return { isBundled, storedName, downloadsOf, megabytes };
 })();
 const part15 = (() => {
 const { nameOf } = part12;
+/** A swipe that the bar can show; one to the left deletes a word and leaves the bar as it is. */
 /** One place of the bar above the keys; the places share its width. */
 /** Where a finger moves before it lifts or swipes. */
 /** The colours of the words; `barColors` in theme.ts makes them. */
@@ -1563,37 +1560,48 @@ const { nameOf } = part12;
 const WORD_SIZE = 16;
 const TEXT_SIZE = 14;
 const EMOJI_SIZE = 28;
-const ARROWS                            = { up: '↑', down: '↓', left: '←', right: '→' };
+const ARROWS                        = { up: '↑', down: '↓', right: '→' };
 function plain(label        , size        , { quiet }           )        {
-  return { text: label, label, name: label, icon: '', arrow: '', size, ink: quiet, color: '', share: 0, fill: '', fillsBack: false };
+  return { text: label, label, name: label, icon: '', arrow: '', size, ink: quiet, isChosen: false, hasRoom: false, color: '', share: 0, fill: '' };
 }
 /** An arrow to the right points away from its word, and the others lead to theirs. */
-function withArrow(place       , arrow                )        {
+function withArrow(place       , arrow            )        {
   if (arrow === '') return place;
   return { ...place, arrow, text: arrow === 'right' ? `${place.label} ${ARROWS[arrow]}` : `${ARROWS[arrow]} ${place.label}` };
 }
-function filled(place       , { color, ink, fill }      , share        )        {
-  return { ...place, color, ink, fill, share };
+function filled(place       , { ink, shape, fill }           , share        )        {
+  return { ...place, ink, hasRoom: true, color: shape, fill, share };
 }
 /** The swipe that writes the word at this distance from the chosen one. */
-function arrowOf(distance        , isWritten         )                 {
+function arrowOf(distance        , isWritten         )             {
   if (distance === 0) return isWritten ? '' : 'right';
   if (distance === -1) return 'up';
   return distance === 1 && isWritten ? 'down' : '';
 }
-function wordsOf({ options: { words, index }, isWritten, hasArrows, isSearch, lean }     , colors           )          {
-  const { next, written } = colors;
-  return words.map((word, i) => {
-    const arrow = hasArrows ? arrowOf(i - index, isWritten) : '';
-    const place = withArrow(plain(word, isSearch ? EMOJI_SIZE : WORD_SIZE, colors), arrow);
-    const share = lean !== null && lean.direction === arrow ? lean.share : 0;
-    if (i !== index) return share > 0 ? filled(place, written, share) : place;
-    return filled(place, isWritten || !hasArrows ? written : next, share);
+/** Which of at most three words stands in each place: the chosen one in the middle, or null for an empty place. */
+function orderOf({ words, index }         )                    {
+  if (words.length < 2) return words.map((_word, i) => i);
+  return [index - 1, index, index + 1].map((i) => {
+    if (i in words) return i;
+    return words.length === 3 ? (i + 3) % 3 : null;
   });
+}
+function wordOf(i        , { options: { words, index }, isWritten, lean }     , colors           )        {
+  const arrow = arrowOf(i - index, isWritten);
+  const place = { ...withArrow(plain(words[i], WORD_SIZE, colors), arrow), hasRoom: arrow !== '' || i === index };
+  const shown = lean !== null && lean.direction === arrow ? filled(place, colors, lean.share) : place;
+  return i === index ? { ...shown, ink: colors.ink, isChosen: true } : shown;
+}
+function wordsOf(bar     , colors           )          {
+  const { options, hasArrows, isSearch } = bar;
+  if (hasArrows) return orderOf(options).map((i) => (i === null ? plain('', WORD_SIZE, colors) : wordOf(i, bar, colors)));
+  const places = options.words.map((word) => plain(word, isSearch ? EMOJI_SIZE : WORD_SIZE, colors));
+  // Bold letters hardly show on a full stop, so its shape has the darker colour.
+  return places.map((place, i) => (i === options.index ? { ...filled(place, { ...colors, shape: colors.fill }, 0), isChosen: true } : place));
 }
 /** The whole bar as one place that says what the finger is about to do. */
 function doing({ direction, share, label }      , colors           )        {
-  return { ...filled(withArrow(plain(label, WORD_SIZE, colors), direction), colors.written, share), fillsBack: direction === 'left' };
+  return { ...filled(withArrow(plain(label, WORD_SIZE, colors), direction), colors, share), isChosen: true };
 }
 function shownIn(bar     , colors           )          {
   if (bar.lean !== null && bar.lean.label !== '') return [doing(bar.lean, colors)];
@@ -1605,7 +1613,7 @@ function shownIn(bar     , colors           )          {
 function placesOf(bar     , colors           )          {
   return shownIn(bar, colors).map((place) => ({ ...place, name: nameOf(place.label, 'bar', bar.isPrivate) }));
 }
-return { placesOf };
+return { orderOf, placesOf };
 })();
 const part16 = (() => {
 /** Gives the last result again while the inputs are the same, so that a screen can tell by identity what changed. */
@@ -3440,7 +3448,7 @@ const { shifted } = part2;
 const { downloadsOf, megabytes } = part14;
 const { chosenLanguages, LANGUAGES } = part1;
 const { actionIcon, EMOJI_ICONS } = part4;
-const { placesOf } = part15;
+const { orderOf, placesOf } = part15;
 const { kept } = part16;
 const { canCount, hasPhrase, isPhrase, stopsOf, withPhrase } = part17;
 const { hashOf, hasMost, timesOf, withMost, withPair } = part18;
@@ -3530,8 +3538,6 @@ const NO_OPTIONS          = { words: [], index: 0 };
 const MOST_FAILURES = 3;
 const FLASH_MILLISECONDS = 1500;
 const CORRECTION_MILLISECONDS = 900;
-/** The width of a letter at the smallest size that is easy to read. */
-const NAME_LETTER_WIDTH = 7;
 /** Something the bar offers in the place of the options, with what a tap does. */
 const SHOWN_OFFERS = 3;
 /** How often a sentence is sent before the bar offers to pin it. */
@@ -3541,9 +3547,9 @@ const QUESTION_LABEL_LENGTH = 22;
 function labelsOf(offers         )           {
   return offers.map(({ label }) => label);
 }
-/** The options that fit in the bar, moved so that the chosen one is among them. */
+/** The options that fit in the bar: the chosen one, if possible between the two that a swipe up or down writes. */
 function shown({ words, index }         )          {
-  const start = Math.max(0, index - SHOWN_OPTIONS + 1);
+  const start = Math.max(0, Math.min(index - 1, words.length - SHOWN_OPTIONS));
   return { words: words.slice(start, start + SHOWN_OPTIONS), index: index - start };
 }
 /** Connects touches to session actions, sends the edits to the host and reports what to draw. */
@@ -3568,6 +3574,10 @@ class Controller {
           drawnWord                = null;
   /** The finger that moves towards a swipe. */
           lean              = null;
+  /** The bar that was drawn last. */
+          drawnBar          = [];
+  /** Stays in the bar from a deleted word until the words before the cursor are ranked again. */
+          heldBar                 = null;
   /** The word that the last swipe up or down chose; the next one goes on from every key. */
           cycled                = null;
   /** Next words and phrases; they take the place of the options. */
@@ -3598,8 +3608,6 @@ class Controller {
   /** How often a file did not arrive since the keyboard started, and why it did not the last time. */
                    failures = new Map                                                 ();
           cancelFlash = ()       => {};
-  /** Says for a short time what the last correction replaced and by what. */
-          correctionName                                          = null;
           cancelRepeat = ()       => {};
           cancelRank = ()       => {};
                    faceSettings = kept((
@@ -3741,11 +3749,11 @@ class Controller {
     this.spelling = null;
     this.search = null;
     this.notice = '';
-    this.correctionName = null;
     // A message that was sent just before still counts, but the question belongs to its field.
     this.countSent();
     this.asked = null;
     this.drawOptions(NO_OPTIONS);
+    this.heldBar = null;
     if (layer === 'themes') this.tabs.themes = groupOf(this.settings.theme);
     if (this.session.hasNewWords()) this.session.reload();
     this.show(layer === 'letters' && this.asksLanguage() ? 'start' : layer);
@@ -3884,7 +3892,6 @@ class Controller {
     this.say(this.texts.notices[name]);
   }
   say(notice        )       {
-    this.correctionName = null;
     this.notice = notice;
     this.refresh();
   }
@@ -3932,6 +3939,7 @@ class Controller {
       this.looksUpper(), this.session.isLocked(), this.session.isCorrecting(), this.markedGroup(), this.session.isPrivate(),
     );
     const options = this.barOptions();
+    this.drawnBar = this.heldBar ?? placesOf(this.barOf(options), this.barColors(palette));
     this.draw({
       palette,
       sheet: this.sheet(palette),
@@ -3941,7 +3949,7 @@ class Controller {
       pressed: this.pressed === ACTION_KEY ? null : this.pressed,
       options,
       notice: this.shownNotice(options),
-      bar: placesOf(this.barOf(options), this.barColors(palette)),
+      bar: this.drawnBar,
       popUp: this.popUp(),
       left: this.settings.hand === 'right' ? free : 0,
       right: this.settings.hand === 'left' ? free : 0,
@@ -4026,20 +4034,13 @@ class Controller {
     if (this.mark !== null) return { words: MARKS, index: this.mark };
     if (this.showsShortcutBar()) return { words: this.barShortcuts().map(([, shortcut]) => shortcutLabel(shortcut, this.texts)), index: -1 };
     if (this.showsOffers()) return { words: labelsOf(this.offers), index: -1 };
-    return this.showsWords() ? this.named(shown(this.options)) : NO_OPTIONS;
+    return this.showsWords() ? shown(this.options) : NO_OPTIONS;
   }
-  /** The name of a correction goes first. */
           showsOffers()          {
-    return this.offers.length > 0 && this.correctionName === null && this.showsWords();
+    return this.offers.length > 0 && this.showsWords();
   }
           showsWords()          {
     return this.settings.bar === 'suggestions' && this.writesText();
-  }
-  /** The name of a correction stands in the place of its word, so that a tap can still choose the others. */
-          named({ words, index }         )          {
-    const name = this.correctionName;
-    if (name === null || this.session.finished() !== name.choice) return { words, index };
-    return { words: words.map((word, i) => (i === index ? name.text : word)), index };
   }
           showsShortcutBar()          {
     return this.settings.bar === 'shortcuts' && this.writesText() && this.mark === null;
@@ -4054,9 +4055,11 @@ class Controller {
   tapBar(index        )       {
     if (this.spelling !== null || this.assigning !== null || this.mark !== null || this.emoji !== null) return;
     const use = this.barOptions().words.length > 0 ? this.drawnInBar(index) : this.toolAt(index);
+    // The held bar shows words that are deleted already.
+    const isStale = this.heldBar !== null && this.showsWords();
     this.gestures.completeOpen();
     this.writeHeldLetter();
-    use();
+    if (!isStale) use();
     this.refresh();
   }
           toolAt(index        )             {
@@ -4079,9 +4082,10 @@ class Controller {
           drawnOption(index        )             {
     const { drawnWord } = this;
     const drawn = shown(this.options);
-    const word = drawn.words[index];
-    if (word === undefined) return () => {};
-    if (drawnWord === null || index !== drawn.index) return () => this.pickWord(word);
+    const at = orderOf(drawn)[index] ?? null;
+    if (at === null) return () => {};
+    const word = drawn.words[at];
+    if (drawnWord === null || at !== drawn.index) return () => this.pickWord(word);
     return () => { if (this.session.finished() === drawnWord) this.teachWord(); };
   }
   /** The words can have changed since they were drawn. */
@@ -4102,7 +4106,9 @@ class Controller {
       && labelsOf(offers).join('\n') === labelsOf(this.offers).join('\n');
     this.drawOptions(options);
     this.offers = offers;
-    if (!isSame) this.refresh();
+    const wasHeld = this.heldBar !== null && !this.gestures.isSweeping();
+    if (wasHeld) this.heldBar = null;
+    if (!isSame || wasHeld) this.refresh();
   }
   /** Counts a sentence that was sent, and asks once whether to pin it. */
           countSent()       {
@@ -4339,19 +4345,15 @@ class Controller {
     this.answer(gesture, key);
     this.refresh();
   }
-  /** The bar shows where a finger moves over a key that writes words. */
+  /** The bar shows where a finger moves over a key that writes words; the start of a deletion leaves it as it is. */
           leanTo(at       , direction           , share        )       {
     const isWriting = this.takesTouches() && this.showsWords() && !this.isComposing() && this.assigning === null;
     const key = isWriting ? this.keyUnder(at) : ACTION_KEY;
-    if (share > 0 && SWEPT.includes(key.kind)) this.lean = { direction, share, label: this.effectOf(key, direction) };
+    if (direction !== 'left' && share > 0 && SWEPT.includes(key.kind)) this.lean = { direction, share, label: this.effectOf(key, direction) };
     this.refresh();
   }
   /** What a swipe does when no word of the bar says it. */
-          effectOf(key     , direction           )         {
-    if (direction === 'left') {
-      const word = this.session.lastRun();
-      return word === '' ? '' : `${this.texts.labels.remove}: ${word}`;
-    }
+          effectOf(key     , direction       )         {
     const shortcut = direction === 'down' ? this.downShortcut(key) : undefined;
     return shortcut === undefined ? '' : shortcutLabel(shortcut, this.texts);
   }
@@ -4539,7 +4541,6 @@ class Controller {
   /** Shows a notice for a short time. */
           flash(notice        , milliseconds        )       {
     this.notice = notice;
-    this.correctionName = null;
     this.cancelFlash();
     this.cancelFlash = this.schedule(() => {
       if (this.notice === notice) this.say('');
@@ -4579,6 +4580,7 @@ class Controller {
     }
   }
           deleteWord()       {
+    this.heldBar ??= this.drawnBar;
     this.count('deletedWords');
     this.host.edit(this.session.deleteWord());
   }
@@ -4629,7 +4631,6 @@ class Controller {
     this.writeHeldLetter();
     this.swept = 0;
     this.pressed = key;
-    this.correctionName = null;
     if (this.writesText()) this.notice = '';
   }
   /** True for a point beside keys that were moved to one side. */
@@ -4750,31 +4751,17 @@ class Controller {
     this.host.edit(run());
     this.nameRevision(before);
   }
-  /** Says in the bar which word was replaced and by what. */
+  /** A bar without suggestions says for a moment which word was replaced and by what. */
           nameRevision(before               )       {
     const choice = this.session.finished();
     if (choice === null || choice === before) return;
     const word = chosenWord(choice);
-    // A word that was finished as typed needs no name; one that got its own letters back does.
+    // A word that was finished as typed was not replaced; one that got its own letters back was.
     if (word === choice.typed && before?.words !== choice.words) return;
-    const name = word === choice.typed ? filled(this.texts.notices.backTo, word) : `${choice.typed} → ${word}`;
     this.drawOptions(this.session.options());
-    if (this.settings.bar === 'suggestions' && name.length * NAME_LETTER_WIDTH <= this.barPlaceWidth()) this.nameInBar(choice, name);
-    else this.flash(name, CORRECTION_MILLISECONDS);
-  }
-  /** The width of one word in the bar. */
-          barPlaceWidth()         {
-    const bar = this.screen.width - (this.hasActionInBar() ? ACTION_WIDTH : 0);
-    return bar / Math.max(1, shown(this.options).words.length);
-  }
-          nameInBar(choice        , text        )       {
-    this.notice = '';
-    this.correctionName = { choice, text };
-    this.cancelFlash();
-    this.cancelFlash = this.schedule(() => {
-      this.correctionName = null;
-      this.refresh();
-    }, CORRECTION_MILLISECONDS);
+    if (this.settings.bar === 'suggestions') return;
+    const name = word === choice.typed ? filled(this.texts.notices.backTo, word) : `${choice.typed} → ${word}`;
+    this.flash(name, CORRECTION_MILLISECONDS);
   }
   /** Goes back one suggestion; on the own word, where none is left, it adds that word to the dictionary. */
           swipeBackToWord()       {

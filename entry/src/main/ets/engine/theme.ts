@@ -1,5 +1,6 @@
 import type { GalleryGroupName, GalleryName, Shape } from './gallery';
 import { CRISP, GALLERY, GALLERY_GROUPS, PILL, ROUND, SOFT } from './gallery';
+import type { BarColors } from './bar';
 import { contrast, farEnd, isApart, mix, READABLE } from './tint';
 
 type ClassicName =
@@ -277,29 +278,12 @@ export function paletteFor(look: Look, isSystemDark: boolean): Palette {
   return shaped(ownPalette(look, isSystemDark), look.keyLayout);
 }
 
-/** The colours of a word in the bar, and of the part that a moving finger has filled. */
-export interface Spot {
-  color: string;
-  ink: string;
-  fill: string;
-}
+const SHAPE_TINT = 0.05;
+const FILL_TINT = 0.15;
 
-const LEAST_SPOT = 1.5;
-const LEAST_FILL = 1.15;
-const FILL_SHARES = [0.28, 0.6, 1];
-const WRITTEN_TINT = 0.12;
-
-/** The filled part moves away from the letters, or towards them where there is no room. */
-function spotOf(color: string, ink: string): Spot {
-  const away = FILL_SHARES.map((share) => mix(color, farEnd(ink), share)).find((candidate) => isApart(candidate, color, LEAST_FILL));
-  return { color, ink, fill: away === undefined ? mix(color, ink, WRITTEN_TINT) : away };
-}
-
-/** next: the word that a swipe to the right writes, in the accent colour of the theme; written: the chosen word once it is in the text. */
-export function barColors({ board, ink, quiet, agent, agentInk }: Palette): { quiet: string; next: Spot; written: Spot } {
-  const shows = (color: string): boolean => board.every((back) => isApart(color, back, LEAST_SPOT));
-  const [color, letters] = agent === '' ? [agentInk, board[0]] : shows(agent) ? [agent, agentInk] : [agentInk, agent];
-  return { quiet, next: spotOf(color, letters), written: spotOf(mix(board[0], ink, WRITTEN_TINT), ink) };
+/** The shape stays close to the background, because it moves right above the text that the user reads. */
+export function barColors({ board: [ground], ink, quiet }: Palette): BarColors {
+  return { quiet, ink, shape: mix(ground, ink, SHAPE_TINT), fill: mix(ground, ink, FILL_TINT) };
 }
 
 /** The colours of the pages that stand above the keys. */

@@ -67,10 +67,10 @@ struct DemoBoard: View {
                     let isChosen = index == frame.chosen
                     Text(word)
                         .minimumScaleFactor(0.7)
-                        .foregroundStyle(isChosen ? Color.onAccent : Color.ink)
+                        .fontWeight(isChosen ? .semibold : .regular)
+                        .foregroundStyle(Color.ink)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 4)
-                        .background(isChosen ? Color.accent : .clear, in: .capsule)
                         .overlay { if index == frame.touched { FingerMark() } }
                 }
             } else {

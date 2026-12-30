@@ -14,6 +14,7 @@ import type { EditAction, Settings } from '../entry/src/main/ets/engine/settings
 import { defaultSettings } from '../entry/src/main/ets/engine/settings';
 import { EN } from '../entry/src/main/ets/engine/texts/en';
 import { movedCursor } from '../playground/cursor';
+import { sweepTime } from '../scripts/browser-phone';
 import { LIBRARY } from './full';
 import { native } from './native';
 
@@ -106,7 +107,7 @@ class Phone {
         this.pickEmoji(step.pick);
         return;
       case 'sweep':
-        this.sweep(step.key, step.words);
+        this.sweep(step.key, step.words, 0);
         return;
       case 'raise':
         this.raise(step.key);
@@ -235,11 +236,11 @@ class Phone {
     this.settle();
   }
 
-  private sweep(key: string, words: number): void {
+  sweep(key: string, words: number, drift: number): void {
     const [x, y] = this.place(key, 0);
     this.controller.down(1, x, y, this.clock);
     this.controller.move(1, x - 40, y);
-    this.advance(640 + 400 * (words - 2) + 200);
+    this.advance(sweepTime(words) + drift);
     this.controller.up(1);
     this.settle();
   }
@@ -292,6 +293,19 @@ for (const demo of DEMOS) {
     });
   });
 }
+
+test('a sweep deletes the right number of words when its finger lifts a little early or late', () => {
+  const lift = (words: number, drift: number): string => {
+    const phone = new Phone({ id: '', group: '', title: '', how: '', steps: [] });
+    for (const keys of ['good', 'morning', 'dear', 'people', 'hello']) {
+      phone.run({ do: 'type', keys });
+      phone.run({ do: 'swipe', key: 'g', to: 'right' });
+    }
+    phone.sweep('l', words, drift);
+    return phone.text;
+  };
+  for (const drift of [-80, 80]) assert.deepEqual([1, 2, 3, 4].map((words) => lift(words, drift)), ['Good morning dear people ', 'Good morning dear ', 'Good morning ', 'Good '], String(drift));
+});
 
 test('every function checks a result and has its own name', () => {
   assert.equal(new Set(DEMOS.map(({ id }) => id)).size, DEMOS.length);

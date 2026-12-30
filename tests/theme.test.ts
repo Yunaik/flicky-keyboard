@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { KeyLayout, Palette, Scheme } from '../entry/src/main/ets/engine/theme';
-import { barColors, groupOf, HUE_STEP, KEY_LAYOUTS, paletteFor, paletteFromHue, sheetOf, THEME_GROUPS, THEME_NAMES, themeLabel } from '../entry/src/main/ets/engine/theme';
+import { groupOf, HUE_STEP, KEY_LAYOUTS, paletteFor, paletteFromHue, sheetOf, THEME_GROUPS, THEME_NAMES, themeLabel } from '../entry/src/main/ets/engine/theme';
 import { defaultSettings } from '../entry/src/main/ets/engine/settings';
 import { mix } from '../entry/src/main/ets/engine/tint';
 
@@ -139,17 +139,6 @@ test('the default is Teal with its own round keys, and its flat form keeps the c
     assert.deepEqual([flat.specialInk, flat.agentInk], [own.specialInk, own.agent]);
     assert.ok(flat.band !== '' && flat.band !== flat.board[0]);
   }
-});
-
-test('the bar marks the next word with the accent of the theme, also without key shapes', () => {
-  const colors = (keyLayout: KeyLayout, theme: 'teal' | 'lagoon' | 'cobalt') => barColors(paletteFor({ theme, scheme: 'light', hue: 0, keyLayout }, false)).next;
-  assert.deepEqual([colors('theme', 'teal').color, colors('theme', 'teal').ink], ['#0B7285', '#FFFFFF']);
-  assert.deepEqual([colors('flat', 'teal').color, colors('flat', 'teal').ink], ['#0B7285', '#F0F4F5']);
-  assert.deepEqual([colors('theme', 'lagoon').color, colors('theme', 'lagoon').ink], ['#B8F5E2', '#0C6B68']);
-  const lagoon = paletteFor({ theme: 'lagoon', scheme: 'light', hue: 0, keyLayout: 'theme' }, false);
-  assert.equal(barColors(lagoon).written.color, mix(lagoon.board[0], lagoon.ink, 0.12));
-  // The accent of Cobalt is as dark as its board, so the letters give the colour.
-  assert.deepEqual([colors('theme', 'cobalt').color, colors('theme', 'cobalt').ink], ['#35C3FF', '#1F1F1F']);
 });
 
 test('the pages above the keys are readable in the colours of every theme', () => {

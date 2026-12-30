@@ -68,9 +68,12 @@ class Phone {
   }
 }
 
-/** The chosen word is the one with a colour of its own. */
 function chosen(places: Place[]): string[] {
-  return places.filter(({ color }) => color.length > 0).map(({ label }) => label);
+  return places.filter(({ isChosen }) => isChosen).map(({ label }) => label);
+}
+
+function hasShape(places: Place[]): boolean {
+  return places.some(({ color }) => color !== '');
 }
 
 test('each word has the swipe that writes it', () => {
@@ -80,7 +83,7 @@ test('each word has the swipe that writes it', () => {
   assert.deepEqual([own, best], ['up Hwllo', 'right Hello']);
   assert.ok(others.length > 0 && others.every((word) => !word.includes(' ')), String(others));
   assert.deepEqual(phone.places().map(({ text }) => text).slice(0, 2), ['↑ Hwllo', 'Hello →']);
-  assert.ok(phone.places().every(({ share, fillsBack }) => share === 0 && !fillsBack));
+  assert.ok(!hasShape(phone.places()));
   assert.deepEqual(chosen(phone.places()), ['Hello']);
   phone.swipe('g', 'right');
   assert.equal(phone.keyboard.text(), 'Hello ');
@@ -90,6 +93,190 @@ test('each word has the swipe that writes it', () => {
   const short = new Phone(PRACTISED);
   short.type('a');
   assert.ok(short.shown().some((text) => text.startsWith('right ')), String(short.shown()));
+});
+
+test('the chosen word stays in the middle and has no shape behind it while the user types', () => {
+  const phone = new Phone(PRACTISED);
+  for (const letter of 'hellotherewprld') {
+    phone.type(letter);
+    const places = phone.places();
+    assert.equal(places.length % 2, 1, String(phone.shown()));
+    assert.deepEqual(places.map(({ isChosen }) => isChosen), places.map((_place, i) => i === (places.length - 1) / 2), String(phone.shown()));
+    assert.ok(!hasShape(places));
+  }
+  phone.swipe('g', 'right');
+  assert.ok(!hasShape(phone.places()));
+});
+
+test('swipes down keep the chosen word in the middle, with the words of the next swipes beside it', () => {
+  const phone = new Phone(PRACTISED);
+  phone.type('hwllo');
+  phone.swipe('g', 'right');
+  const words = phone.keyboard.view().options.words.length;
+  for (let i = 2; i < words; i++) {
+    const [, before, after] = phone.places();
+    assert.equal(after.arrow, 'down');
+    phone.swipe('g', 'down');
+    const [up, middle] = phone.places();
+    assert.deepEqual([up.label, middle.label, middle.isChosen], [before.label, after.label, true]);
+  }
+});
+
+test('a tap on a place of the bar writes the word that is drawn there, and an empty place writes nothing', () => {
+  let empty = 0;
+  for (const typed of ['hello', 'hwllo', 'he', 'internationalizatoin']) for (const place of [0, 1, 2]) {
+    const phone = new Phone(PRACTISED);
+    phone.type(typed);
+    if (phone.places().length === 1) continue;
+    const { label } = phone.places()[place];
+    if (label === '') empty++;
+    const before = phone.keyboard.text();
+    phone.keyboard.controller.tapBar(place);
+    assert.equal(phone.keyboard.text(), label === '' ? before : `${label} `, `${typed} ${place}`);
+  }
+  assert.ok(empty > 0);
+});
+
+test('a correction changes the bar once, without a message', () => {
+  const phone = new Phone(PRACTISED);
+  phone.type('hwllo');
+  phone.keyboard.bars.length = 0;
+  phone.swipe('g', 'right');
+  const middles = phone.keyboard.bars.filter((bar) => !hasShape(bar)).map((bar) => bar[1].label);
+  assert.deepEqual([...new Set(middles)], ['Hello']);
+  phone.swipe('g', 'up');
+  assert.equal(phone.places()[1].label, 'Hwllo');
+});
+
+/** Every different bar that was drawn, in order. */
+function changes(bars: Place[][]): string[] {
+  const texts = bars.map((bar) => bar.map(({ text, color, share }) => `${text} ${color} ${share}`).join(' | '));
+  return texts.filter((text, i) => text !== texts[i - 1]);
+}
+
+test('the bar stays as it is while a swipe deletes words, and changes once when the finger lifts', () => {
+  for (const words of [['hello', 'world', 'good'], ['hwllo', 'the', 'hwllo']]) for (const more of [0, 1, 5]) for (const isWritten of [true, false]) {
+    const phone = new Phone(PRACTISED);
+    words.forEach((word, i) => {
+      phone.type(word);
+      if (isWritten || i < words.length - 1) phone.swipe('g', 'right');
+    });
+    const [before, { bars, tick, controller }] = [phone.places(), phone.keyboard];
+    bars.length = 0;
+    phone.lean('l', 'left', 0.2);
+    phone.lean('l', 'left', 1);
+    for (let i = 0; i < more; i++) tick();
+    assert.deepEqual(changes([before, ...bars]).length, 1, String(changes([before, ...bars])));
+    controller.up(1);
+    phone.keyboard.bar();
+    assert.equal(changes([before, ...bars]).length, 2, String(changes([before, ...bars])));
+    assert.notDeepEqual(phone.places(), before);
+  }
+});
+
+test('the bar stays as it is when the finger of the last letter lifts while another one deletes', () => {
+  const phone = new Phone(PRACTISED);
+  phone.type('hello');
+  phone.swipe('g', 'right');
+  phone.type('hwll');
+  const { controller, bars, tick, bar } = phone.keyboard;
+  const { layout, boardHeight } = phone.keyboard.view();
+  const middle = (name: string): [number, number] => {
+    const key = layout.keys.find(({ label }) => label === name);
+    assert.ok(key);
+    const { x, y } = centerOf(key);
+    return [(x / layout.columns) * WIDTH, (y / layout.rows) * boardHeight];
+  };
+  controller.down(1, ...middle('o'), 0);
+  const [x, y] = middle('g');
+  controller.down(2, x, y, 200);
+  const before = phone.places();
+  bars.length = 0;
+  controller.move(2, x - 60, y);
+  tick();
+  controller.up(1);
+  for (let i = 0; i < 3; i++) tick();
+  assert.equal(changes([before, ...bars]).length, 1, changes([before, ...bars]).join(' then '));
+  controller.up(2);
+  bar();
+  assert.equal(changes([before, ...bars]).length, 2, changes([before, ...bars]).join(' then '));
+});
+
+test('a tap right after the lift writes nothing while the bar still shows the deleted words', () => {
+  const phone = new Phone(PRACTISED);
+  for (const word of ['hello', 'hello', 'hello', 'world']) { phone.type(word); phone.swipe('g', 'right'); }
+  phone.lean('g', 'left', 1);
+  phone.keyboard.tick();
+  phone.keyboard.controller.up(1);
+  assert.equal(phone.places()[1].label, 'world');
+  const left = phone.keyboard.text();
+  phone.keyboard.controller.tapBar(2);
+  assert.equal(phone.keyboard.text(), left);
+});
+
+test('a word that a swipe can fill has room for its shape before the shape appears', () => {
+  const phone = new Phone(PRACTISED);
+  phone.type('hwllo');
+  const [x, y] = phone.put('g');
+  for (const isWritten of [false, true]) {
+    const before = phone.places();
+    for (const [dx, dy] of [[20, 0], [0, -20], [0, 20]]) {
+      phone.keyboard.controller.move(1, x + dx, y + dy);
+      const at = phone.places().findIndex(({ color }) => color !== '');
+      if (at >= 0) assert.ok(before[at].hasRoom && phone.places()[at].hasRoom, `${isWritten} ${dx} ${dy}`);
+    }
+    phone.keyboard.controller.move(1, x + 60, y);
+    phone.lift();
+    phone.put('g');
+  }
+  assert.ok(phone.places()[1].hasRoom);
+});
+
+test('a finger that turns from the right to the left keeps no shape in the bar while it deletes', () => {
+  const phone = new Phone(PRACTISED);
+  phone.type('hwllo');
+  const before = phone.places();
+  const [x, y] = phone.put('g');
+  phone.keyboard.controller.move(1, x + 20, y);
+  assert.ok(hasShape(phone.places()));
+  phone.keyboard.controller.move(1, x - 60, y);
+  phone.keyboard.tick();
+  assert.deepEqual(phone.places(), before);
+});
+
+test('a touch that the system cancels while it deletes leaves the words of the text in the bar', () => {
+  const phone = new Phone(PRACTISED);
+  phone.type('hello');
+  phone.lean('g', 'left', 1);
+  phone.keyboard.controller.cancel();
+  phone.keyboard.bar();
+  assert.deepEqual(phone.shown(), ['Emoji', 'Undo', 'Paste', 'Settings']);
+});
+
+test('an app that reports its text late does not change the bar while a swipe deletes', () => {
+  const phone = new Phone(PRACTISED);
+  for (const word of ['hello', 'world', 'good']) { phone.type(word); phone.swipe('g', 'right'); }
+  const [before, { session, controller, tick }] = [phone.places(), phone.keyboard];
+  phone.lean('g', 'left', 1);
+  tick();
+  for (const late of ['Hello world go', 'Hello wor', 'Hello ']) {
+    session.sync(late);
+    controller.refresh();
+    tick();
+    assert.deepEqual(phone.places(), before);
+  }
+  controller.tapBar(1);
+  assert.deepEqual(phone.places(), before);
+  phone.lift();
+  assert.notDeepEqual(phone.places(), before);
+});
+
+test('a page that opens while a swipe deletes shows its own bar', () => {
+  const phone = new Phone(PRACTISED);
+  phone.type('hello');
+  phone.lean('g', 'left', 1);
+  phone.keyboard.controller.open('letters');
+  assert.deepEqual(phone.shown(), ['Emoji', 'Undo', 'Paste', 'Settings']);
 });
 
 test('a swipe in the direction of an arrow writes the word beside it', () => {
@@ -113,7 +300,7 @@ test('a swipe in the direction of an arrow writes the word beside it', () => {
 test('the word that a swipe goes to fills while the finger moves, and is written only at the end', () => {
   const phone = new Phone(PRACTISED);
   phone.type('hwllo');
-  const shares = [0.2, 0.3, 0.45].map((share) => {
+  const shares = [0.3, 0.38, 0.45].map((share) => {
     phone.lean('g', 'right', share);
     const { share: filled } = phone.places()[1];
     phone.keyboard.controller.cancel();
@@ -137,7 +324,7 @@ test('only words of a swipe have arrows: not marks, next words, shortcuts or emo
   marks.put('period');
   marks.keyboard.bar();
   assert.deepEqual([marks.shown()[0], chosen(marks.places())], ['.', ['.']]);
-  assert.equal(marks.places()[0].color, barColors(marks.keyboard.view().palette).written.color);
+  assert.equal(marks.places()[0].color, barColors(marks.keyboard.view().palette).fill);
   const next = new Phone({ ...PRACTISED, suggestsNext: true });
   next.keyboard.bar();
   assert.deepEqual([next.shown(), chosen(next.places())], [['The', 'Hello'], []]);
@@ -150,6 +337,7 @@ test('only words of a swipe have arrows: not marks, next words, shortcuts or emo
   search.type('pizza');
   const [pizza] = search.places();
   assert.deepEqual([pizza.text, pizza.arrow, pizza.color], ['🍕', '', '']);
+  assert.deepEqual(chosen(search.places()), []);
   assert.ok(pizza.size > marks.places()[0].size);
 });
 
@@ -163,18 +351,18 @@ test('a second finger, a key without words, a new shortcut and a password keep t
   assert.deepEqual(two.places(), before);
   const layer = new Phone(PRACTISED);
   layer.type('hello');
-  layer.lean('layer', 'left', 0.3);
-  assert.ok(!layer.shown().some((text) => text.includes('Delete')));
+  layer.lean('layer', 'right', 0.3);
+  assert.ok(!hasShape(layer.places()));
   const assigning = new Phone(PRACTISED);
   assigning.type('hello');
   assigning.keyboard.controller.choose('shortcut', 0);
-  assigning.lean('g', 'left', 0.3);
+  assigning.lean('g', 'right', 0.3);
   assert.deepEqual(assigning.shown(), ['Tap a key for “Hello”']);
   const secret = new Phone(PRACTISED);
   secret.keyboard.session.start('', PLAIN_FIELD);
   secret.keyboard.controller.open('letters');
   secret.type('hello');
-  secret.lean('g', 'left', 0.3);
+  secret.lean('g', 'right', 0.3);
   assert.deepEqual(secret.shown(), []);
 });
 
@@ -184,7 +372,7 @@ test('a finger that moves to the left over an empty text names nothing', () => {
   assert.deepEqual(phone.shown(), ['Emoji', 'Undo', 'Paste', 'Settings']);
 });
 
-test('the first step of a swipe that shows is a small one', () => {
+test('a finger shows its swipe only after more than half of the way', () => {
   const phone = new Phone(PRACTISED);
   phone.type('hwllo');
   const [x, y] = phone.put('g');
@@ -192,18 +380,15 @@ test('the first step of a swipe that shows is a small one', () => {
     phone.keyboard.controller.move(1, x + dx, y);
     return phone.places()[1].share;
   };
-  assert.deepEqual([at(7), at(8.1), at(12.1), at(4)].map((share) => share.toFixed(2)), ['0.00', '0.29', '0.43', '0.00']);
+  assert.deepEqual([at(8.1), at(15.9), at(16.1), at(20.1), at(4)].map((share) => share.toFixed(2)), ['0.00', '0.00', '0.57', '0.71', '0.00']);
 });
 
-test('a finger that moves to the left shows the word that goes, and one that hardly moves shows nothing', () => {
+test('a finger that moves to the left leaves the bar as it is', () => {
   const phone = new Phone(PRACTISED);
-  phone.type('hello');
-  phone.lean('g', 'left', 0.3);
-  const [place] = phone.places();
-  assert.deepEqual([phone.shown(), place.fillsBack], [['left Delete: Hello'], true]);
-  phone.lift();
-  phone.lean('g', 'left', 0.05);
-  assert.ok(!phone.shown().some((text) => text.includes('Delete')));
+  phone.type('hwllo');
+  const before = phone.places();
+  phone.lean('g', 'left', 0.45);
+  assert.deepEqual(phone.places(), before);
 });
 
 test('a finger that moves down on a key with a shortcut shows the shortcut', () => {
@@ -232,12 +417,13 @@ test('a finger that moves a little ends nothing that another held finger does', 
 test('a covered keyboard forgets where the finger was', () => {
   const phone = new Phone(PRACTISED);
   phone.type('hello');
-  phone.lean('g', 'left', 0.3);
+  phone.lean('g', 'right', 0.3);
   phone.keyboard.controller.open('statistics');
   phone.keyboard.controller.down(1, 100, 100, 0);
-  phone.keyboard.controller.move(1, 88, 100);
+  phone.keyboard.controller.move(1, 118, 100);
   phone.keyboard.controller.open('letters');
-  assert.ok(!phone.shown().some((text) => text.includes('Delete')), String(phone.shown()));
+  phone.keyboard.bar();
+  assert.ok(!hasShape(phone.places()), String(phone.shown()));
 });
 
 test('after a swipe to another suggestion the next one follows from every key, also from one with a shortcut', () => {
@@ -403,13 +589,14 @@ test('a screen reader hears the texts, marks and words of any other field', () =
   for (const name of ['q', '5', '€', 'copied secret', '…', 'Something new', 'Emoji']) assert.ok(heard.has(name), name);
 });
 
+/** A shape with more contrast to the background takes the eyes off the text. */
+const MOST_CONTRAST = 1.7;
+
 function assertReadable(palette: ReturnType<typeof paletteFor>, name: string): void {
-  const { next, written } = barColors(palette);
-  for (const [what, { color, ink, fill }] of Object.entries({ next, written })) {
-    for (const back of [color, fill]) assert.ok(contrast(ink, back) >= 4.5, `${name} ${what}: ${ink} on ${back} is ${contrast(ink, back).toFixed(2)}`);
-    assert.ok(contrast(fill, color) >= 1.15, `${name} ${what}: the fill ${fill} does not show on ${color}`);
-  }
-  for (const board of palette.board) assert.ok(contrast(next.color, board) >= 1.5, `${name}: ${next.color} does not show on ${board}`);
+  const { ink, shape, fill } = barColors(palette);
+  for (const back of [shape, fill]) assert.ok(contrast(ink, back) >= 4.5, `${name}: ${ink} on ${back} is ${contrast(ink, back).toFixed(2)}`);
+  assert.ok(contrast(fill, shape) >= 1.15, `${name}: the fill ${fill} does not show on ${shape}`);
+  assert.ok(contrast(fill, palette.board[0]) <= MOST_CONTRAST, `${name}: the fill ${fill} is loud on ${palette.board[0]}`);
 }
 
 test('the words of the bar are readable in every theme, also half filled', () => {

@@ -72,7 +72,8 @@ class Place(json: JSONObject) {
     val color = colourOf(json.getString("color"))
     val share = json.float("share")
     val fill = colourOf(json.getString("fill"))
-    val fillsBack = json.getBoolean("fillsBack")
+    val isChosen = json.getBoolean("isChosen")
+    val hasRoom = json.getBoolean("hasRoom")
 }
 
 /** The colours of the pages; `Sheet` in theme.ts describes the fields. */

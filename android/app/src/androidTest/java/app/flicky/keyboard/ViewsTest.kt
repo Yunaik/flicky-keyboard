@@ -69,7 +69,7 @@ class ViewsTest {
         layout(0, 0, width, height)
     }
 
-    private fun place(text: String) = JSONObject("""{"name":"$text","text":"$text","icon":"","size":16,"ink":"#111111","color":"#EEEEEE","share":0,"fill":"#CCCCCC","fillsBack":false}""")
+    private fun place(text: String) = JSONObject("""{"name":"$text","text":"$text","icon":"","size":16,"ink":"#111111","color":"#EEEEEE","share":0,"fill":"#CCCCCC","isChosen":false,"hasRoom":false}""")
 
     private fun viewOf(board: Board, width: Int): BoardView = BoardView(context, touches).also {
         it.board = board
@@ -244,13 +244,11 @@ class ViewsTest {
     }
 
     @Test
-    fun theFingerFillsAWordFromTheEndWhereItStarted() = onMain {
-        for (fillsBack in listOf(false, true)) {
-            val board = boardOf { put("bar", JSONArray(listOf(place("mmmmmmmm").put("share", 0.5).put("fill", "#FF0000").put("fillsBack", fillsBack)))) }
-            val (bitmap, _) = pictureOf(viewOf(board, Math.round(200 * density)))
-            val line = (0 until bitmap.width).filter { bitmap.getPixel(it, Math.round(6 * density)) == Color.RED }
-            assertTrue("$fillsBack $line", line.isNotEmpty() && line.all { if (fillsBack) it > bitmap.width / 2 - 2 else it < bitmap.width / 2 + 2 })
-        }
+    fun theFingerFillsAWordFromTheLeft() = onMain {
+        val board = boardOf { put("bar", JSONArray(listOf(place("mmmmmmmm").put("share", 0.5).put("fill", "#FF0000")))) }
+        val (bitmap, _) = pictureOf(viewOf(board, Math.round(200 * density)))
+        val line = (0 until bitmap.width).filter { bitmap.getPixel(it, Math.round(6 * density)) == Color.RED }
+        assertTrue("$line", line.isNotEmpty() && line.all { it < bitmap.width / 2 + 2 })
     }
 
     @Test

@@ -34,7 +34,7 @@ public struct Board: Equatable {
     public struct Place: Decodable, Equatable {
         public let text, name, icon, ink, color, fill: String
         public let size, share: Double
-        public let fillsBack: Bool
+        public let isChosen, hasRoom: Bool
     }
 
     /// The colours of the pages; `Sheet` in theme.ts describes the fields.

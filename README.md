@@ -121,7 +121,8 @@ keyboard fetches words only after you allow full access.
   empty field and when you begin to write one. After you sent the same sentence three times, the keyboard asks whether to pin it. A phrase
   has at least two words with a space between them.
 - **It edits with swipes.** Right corrects, left deletes a word, and up or down changes the word. These gestures follow Fleksy.
-  The bar above the keys shows the arrow of the swipe beside each word, and the word fills while your finger moves.
+  The bar above the keys shows the arrow of the swipe beside each word, and a pale shape fills behind the word while
+  your finger moves to it. The bar keeps its words while a long swipe deletes, and changes once when the finger lifts.
 - **It has 32 languages and variants.** Korean, Thai, Lao, Khmer, Burmese, Tibetan and Mongolian have keys without correction.
 - **It fits foldables.** The keys split on a wide screen, and one-handed keys fit a large phone.
 

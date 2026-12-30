@@ -103,7 +103,7 @@ struct BrainTests {
         #expect(typist.field.board?.bar.first?.text == "↑ Tje")
         let point = try typist.middle("g")
         typist.brain.down(1, point, at: 0)
-        typist.brain.move(1, CGPoint(x: point.x + 16, y: point.y))
+        typist.brain.move(1, CGPoint(x: point.x + 20, y: point.y))
         #expect(typist.field.board?.bar.contains { $0.share > 0 && $0.share < 1 && !$0.fill.isEmpty } == true)
         typist.brain.up(1)
     }
