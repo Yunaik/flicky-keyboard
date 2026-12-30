@@ -255,13 +255,17 @@ export class BrowserTab {
 
   private async slide([x, y]: Spot, [dx, dy]: Spot, hold: number): Promise<void> {
     const touch = (type: string, touchPoints: object[]): Promise<object> => this.send('Input.dispatchTouchEvent', { type, touchPoints });
-    await touch('touchStart', [{ x, y }]);
-    await wait(hold);
+    // Without a hold the events go out together: a busy computer that answers late would make a hold of a tap.
+    const sent = [touch('touchStart', [{ x, y }])];
+    if (hold > 0) {
+      await Promise.all(sent);
+      await wait(hold);
+    }
     if (dx !== 0 || dy !== 0) {
-      await touch('touchMove', [{ x: x + dx, y: y + dy }]);
+      await Promise.all([...sent, touch('touchMove', [{ x: x + dx, y: y + dy }])]);
       // A finger that lifts at speed starts a fling, and Chrome gives no click for a tap that stops one.
       await wait(REST_MILLISECONDS);
     }
-    await touch('touchEnd', []);
+    await Promise.all([...sent, touch('touchEnd', [])]);
   }
 }
