@@ -26,9 +26,9 @@ export interface Point {
 
 /** The letters of one script. */
 type Script = 'russian' | 'kazakh' | 'arabic' | 'uyghur' | 'mongolian' | 'tibetan' | 'thai' | 'lao' | 'khmer' | 'burmese' | 'korean' | 'zhuyin';
-export type Arrangement = 'qwerty' | 'qwertz' | 'azerty' | 'dvorak' | 'colemak' | 'turkish' | Script;
+export type Arrangement = 'qwerty' | 'qwertz' | 'azerty' | 'dvorak' | 'colemak' | 'turkish' | 'spanish' | Script;
 /** The orders of Latin letters that the user can choose from. */
-export const ARRANGEMENTS: Arrangement[] = ['qwerty', 'qwertz', 'azerty', 'dvorak', 'colemak', 'turkish'];
+export const ARRANGEMENTS: Arrangement[] = ['qwerty', 'qwertz', 'azerty', 'dvorak', 'colemak', 'turkish', 'spanish'];
 
 /** columns is 0 for one block of keys, or the width of the whole board when it is split. */
 export interface Shape {
@@ -49,6 +49,7 @@ const LETTERS: Record<Arrangement, Halves> = {
   azerty: [['azert', 'yuiop'], ['qsdfg', 'ghjklm'], ['wxcv', 'vbn']],
   dvorak: [['pyf', 'gcrl'], ['aoeui', 'dhtns'], ['qjkx', 'bmwvz']],
   colemak: [['qwfpg', 'jluy'], ['arstd', 'dhneio'], ['zxcv', 'vbkm']],
+  spanish: [['qwert', 'yuiop'], ['asdfg', 'ghjklñ'], ['zxcv', 'vbnm']],
   turkish: [['qwert', 'yuıopğü'], ['asdfg', 'ghjklşi'], ['zxcv', 'vbnmöç']],
   russian: [['йцукен', 'гшщзх'], ['фывап', 'ролджэ'], ['ячсм', 'итьбю']],
   kazakh: [['әіңғ', 'үұқөһ'], ['йцукен', 'гшщзх'], ['фывап', 'ролджэ'], ['ячсм', 'итьбю']],

@@ -34,7 +34,7 @@ test('every arrangement has all letters, whole and split', () => {
     for (const columns of [0, 16]) {
       const { keys } = letterLayout('en', withLetters(letters, columns));
       const labels = keys.filter((key) => key.kind === 'letter').map((key) => key.label);
-      const wanted = letters === 'turkish' ? 'abcçdefgğhıijklmnoöpqrsştuüvwxyz' : 'abcdefghijklmnopqrstuvwxyz';
+      const wanted = letters === 'turkish' ? 'abcçdefgğhıijklmnoöpqrsştuüvwxyz' : letters === 'spanish' ? 'abcdefghijklmnñopqrstuvwxyz' : 'abcdefghijklmnopqrstuvwxyz';
       assert.deepEqual([...new Set(labels)].sort(), wanted.split('').sort(), `${letters} ${columns}`);
       if (columns === 0) assert.equal(labels.length, wanted.length, letters);
     }
@@ -46,6 +46,16 @@ test('Turkish has its own letters at the right end of each row', () => {
   assert.equal(rowOf(turkish, 0), 'q w e r t y u ı o p ğ ü');
   assert.equal(rowOf(turkish, 1), 'a s d f g h j k l ş i');
   assert.equal(rowOf(turkish, 2), 'shift z x c v b n m ö ç back');
+});
+
+test('Spanish has ñ beside l, and qwerty can still be chosen', () => {
+  for (const language of ['es', 'es_419'] as const) {
+    const spanish = letterLayout(language, WHOLE);
+    assert.equal(rowOf(spanish, 0), 'q w e r t y u i o p');
+    assert.equal(rowOf(spanish, 1), 'a s d f g h j k l ñ');
+    assert.equal(rowOf(spanish, 2), 'shift z x c v b n m back');
+  }
+  assert.equal(rowOf(letterLayout('es', { ...WHOLE, letters: { es: 'qwerty' } }), 1), 'a s d f g h j k l');
 });
 
 test('shift and backspace stay wide enough beside the long last row of Dvorak', () => {
