@@ -104,7 +104,17 @@ export class Phone {
     const keys = new Map(items.filter(({ text }) => /^\p{L}$/u.test(text)).map((item) => [item.text.toLowerCase(), item]));
     const [q, w, z, m] = ['q', 'w', 'z', 'm'].map((name) => keys.get(name) as Item);
     const side = 1.25 * (w.x - q.x);
-    return keys.set('shift', { ...z, x: Math.round(z.x - side) }).set('back', { ...m, x: Math.round(m.x + side) });
+    return keys.set('shift', { ...z, x: Math.round(z.x - side) }).set('back', { ...m, x: Math.round(m.x + side) }).set('search', { ...q, x: Math.round(m.x + side) });
+  }
+
+  /** While the letters are open; the search is above backspace once the emoji are. */
+  async placeOf(name: string): Promise<Item> {
+    return (await this.keys()).get(name) as Item;
+  }
+
+  async touchAt({ x, y }: Item): Promise<void> {
+    await this.until('the last used emoji', (items) => items.find(({ text }) => text === 'Recently used'));
+    this.touch(`-c ${x} ${y}`);
   }
 
   async type(word: string): Promise<void> {

@@ -5,12 +5,14 @@ final class PageModel: ObservableObject {
     @Published var page: Page
     let labels: Board.Labels
     let needsAccess: Bool
+    let picture: (String) -> Picture
     let choose: (String, Int) -> Void
 
-    init(page: Page, labels: Board.Labels, needsAccess: Bool, choose: @escaping (String, Int) -> Void) {
+    init(page: Page, labels: Board.Labels, needsAccess: Bool, picture: @escaping (String) -> Picture, choose: @escaping (String, Int) -> Void) {
         self.page = page
         self.labels = labels
         self.needsAccess = needsAccess
+        self.picture = picture
         self.choose = choose
     }
 }
@@ -37,7 +39,7 @@ struct PageView: View {
                 ForEach(Array(model.page.sections.enumerated()), id: \.offset) { _, section in
                     Section(section.title) {
                         if !section.bars.isEmpty { BarsView(bars: section.bars) }
-                        ForEach(section.rows) { row in RowView(row: row, labels: model.labels) { model.choose(row.id, $0) } }
+                        ForEach(section.rows) { row in RowView(row: row, labels: model.labels, picture: model.picture) { model.choose(row.id, $0) } }
                     }
                 }
             }
@@ -49,12 +51,43 @@ struct PageView: View {
     }
 }
 
+/// A picture of the keyboard in the colour of the text around it.
+private struct IconView: View {
+    let picture: Picture
+
+    var body: some View {
+        Rectangle()
+            .mask {
+                Canvas { context, size in
+                    context.withCGContext { picture.draw(in: $0, filling: CGRect(origin: .zero, size: size), ink: CGColor(gray: 0, alpha: 1)) }
+                }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 private struct RowView: View {
     let row: Page.Row
     let labels: Board.Labels
+    let picture: (String) -> Picture
     let choose: (Int) -> Void
 
     var body: some View {
+        if row.icon.isEmpty {
+            explained
+        } else {
+            HStack(alignment: .top, spacing: 12) {
+                IconView(picture: picture(row.icon))
+                    .frame(width: 20, height: 20)
+                    .frame(width: 32, height: 32)
+                    .foregroundStyle(Color.accentColor)
+                    .background(Color.accentColor.opacity(0.14), in: .rect(cornerRadius: 9))
+                explained.frame(minHeight: 32)
+            }
+        }
+    }
+
+    @ViewBuilder private var explained: some View {
         if row.hint.isEmpty {
             content
         } else {
@@ -73,7 +106,7 @@ private struct RowView: View {
         case .choice:
             VStack(alignment: .leading, spacing: 8) {
                 Text(row.title)
-                ChoiceView(row: row, choose: choose)
+                if row.pictures.isEmpty { ChoiceView(row: row, choose: choose) } else { PicturesView(row: row, picture: picture, choose: choose) }
             }
         case .info:
             LabeledContent(row.title, value: row.value)
@@ -96,6 +129,35 @@ private struct RowView: View {
             }
             .accessibilityHint(labels.forget)
         }
+    }
+}
+
+/// A tile for each option.
+private struct PicturesView: View {
+    private static let mostColumns = 5
+    let row: Page.Row
+    let picture: (String) -> Picture
+    let choose: (Int) -> Void
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: min(Self.mostColumns, row.options.count)), spacing: 6) {
+            ForEach(row.options.indices, id: \.self) { index in
+                let isChosen = row.options[index] == row.value
+                Button { choose(index) } label: {
+                    VStack(spacing: 4) {
+                        IconView(picture: picture(row.pictures[index])).frame(width: 22, height: 22)
+                        Text(row.options[index]).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .padding(.horizontal, 2)
+                    .background(isChosen ? Color.accentColor : Color(.tertiarySystemFill), in: .rect(cornerRadius: 12))
+                    .foregroundStyle(isChosen ? Color.white : Color.primary)
+                }
+                .accessibilityLabel(row.options[index])
+                .accessibilityAddTraits(isChosen ? .isSelected : [])
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 

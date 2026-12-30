@@ -439,8 +439,10 @@ test('the emoji groups start with the last used ones and show the skin tone', ()
   assert.deepEqual([groups.length, groups[0].emojis, groups[0].shown], [9, ['👍'], ['👍🏽']]);
   phone.keyboard.pickEmoji('👍');
   assert.equal(phone.text, '👍🏽');
-  phone.keyboard.deleteBack();
+  phone.touch('back');
   assert.equal(phone.text, '');
+  phone.keyboard.scrolledTo(8);
+  assert.deepEqual([phone.view.emoji?.group, phone.view.notice], [8, 'Flags']);
 });
 
 test('a new cursor position drops the text that was known', () => {
@@ -535,6 +537,7 @@ test('the keyboard speaks the language of the phone', () => {
   const phone = new FakePhone('', '', 'fr-FR');
   phone.keyboard.choose('emoji', 0);
   assert.equal(JSON.parse(phone.keyboard.emojiGroups())[0].name, 'Récents');
+  phone.touch('layer');
   phone.keyboard.tell('selectFirst');
   assert.equal(phone.view.notice, 'Sélectionnez d’abord du texte');
 });

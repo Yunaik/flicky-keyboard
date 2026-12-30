@@ -74,7 +74,7 @@ public final class Brain {
     public func tapBar(_ index: Int) { send("tapBar", index) }
     public func choose(_ row: String, _ option: Int) { send("choose", row, option) }
     public func pickEmoji(_ emoji: String) { send("pickEmoji", emoji) }
-    public func deleteBack() { send("deleteBack") }
+    public func scrolledTo(_ group: Int) { send("scrolledTo", group) }
     public func pasted(_ text: String) { send("pasted", text) }
     public func wordsArrived(_ names: [String]) { send("wordsArrived", names.joined(separator: " ")) }
     public func wordsFailed(_ names: [String], _ reason: WordStore.Refusal) { send("wordsFailed", names.joined(separator: " "), reason.rawValue) }

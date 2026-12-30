@@ -6,6 +6,7 @@ export const ES: Texts = {
   statisticsTitle: 'Estadísticas',
   offOn: ['no', 'sí'],
   settings: {
+    icons: { title: 'Iconos', hint: 'Las imágenes de mayúsculas, borrar y el botón del agente.', options: ['línea redonda', 'dos tonos', 'flechas'] },
     keyLayout: { title: 'Forma de las teclas', hint: '«Del tema» usa la forma propia del tema.', options: ['del tema', 'plana', 'cuadrada', 'suave', 'redonda', 'píldora'] },
     scheme: { title: 'Claro u oscuro', hint: 'Automático sigue a tu teléfono.', options: ['automático', 'claro', 'oscuro'] },
     size: { title: 'Altura de las teclas', hint: 'También hace más bajo o más alto todo el teclado.', options: ['mínima', 'pequeña', 'normal', 'grande', 'enorme'] },
@@ -84,7 +85,7 @@ export const ES: Texts = {
   },
   keys: { all: 'todo', cut: 'cortar', copy: 'copiar', paste: 'pegar', undo: 'desh.', holdToTalk: 'mantén para hablar', done: 'Listo', pasteButton: 'Pegar' },
   labels: {
-    done: 'Listo', search: 'Buscar emojis (en inglés)', backToEmoji: 'Volver a todos los emojis', letters: 'Letras', remove: 'Borrar', forget: 'Olvidar esta palabra',
+    done: 'Listo', search: 'Buscar emojis (en inglés)', backToEmoji: 'Volver a todos los emojis', remove: 'Borrar', forget: 'Olvidar esta palabra',
     needsAccess: 'El sonido y la vibración necesitan acceso total: Ajustes, Apps, Flicky, Teclados.',
     emojiGroups: ['Usados recientemente', 'Caritas y personas', 'Animales y naturaleza', 'Comida y bebida', 'Actividades', 'Viajes y lugares', 'Objetos', 'Símbolos', 'Banderas'],
   },

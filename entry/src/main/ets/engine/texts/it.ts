@@ -6,6 +6,7 @@ export const IT: Texts = {
   statisticsTitle: 'Statistiche',
   offOn: ['no', 'sì'],
   settings: {
+    icons: { title: 'Icone', hint: 'Le immagini su maiuscole, cancella e pulsante agente.', options: ['linea tonda', 'due toni', 'frecce'] },
     keyLayout: { title: 'Forma dei tasti', hint: '«Dal tema» usa la forma prevista dal tema.', options: ['dal tema', 'piatta', 'quadrata', 'morbida', 'tonda', 'pillola'] },
     scheme: { title: 'Chiaro o scuro', hint: 'Automatico segue il telefono.', options: ['automatico', 'chiaro', 'scuro'] },
     size: { title: 'Altezza dei tasti', hint: 'Rende più bassa o più alta anche tutta la tastiera.', options: ['minima', 'piccola', 'normale', 'grande', 'enorme'] },
@@ -84,7 +85,7 @@ export const IT: Texts = {
   },
   keys: { all: 'tutto', cut: 'taglia', copy: 'copia', paste: 'incol.', undo: 'annul.', holdToTalk: 'tieni premuto per parlare', done: 'Fine', pasteButton: 'Incolla' },
   labels: {
-    done: 'Fine', search: 'Cerca emoji (in inglese)', backToEmoji: 'Torna a tutte le emoji', letters: 'Lettere', remove: 'Cancella', forget: 'Dimentica questa parola',
+    done: 'Fine', search: 'Cerca emoji (in inglese)', backToEmoji: 'Torna a tutte le emoji', remove: 'Cancella', forget: 'Dimentica questa parola',
     needsAccess: 'Suono e vibrazione richiedono l’accesso completo: Impostazioni, App, Flicky, Tastiere.',
     emojiGroups: ['Usate di recente', 'Faccine e persone', 'Animali e natura', 'Cibo e bevande', 'Attività', 'Viaggi e luoghi', 'Oggetti', 'Simboli', 'Bandiere'],
   },

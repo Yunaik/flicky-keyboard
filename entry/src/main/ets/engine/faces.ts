@@ -1,20 +1,21 @@
 import type { Language } from './languages';
 import { shifted } from './casing';
 import { graphemes } from './grapheme';
+import type { Icon } from './icons';
+import { actionIcon, EMOJI_ICONS, iconIn } from './icons';
 import { LANGUAGES } from './languages';
 import type { Key, KeyKind, Layout } from './layout';
-import type { ActionName, Settings, Shortcut } from './settings';
+import type { Settings, Shortcut } from './settings';
+import { ACTION_NAMES } from './settings';
 import type { Texts } from './texts/texts';
 import { themeTitle } from './texts/titles';
 import type { GroupName, Palette, ThemeName } from './theme';
 import { paletteFor, themeNamed } from './theme';
 import { parts } from './tint';
 
-/** The pictures in resources/base/media that keys show. */
-export type Icon = 'shift' | 'shift_on' | 'shift_lock' | 'shift_exact' | 'backspace' | 'agent';
-
 /** How one key looks; an empty colour is not drawn. */
 export interface Face {
+  /** Names the key for a screen reader when it has an icon. */
   label: string;
   /** Drawn in place of the label when it is not empty. */
   icon: Icon | '';
@@ -24,7 +25,7 @@ export interface Face {
 }
 
 /** The settings that labels and colours depend on; the others can change without a new face. */
-export type FaceSettings = Pick<Settings, 'theme' | 'scheme' | 'hue' | 'keyLayout' | 'action' | 'shortcuts'>;
+export type FaceSettings = Pick<Settings, 'theme' | 'scheme' | 'hue' | 'keyLayout' | 'icons' | 'action' | 'shortcuts'>;
 
 /** What the labels and colours of the keys depend on. */
 export interface Scene {
@@ -39,6 +40,8 @@ export interface Scene {
   isUpper: boolean;
   isLocked: boolean;
   isCorrecting: boolean;
+  /** The marked group of the emoji panel, or -1. */
+  emojiGroup: number;
 }
 
 const WIDE_SPACE = 5;
@@ -46,12 +49,7 @@ const SHORTCUT_LABEL_LENGTH = 4;
 const CLIP_LABEL_LENGTH = 20;
 /** Follows the name of a group that a tap opens. */
 const GROUP_MARK = ' ›';
-/** The agent has a picture. */
-const ACTION_LABELS: Record<ActionName, (scene: Scene) => string> = {
-  agent: () => 'agent', enter: () => '↵', emoji: () => '☺\uFE0E', symbols: (scene) => (scene.hasLetters ? '123' : 'ABC'), undo: () => '↶',
-  language: (scene) => scene.language.toUpperCase(), clipboard: ({ texts }) => texts.keys.paste, dictionary: () => 'Aa', settings: () => '⚙\uFE0E', hide: () => '⌄',
-};
-const SPECIAL: KeyKind[] = ['shift', 'page', 'back', 'layer'];
+const SPECIAL: KeyKind[] = ['shift', 'page', 'back', 'layer', 'emojiGroup', 'search'];
 const BOXES: KeyKind[] = ['theme', 'group', 'setting'];
 const PANEL_KINDS: KeyKind[] = [...BOXES, 'clip', 'paste', 'character'];
 /** How much of the letter colour fills a box in themes without key shapes. */
@@ -83,12 +81,20 @@ function letterLabel(letter: string, scene: Scene): string {
   return scene.hasLetters && scene.isUpper ? shifted(letter, scene.language) : letter;
 }
 
+/** The action button leads from the symbols to the letters, which has no picture. */
+function leadsBack({ settings, hasLetters }: Scene): boolean {
+  return settings.action === 'symbols' && !hasLetters;
+}
+
 /** The labels that differ from the key's own. */
 const LABELS: Partial<Record<KeyKind, (key: Key, scene: Scene) => string>> = {
   letter: (key, scene) => letterLabel(key.label, scene),
   extra: (key, scene) => LANGUAGES[scene.language].keyNames[key.label] ?? (scene.isUpper ? shifted(key.label, scene.language) : key.label),
   space: (key, scene) => LANGUAGES[scene.language].name + (key.w >= WIDE_SPACE ? `  ·  ${scene.texts.keys.holdToTalk}` : ''),
-  action: (_key, scene) => ACTION_LABELS[scene.settings.action](scene),
+  action: (_key, scene) => (leadsBack(scene) ? 'ABC' : scene.texts.settings.action.options[ACTION_NAMES.indexOf(scene.settings.action)]),
+  back: (_key, { texts }) => texts.labels.remove,
+  emojiGroup: (key, { texts }) => texts.labels.emojiGroups[Number(key.label)],
+  search: (_key, { texts }) => texts.labels.search,
   character: (key) => shorten(key.label, CLIP_LABEL_LENGTH),
   clip: (key) => shorten(key.label, CLIP_LABEL_LENGTH),
   paste: (_key, { texts }) => texts.keys.pasteButton,
@@ -97,16 +103,18 @@ const LABELS: Partial<Record<KeyKind, (key: Key, scene: Scene) => string>> = {
   group: (key, { texts }) => texts.themeGroups[key.label as GroupName] + GROUP_MARK,
 };
 
-function shiftIcon(scene: Scene): Icon {
+function shiftIcon(scene: Scene): 'shift' | 'shift_on' | 'shift_lock' | 'shift_exact' {
   if (!scene.isCorrecting) return 'shift_exact';
   if (scene.isLocked) return 'shift_lock';
   return scene.isUpper ? 'shift_on' : 'shift';
 }
 
-const ICONS: Partial<Record<KeyKind, (scene: Scene) => Icon | ''>> = {
-  shift: shiftIcon,
-  back: () => 'backspace',
-  action: ({ settings }) => (settings.action === 'agent' ? 'agent' : ''),
+const ICONS: Partial<Record<KeyKind, (scene: Scene, key: Key) => Icon | ''>> = {
+  shift: (scene) => iconIn(scene.settings.icons, shiftIcon(scene)),
+  back: ({ settings }) => iconIn(settings.icons, 'backspace'),
+  action: (scene) => (leadsBack(scene) ? '' : actionIcon(scene.settings.action, scene.settings.icons)),
+  emojiGroup: (_scene, key) => EMOJI_ICONS[Number(key.label)],
+  search: () => 'search',
 };
 
 /** Words on a letter key, such as "paste", must fit its width. */
@@ -130,7 +138,8 @@ function faint(color: string): string {
   return `rgba(${red}, ${green}, ${blue}, ${BOX_FILL})`;
 }
 
-function colorsOf(kind: KeyKind, palette: Palette): { ink: string; color: string } {
+function colorsOf({ kind, label }: Key, palette: Palette, { emojiGroup }: Scene): { ink: string; color: string } {
+  if (kind === 'emojiGroup' && Number(label) === emojiGroup) return { ink: palette.ink, color: palette.pressed };
   if (kind === 'action') return { ink: palette.agentInk, color: palette.agent };
   if (SPECIAL.includes(kind)) return { ink: palette.specialInk, color: palette.special };
   const isBareBox = palette.key.length === 0 && PANEL_KINDS.includes(kind);
@@ -153,7 +162,7 @@ export function actionFace(palette: Palette, scene: Scene): Face {
 export function facesOf(layout: Layout, palette: Palette, scene: Scene): Face[] {
   return layout.keys.map((key) => {
     const label = LABELS[key.kind]?.(key, scene) ?? key.label;
-    const colors = key.kind === 'theme' ? sampleOf(themeNamed(key.label), scene) : colorsOf(key.kind, palette);
-    return { label, icon: ICONS[key.kind]?.(scene) ?? '', size: sizeOf(key.kind, label), ...colors };
+    const colors = key.kind === 'theme' ? sampleOf(themeNamed(key.label), scene) : colorsOf(key, palette, scene);
+    return { label, icon: ICONS[key.kind]?.(scene, key) ?? '', size: sizeOf(key.kind, label), ...colors };
   });
 }

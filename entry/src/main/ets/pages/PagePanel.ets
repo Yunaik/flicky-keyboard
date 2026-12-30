@@ -1,10 +1,12 @@
 import { DayBar, Page, Row as PageRow, Section } from '../engine/page';
 import { Labels } from '../engine/texts/texts';
 import { runtime } from '../ime/Runtime';
+import { ICONS } from './Icons';
 import { Lines } from './Lines';
 
 const BAR_HEIGHT = 56;
 const ROW_HEIGHT = 48;
+const MOST_COLUMNS = 5;
 
 /** A heading, a chart or a row of a page. */
 class Line {
@@ -19,7 +21,7 @@ class Line {
   }
 
   id(): string {
-    return `${this.title} ${JSON.stringify(this.bars)} ${this.row?.id} ${this.row?.value}`;
+    return `${this.title} ${JSON.stringify(this.bars)} ${this.row?.id} ${this.row?.value} ${this.row?.pictures}`;
   }
 }
 
@@ -129,10 +131,46 @@ export struct PagePanel {
     .backgroundColor($r('sys.color.ohos_id_color_list_card_bg'))
   }
 
+  /** A tile for each option. */
+  @Builder
+  pictures(row: PageRow) {
+    Flex({ wrap: FlexWrap.Wrap }) {
+      ForEach(row.options, (option: string, index: number) => {
+        Column({ space: 4 }) {
+          Image(ICONS[row.pictures[index]])
+            .width(22)
+            .height(22)
+            .fillColor(option === row.value ? Color.White : $r('sys.color.ohos_id_color_text_primary'))
+          Text(option)
+            .fontSize(11)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .fontColor(option === row.value ? Color.White : $r('sys.color.ohos_id_color_text_primary'))
+        }
+        .width(`${100 / Math.min(MOST_COLUMNS, row.options.length)}%`)
+        .padding({ left: 2, right: 2, top: 9, bottom: 7 })
+        .borderRadius(12)
+        .backgroundColor(option === row.value ? $r('sys.color.ohos_id_color_emphasize') : $r('sys.color.ohos_id_color_sub_background'))
+        .onClick(() => this.choose(row.id, index))
+      }, (option: string, index: number) => `${option} ${option === row.value} ${row.pictures[index]}`)
+    }
+    .width('100%')
+    .padding({ bottom: 10 })
+  }
+
   @Builder
   rowView(row: PageRow) {
     Column() {
       Row() {
+        if (row.icon.length > 0) {
+          Stack() {
+            Column().width('100%').height('100%').borderRadius(9).backgroundColor($r('sys.color.ohos_id_color_emphasize')).opacity(0.14)
+            Image(ICONS[row.icon]).width(20).height(20).fillColor($r('sys.color.ohos_id_color_emphasize'))
+          }
+          .width(32)
+          .height(32)
+          .margin({ right: 12 })
+        }
         Text(row.title).fontSize(16).layoutWeight(1).fontColor($r('sys.color.ohos_id_color_text_primary'))
         if (row.kind === 'switch') {
           Toggle({ type: ToggleType.Switch, isOn: row.value === row.options[1] })
@@ -160,7 +198,9 @@ export struct PagePanel {
       if (row.hint.length > 0) {
         Text(row.hint).fontSize(13).width('100%').fontColor($r('sys.color.ohos_id_color_text_secondary')).padding({ bottom: 10 })
       }
-      if (row.kind === 'choice') {
+      if (row.pictures.length > 0) {
+        this.pictures(row)
+      } else if (row.kind === 'choice') {
         Scroll() {
           Row({ space: 6 }) {
             ForEach(row.options, (option: string, index: number) => {

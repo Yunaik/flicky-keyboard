@@ -14,6 +14,7 @@ import android.widget.ListView
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -81,13 +82,29 @@ class ViewsTest {
     private fun View.everyView(): List<View> = listOf(this) + ((this as? ViewGroup)?.let { group -> List(group.childCount, group::getChildAt) }.orEmpty().flatMap { it.everyView() })
 
     private fun pageOf(title: String, chosen: String): Page {
-        val rows = List(40) { """{"id":"row $it","title":"$title $it","value":"$chosen","hint":"","kind":"choice","options":["first option","second option","third option","fourth option","last option"]}""" }
+        val rows = List(40) { """{"id":"row $it","title":"$title $it","value":"$chosen","hint":"","icon":"palette","pictures":[],"kind":"choice","options":["first option","second option","third option","fourth option","last option"]}""" }
         return Page(JSONObject("""{"title":"$title","back":"done","sections":[{"title":"","bars":[],"rows":$rows}]}"""))
     }
 
     private fun show(page: Page, choose: (String, Int) -> Unit): PageView {
-        val labels = Labels(JSONObject("""{"done":"","search":"","letters":"","remove":"","forget":""}"""))
-        return PageView(context, page, labels, choose).also { it.settle() }
+        val labels = Labels(JSONObject("""{"done":"","search":"","forget":""}"""))
+        return PageView(context, page, labels, { name -> context.assets.open("$name.svg").use(::Picture) }, choose).also { it.settle() }
+    }
+
+    @Test
+    fun optionsWithPicturesAreTilesInLinesOfFive() = onMain {
+        val names = List(7) { "option $it" }
+        val row = JSONObject(mapOf("id" to "action", "title" to "Action", "value" to "option 6", "hint" to "", "icon" to "button", "kind" to "choice"))
+            .put("options", JSONArray(names)).put("pictures", JSONArray(List(7) { "backspace_tone" }))
+        val sections = JSONArray().put(JSONObject(mapOf("title" to "")).put("bars", JSONArray()).put("rows", JSONArray().put(row)))
+        val chosen = mutableListOf<String>()
+        val view = show(Page(JSONObject(mapOf("title" to "Settings", "back" to "done")).put("sections", sections))) { id, option -> chosen += "$id $option" }
+        val tiles = view.everyView().filter { it.contentDescription?.startsWith("option") == true }
+        assertEquals(names, tiles.map { "${it.contentDescription}" })
+        assertEquals(listOf("option 6"), tiles.filter(View::isSelected).map { "${it.contentDescription}" })
+        assertTrue(tiles.maxOf(View::getWidth) - tiles.minOf(View::getWidth) <= 1)
+        tiles[3].performClick()
+        assertEquals(listOf("action 3"), chosen)
     }
 
     private fun PageView.settle() = place(Math.round(360 * density), Math.round(300 * density))
@@ -227,7 +244,7 @@ class ViewsTest {
             "palette":{"board":["#101010","#101010"],"backdrop":"","shade":0,"band":"","pressed":"#CCCCCC","ink":"#111111","quiet":"#555555","edge":"","gap":2,"radius":4,"depth":0},
             "layout":{"columns":1,"rows":1,"keys":[]},"faces":[],"photo":"","pressed":-1,"options":{"words":[],"index":0},"notice":"",
             "left":0,"right":0,"stripHeight":40,"boardHeight":200,"lift":0,"bandRow":-1,
-            "labels":{"done":"","search":"","letters":"","remove":"","forget":""}
+            "labels":{"done":"","search":"","forget":""}
         }"""
     }
 }

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import type { IconSet } from '../entry/src/main/ets/engine/icons';
 import type { Page, Row } from '../entry/src/main/ets/engine/page';
 import { changed, settingsPage, statisticsPage, wordsPage } from '../entry/src/main/ets/engine/page';
 import type { Settings } from '../entry/src/main/ets/engine/settings';
-import { defaultSettings } from '../entry/src/main/ets/engine/settings';
+import { ACTION_NAMES, defaultSettings, parseSettings } from '../entry/src/main/ets/engine/settings';
 import { EN } from '../entry/src/main/ets/engine/texts/en';
 
 const MONDAY = new Date(2026, 11, 28, 14, 5);
@@ -41,6 +44,31 @@ test('the settings end with where to send feedback and then the experiments', ()
   const hint = 'Send ideas and problems from the Flicky app.';
   assert.deepEqual([lastRow(false).title, lastRow(false).kind, lastRow(false).hint], ['Feedback', 'info', hint]);
   assert.deepEqual([lastRow(true).title, lastRow(true).kind, lastRow(true).hint], ['Feedback', 'open', hint]);
+});
+
+test('every setting has a picture of its own, and all pictures exist', () => {
+  const rows = settingsPage(used({ pinsPhrases: true }), 0, MONDAY, EN, true).sections.slice(1).flatMap((section) => section.rows);
+  const icons = rows.map(({ icon }) => icon);
+  assert.equal(new Set(icons).size, rows.length, icons.join(' '));
+  for (const picture of [...icons, ...rows.flatMap(({ pictures }) => pictures)]) {
+    assert.ok(existsSync(join(import.meta.dirname, `../entry/src/main/resources/base/media/${picture}.svg`)), `no picture ${picture}`);
+  }
+});
+
+test('the options of the action button and of the icons have pictures, in the chosen set', () => {
+  const pictures = (title: string, icons: IconSet): string[] | undefined =>
+    settingsPage(used({ icons }), 0, MONDAY, EN, false).sections.flatMap(({ rows }) => rows).find((row) => row.title === title)?.pictures;
+  assert.equal(pictures('Action button', 'line')?.length, ACTION_NAMES.length);
+  assert.deepEqual([pictures('Action button', 'line')?.[0], pictures('Action button', 'tone')?.[0]], ['agent', 'agent_tone']);
+  assert.deepEqual(pictures('Icons', 'arrow'), ['backspace', 'backspace_tone', 'backspace_arrow']);
+  assert.deepEqual(pictures('Light or dark', 'line'), []);
+});
+
+test('stored settings keep the set of icons, and older or unknown ones get the rounded lines', () => {
+  const stored = used({ icons: 'arrow' });
+  assert.equal(parseSettings(JSON.stringify(stored)).icons, 'arrow');
+  assert.equal(parseSettings('{"theme":"sunset","keyLayout":"soft"}').icons, 'line');
+  assert.equal(parseSettings('{"icons":"later"}').icons, 'line');
 });
 
 test('the statistics show the share of corrected words and where the finger lands', () => {

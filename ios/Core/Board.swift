@@ -52,7 +52,7 @@ public struct Board: Equatable {
 
     /// What the views of iOS say in the user's language.
     public struct Labels: Decodable, Equatable {
-        public let done, search, letters, remove, forget, needsAccess: String
+        public let done, search, forget, needsAccess: String
     }
 
     /// The parts that change with most touches.
@@ -65,7 +65,7 @@ public struct Board: Equatable {
         public let left, right, stripHeight, boardHeight, lift: Double
         public let bandRow: Int
         public let action: Action?
-        /// A page or the emoji panel covers the strip and the keys.
+        /// Covers the strip and the keys.
         public let page: Page?
         public let emoji: EmojiPanel?
         public let search: Search?
@@ -112,7 +112,11 @@ public struct Board: Equatable {
     /// True when only the highlight, the pop-up or the strip differs.
     public func hasSameKeys(as other: Board) -> Bool {
         (palette, layout, faces) == (other.palette, other.layout, other.faces)
-            && [self.left, self.right, self.stripHeight, self.boardHeight, self.lift, Double(self.bandRow)]
-            == [other.left, other.right, other.stripHeight, other.boardHeight, other.lift, Double(other.bandRow)]
+            && hasSamePlaces(as: other) && self.bandRow == other.bandRow
+    }
+
+    /// True when the same layout has its keys in the same frames.
+    public func hasSamePlaces(as other: Board) -> Bool {
+        [self.left, self.right, self.stripHeight, self.boardHeight, self.lift] == [other.left, other.right, other.stripHeight, other.boardHeight, other.lift]
     }
 }

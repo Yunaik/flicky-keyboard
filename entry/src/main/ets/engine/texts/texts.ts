@@ -1,7 +1,7 @@
 import type { GroupName } from '../theme';
 
 /** The settings that have a title and an explanation, by the names of their rows. */
-export type SettingName = 'keyLayout' | 'scheme' | 'size' | 'lift' | 'hand' | 'highlightsRow' | 'popUps' | 'bottomRow' | 'action' | 'numberRow'
+export type SettingName = 'icons' | 'keyLayout' | 'scheme' | 'size' | 'lift' | 'hand' | 'highlightsRow' | 'popUps' | 'bottomRow' | 'action' | 'numberRow'
   | 'periodKey' | 'bar' | 'split' | 'sound' | 'vibration' | 'swipeReach' | 'holdTime' | 'deleteSpeed' | 'holdsShortcut' | 'corrects' | 'capitalizes' | 'learnsWords'
   | 'readsPrevious' | 'touchZones' | 'learnsTouch' | 'suggestsNext' | 'pinsPhrases' | 'phrases' | 'skinTone' | 'theme' | 'languages' | 'shortcut' | 'words' | 'clips' | 'feedback';
 
@@ -32,7 +32,7 @@ export interface Labels {
   done: string;
   search: string;
   backToEmoji: string;
-  letters: string;
+  /** Backspace. */
   remove: string;
   forget: string;
   needsAccess: string;

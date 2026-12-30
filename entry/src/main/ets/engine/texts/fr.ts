@@ -6,6 +6,7 @@ export const FR: Texts = {
   statisticsTitle: 'Statistiques',
   offOn: ['non', 'oui'],
   settings: {
+    icons: { title: 'Icônes', hint: 'Les images des touches majuscule, effacer et agent.', options: ['trait arrondi', 'deux tons', 'flèches'] },
     keyLayout: { title: 'Forme des touches', hint: '« Du thème » utilise la forme prévue par le thème.', options: ['du thème', 'plate', 'carrée', 'douce', 'ronde', 'pilule'] },
     scheme: { title: 'Clair ou sombre', hint: 'Automatique suit votre téléphone.', options: ['automatique', 'clair', 'sombre'] },
     size: { title: 'Hauteur des touches', hint: 'Rend aussi tout le clavier plus bas ou plus haut.', options: ['mini', 'petite', 'normale', 'grande', 'géante'] },
@@ -84,7 +85,7 @@ export const FR: Texts = {
   },
   keys: { all: 'tout', cut: 'coup.', copy: 'cop.', paste: 'coll.', undo: 'annul.', holdToTalk: 'maintenir pour parler', done: 'OK', pasteButton: 'Coller' },
   labels: {
-    done: 'OK', search: 'Chercher un emoji (en anglais)', backToEmoji: 'Retour à tous les emoji', letters: 'Lettres', remove: 'Supprimer', forget: 'Oublier ce mot',
+    done: 'OK', search: 'Chercher un emoji (en anglais)', backToEmoji: 'Retour à tous les emoji', remove: 'Supprimer', forget: 'Oublier ce mot',
     needsAccess: 'Le son et la vibration demandent l’accès complet : Réglages, Apps, Flicky, Claviers.',
     emojiGroups: ['Récents', 'Smileys et personnes', 'Animaux et nature', 'Nourriture et boissons', 'Activités', 'Voyages et lieux', 'Objets', 'Symboles', 'Drapeaux'],
   },

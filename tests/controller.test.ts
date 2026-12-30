@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import type { View } from '../entry/src/main/ets/engine/controller';
+import type { EmojiPanel, View } from '../entry/src/main/ets/engine/controller';
 import { Controller } from '../entry/src/main/ets/engine/controller';
 import { buildLexicon } from '../scripts/lexicon';
 import { centerOf } from '../entry/src/main/ets/engine/layout';
@@ -378,12 +378,126 @@ test('swiping left on backspace opens all emoji, and they stay open', () => {
   controller.pickEmoji('👍');
   controller.pickEmoji('🫎');
   assert.equal(text, '👍🫎');
-  controller.deleteBack();
+  tap('back');
   assert.equal(text, '👍');
   assert.ok(view.emoji);
-  controller.choose('done', 0);
+  tap('ABC');
   assert.equal(view.emoji, null);
   assert.ok(view.layout.keys.some((key) => key.label === 'q'));
+});
+
+test('a second swipe to the left on backspace returns to the letters and deletes nothing', () => {
+  type('hello');
+  for (const distance of [-30, -200]) {
+    swipe('back', distance, 0);
+    assert.ok(view.emoji);
+    swipe('back', distance, 0);
+    assert.equal(view.emoji, null);
+    assert.ok(place('q'));
+  }
+  assert.equal(text, 'Hello ');
+});
+
+test('backspace, the key for the letters and the height stay where they are when the emoji open', () => {
+  const shapes: Partial<Settings>[] = [
+    {}, { bottomRow: false }, { numberRow: true }, { split: 'on' }, { hand: 'left' }, { hand: 'right' }, { size: 4 }, { letters: { th: 'thai' }, language: 'th' },
+  ];
+  for (const shape of shapes) {
+    start({ ...defaultSettings(), ...shape });
+    const corner = shape.bottomRow === false ? 'shift' : 'layer';
+    const before = [place('back'), place(corner), view.boardHeight, view.stripHeight, view.lift];
+    swipe('back', -30, 0);
+    assert.deepEqual([place('back'), place('layer'), view.boardHeight, view.stripHeight, view.lift], before, JSON.stringify(shape));
+  }
+});
+
+test('the grid of emoji lies above the groups and beside backspace, and covers no key', () => {
+  for (const shape of [{}, { bottomRow: false }, { numberRow: true }, { split: 'on' as const }, { hand: 'right' as const }]) {
+    start({ ...defaultSettings(), ...shape });
+    swipe('back', -30, 0);
+    const { grid } = view.emoji as EmojiPanel;
+    assert.ok(grid.left >= view.left && grid.width > width / 2 && grid.height >= 2 * 44, JSON.stringify(shape));
+    for (const { kind, label } of view.layout.keys) {
+      const [x, y] = place(kind === 'emojiGroup' ? label : kind);
+      assert.ok(x > grid.left + grid.width || y > grid.height, `${kind} ${label}`);
+    }
+  }
+});
+
+test('the emoji open at the last used ones, whose key comes first after ABC', () => {
+  swipe('back', -30, 0);
+  const bottom = view.layout.keys.filter(({ y }) => y === view.layout.rows - 1).sort((a, b) => a.x - b.x);
+  const icons = bottom.map((key) => view.faces[view.layout.keys.indexOf(key)].icon);
+  assert.deepEqual(icons, ['', 'clock', 'smile', 'paw', 'food', 'ball', 'car', 'bulb', 'heart', 'flag']);
+  assert.deepEqual([bottom[0].label, view.notice, view.emoji?.group, view.emoji?.jumps], ['ABC', 'Recently used', 0, 0]);
+});
+
+test('without used emoji the panel opens at the first group', () => {
+  start({ ...defaultSettings(), emojis: [] });
+  swipe('back', -30, 0);
+  assert.deepEqual([view.emoji?.group, view.notice], [1, 'Smileys & People']);
+});
+
+test('the heading and the marked group follow the grid, and a tap on a group moves it', () => {
+  const marked = (): string[] => view.layout.keys.filter((_, i) => view.faces[i].color === view.palette.pressed).map(({ label }) => label);
+  swipe('back', -30, 0);
+  assert.deepEqual(marked(), ['0']);
+  controller.scrolledTo(1);
+  assert.deepEqual([view.notice, marked(), view.emoji?.jumps], ['Smileys & People', ['1'], 0]);
+  tap('3');
+  assert.deepEqual([view.notice, marked(), view.emoji?.jumps], ['Food & Drink', ['3'], 1]);
+  tap('3');
+  assert.equal(view.emoji?.jumps, 2);
+  assert.equal(text, '');
+  tap('ABC');
+  controller.scrolledTo(4);
+  assert.equal(view.notice, '');
+});
+
+test('holding backspace among the emoji deletes until the finger lifts', () => {
+  swipe('back', -30, 0);
+  for (let i = 0; i < 9; i++) controller.pickEmoji('🦄');
+  const before = felt.length;
+  hold('back');
+  assert.deepEqual([text.length, felt.length - before], [8 * 2, 2]);
+  advance(200);
+  const left = text;
+  assert.ok(left.length < 7 * 2 && left.length > 0, left);
+  controller.up(0);
+  advance(500);
+  assert.equal(text, left);
+  assert.ok(view.emoji);
+});
+
+test('swipes up and down on backspace mean the same among the emoji', () => {
+  swipe('back', -30, 0);
+  swipe('back', 0, -30);
+  swipe('back', 0, 30);
+  assert.deepEqual(calls, ['enter', 'hide']);
+});
+
+test('the search key looks for emoji, and an empty place between the keys does nothing', () => {
+  swipe('back', -30, 0);
+  const [x, y] = place('back');
+  controller.down(1, x, y - view.boardHeight / view.layout.rows, clock);
+  controller.up(1);
+  assert.equal(view.search, null);
+  assert.ok(view.emoji);
+  tap('search');
+  assert.equal(view.search?.text, '');
+});
+
+test('the user chooses among three sets of icons', () => {
+  const icons = (): string[] => ['shift', 'back', 'action'].map((kind) => view.faces[view.layout.keys.findIndex((key) => key.kind === kind)].icon);
+  tap('a');
+  assert.deepEqual(icons(), ['shift', 'backspace', 'agent']);
+  controller.choose('icons', 1);
+  assert.equal(saved.icons, 'tone');
+  assert.deepEqual(icons(), ['shift_tone', 'backspace_tone', 'agent_tone']);
+  controller.choose('icons', 2);
+  assert.deepEqual(icons(), ['shift_arrow', 'backspace_arrow', 'agent']);
+  tap('shift');
+  assert.equal(icons()[0], 'shift_on_arrow');
 });
 
 test('the last used emoji come first the next time, once each, and the open panel does not move', () => {
@@ -393,7 +507,7 @@ test('the last used emoji come first the next time, once each, and the open pane
   controller.pickEmoji('🐸');
   controller.pickEmoji('🦄');
   assert.deepEqual(view.emoji?.recent, before);
-  controller.choose('done', 0);
+  tap('layer');
   swipe('back', -30, 0);
   assert.deepEqual(view.emoji?.recent.slice(0, 3), ['🦄', '🐸', defaultSettings().emojis[0]]);
   for (const emoji of EMOJI_GROUPS[1].emojis) controller.pickEmoji(emoji);
@@ -2776,7 +2890,7 @@ test('backspace takes back the request for a shortcut and leaves the text alone'
 
 test('while a shortcut waits for its key, the action button works unless it changes the text', () => {
   const sees: [ActionName, () => boolean, string][] = [
-    ['emoji', () => view.emoji !== null, ''], ['settings', () => view.page?.title === 'Settings', ''],
+    ['emoji', () => view.emoji !== null, 'Recently used'], ['settings', () => view.page?.title === 'Settings', ''],
     ['dictionary', () => view.page?.title === 'Dictionary', ''], ['clipboard', () => view.faces.some(({ label }) => label === 'Paste'), EN.notices.clips],
     ['symbols', () => spots('@').length > 0, WAITING], ['hide', () => calls.includes('hide'), WAITING],
     ['undo', () => spots('q').length > 0, WAITING], ['language', () => saved.language === 'de', WAITING],

@@ -65,8 +65,9 @@ test('the keys below the open settings write into the field', async () => {
 });
 
 test('the emoji search writes an emoji', async () => {
+  const search = await phone.placeOf('search');
   await phone.swipe('back', [-2, 0]);
-  await phone.tap('🔍 Search emoji');
+  await phone.touchAt(search);
   await phone.type('pizza');
   await phone.tap('🍕');
   await phone.reads('🍕');

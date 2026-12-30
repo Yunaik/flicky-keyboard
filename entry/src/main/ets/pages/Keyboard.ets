@@ -1,11 +1,13 @@
-import { PopUp, SearchField, View } from '../engine/controller';
-import { Face, Icon } from '../engine/faces';
+import { EmojiPanel, PopUp, SearchField, View } from '../engine/controller';
+import { Face } from '../engine/faces';
+import { Icon } from '../engine/icons';
 import { Key } from '../engine/layout';
 import { BACK_TO_EMOJI, Page } from '../engine/page';
 import { Backdrop, Palette, paletteFor } from '../engine/theme';
 import { NAVIGATION_SPACE } from '../engine/settings';
 import { runtime } from '../ime/Runtime';
-import { EmojiPanel } from './EmojiPanel';
+import { EmojiGrid } from './EmojiGrid';
+import { ICONS } from './Icons';
 import { PagePanel } from './PagePanel';
 
 const ICON_SIZE = 22;
@@ -64,7 +66,7 @@ struct Keyboard {
   @State lift: number = 0;
   @State page: Page | null = null;
   @State pageHeight: number = 0;
-  @State hasEmoji: boolean = false;
+  @State emoji: EmojiPanel | null = null;
   @State search: SearchField | null = null;
   @State action: Face | null = null;
   @State actionWidth: number = 0;
@@ -81,7 +83,7 @@ struct Keyboard {
     this.view = view;
     this.page = view.page;
     this.pageHeight = view.pageHeight;
-    this.hasEmoji = view.emoji !== null;
+    this.emoji = view.emoji;
     this.search = view.search;
     this.stripHeight = view.stripHeight;
     this.action = view.action === null ? null : view.action.face;
@@ -123,25 +125,6 @@ struct Keyboard {
         return $r('app.media.dunes');
       case 'photo':
         return this.photo;
-      default:
-        return '';
-    }
-  }
-
-  private iconOf(icon: Icon | ''): ResourceStr {
-    switch (icon) {
-      case 'shift':
-        return $r('app.media.shift');
-      case 'shift_on':
-        return $r('app.media.shift_on');
-      case 'shift_lock':
-        return $r('app.media.shift_lock');
-      case 'shift_exact':
-        return $r('app.media.shift_exact');
-      case 'backspace':
-        return $r('app.media.backspace');
-      case 'agent':
-        return $r('app.media.agent');
       default:
         return '';
     }
@@ -202,13 +185,15 @@ struct Keyboard {
         .opacity(this.palette.shade)
         .hitTestBehavior(HitTestMode.None)
       this.board()
-      if (this.page !== null || this.hasEmoji) {
+      if (this.emoji !== null) {
+        EmojiGrid({ recent: this.emoji.recent, skinTone: this.emoji.skinTone, group: this.emoji.group, jumps: this.emoji.jumps })
+          .width(this.emoji.grid.width)
+          .height(this.emoji.grid.height)
+          .position({ x: this.emoji.grid.left, y: this.stripHeight })
+      }
+      if (this.page !== null) {
         Column() {
-          if (this.page !== null) {
-            PagePanel({ page: this.page, labels: this.view?.labels })
-          } else {
-            EmojiPanel({ recent: this.view?.emoji?.recent ?? [], skinTone: this.view?.emoji?.skinTone ?? 0, labels: this.view?.labels })
-          }
+          PagePanel({ page: this.page, labels: this.view?.labels })
         }
         .width('100%')
         .height(this.pageHeight > 0 ? this.pageHeight : '100%')
@@ -226,7 +211,7 @@ struct Keyboard {
   keyCap(cap: Cap, ink: string, color: ResourceColor, edge: BorderOptions) {
     Stack() {
       if (cap.icon.length > 0) {
-        Image(this.iconOf(cap.icon)).width(ICON_SIZE).height(ICON_SIZE).fillColor(ink)
+        Image(ICONS[cap.icon]).width(ICON_SIZE).height(ICON_SIZE).fillColor(ink).accessibilityText(cap.label)
       } else {
         Text(cap.label).fontSize(cap.size).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).fontColor(ink)
       }
@@ -286,7 +271,11 @@ struct Keyboard {
         if (this.action !== null) {
           Stack() {
             if (this.action.icon.length > 0) {
-              Image(this.iconOf(this.action.icon)).width(STRIP_ICON_SIZE).height(STRIP_ICON_SIZE).fillColor(this.actionInk(this.action))
+              Image(ICONS[this.action.icon])
+                .width(STRIP_ICON_SIZE)
+                .height(STRIP_ICON_SIZE)
+                .fillColor(this.actionInk(this.action))
+                .accessibilityText(this.action.label)
             } else {
               Text(this.action.label).fontSize(this.action.size).maxLines(1).fontColor(this.actionInk(this.action))
             }

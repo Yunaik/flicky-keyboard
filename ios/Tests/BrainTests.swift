@@ -241,11 +241,14 @@ struct BrainTests {
         let typist = try Typist()
         try typist.touch("back", dx: -45)
         #expect(typist.field.board?.emoji != nil)
+        typist.brain.scrolledTo(3)
+        #expect(typist.field.board?.emoji?.group == 3)
+        #expect(typist.field.board?.notice == "Food & Drink")
         let groups = typist.brain.emojiGroups()
         #expect(groups.count == 9)
         #expect(groups.allSatisfy { $0.emojis.count == $0.shown.count && !$0.emojis.isEmpty })
         typist.brain.pickEmoji("🤷‍♀️")
-        typist.brain.deleteBack()
+        try typist.touch("back")
         #expect(typist.field.text == "")
     }
 
@@ -304,11 +307,20 @@ struct PartTests {
     }
 
     @Test func readsEveryPictureOfTheApp() throws {
-        for name in ["shift", "shift_on", "shift_lock", "shift_exact", "backspace", "agent", "mountains", "dunes"] {
-            let picture = try Picture(contentsOf: file("\(name).svg"))
+        let folder = file("shift.svg").deletingLastPathComponent()
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "svg" }
+        #expect(files.count > 60)
+        for file in files {
+            let picture = try Picture(contentsOf: file)
             let frame = CGRect(origin: .zero, size: picture.size)
             #expect(!picture.shapes.isEmpty)
-            #expect(picture.shapes.allSatisfy { frame.contains($0.path.boundingBoxOfPath) }, "\(name)")
+            #expect(picture.shapes.allSatisfy { frame.contains($0.path.boundingBoxOfPath) }, "\(file.lastPathComponent)")
         }
+    }
+
+    @Test func theTwoTonePictureHasAFaintPart() throws {
+        let picture = try Picture(contentsOf: file("backspace_tone.svg"))
+        #expect(picture.shapes.contains { $0.opacity < 0.5 })
+        #expect(picture.shapes.contains { $0.opacity == 1 })
     }
 }

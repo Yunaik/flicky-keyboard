@@ -47,7 +47,7 @@ the tests check ([`demos/functions.ts`](../demos/functions.ts)).
 | **Next keyboard**<br>Swipe down on shift | <img src="functions/next-keyboard.gif" width="260" alt="Next keyboard"> |
 | **Enter**<br>Swipe up on backspace | <img src="functions/enter.gif" width="260" alt="Enter"> |
 | **Hide the keyboard**<br>Swipe down on backspace | <img src="functions/hide.gif" width="260" alt="Hide the keyboard"> |
-| **Emoji**<br>Swipe left on backspace; scroll through all emoji or tap a group | <img src="functions/emoji.gif" width="260" alt="Emoji"> |
+| **Emoji**<br>Swipe left on backspace; scroll through all emoji or tap a group; swipe left on it again for the letters | <img src="functions/emoji.gif" width="260" alt="Emoji"> |
 
 ### Shortcuts
 
@@ -65,7 +65,7 @@ the tests check ([`demos/functions.ts`](../demos/functions.ts)).
 | --- | --- |
 | **Pasted texts**<br>Swipe up on 123; swipe left on a text to remove it | <img src="functions/clipboard.gif" width="260" alt="Pasted texts"> |
 | **Last used emoji**<br>The emoji you used last come first | <img src="functions/recent-emoji.gif" width="260" alt="Last used emoji"> |
-| **Search emoji**<br>Tap the search field above the emoji and write an English word | <img src="functions/emoji-search.gif" width="260" alt="Search emoji"> |
+| **Search emoji**<br>Tap the magnifying glass beside the emoji and write an English word | <img src="functions/emoji-search.gif" width="260" alt="Search emoji"> |
 | **Emoji skin tone**<br>Hold 123, Skin tone | <img src="functions/skin-tone.gif" width="260" alt="Emoji skin tone"> |
 | **Your dictionary**<br>Hold 123, Dictionary; add a word, or tap one to forget it | <img src="functions/dictionary.gif" width="260" alt="Your dictionary"> |
 | **Typing statistics**<br>Hold 123; tap All statistics for more | <img src="functions/statistics.gif" width="260" alt="Typing statistics"> |
@@ -89,6 +89,7 @@ the tests check ([`demos/functions.ts`](../demos/functions.ts)).
 | **Bottom row off or on**<br>Swipe down or up with two fingers | <img src="functions/bottom-row.gif" width="260" alt="Bottom row off or on"> |
 | **Only letters**<br>Hold 123, Bottom row: action button only, or hidden | <img src="functions/minimal.gif" width="260" alt="Only letters"> |
 | **Action button**<br>Hold 123, Action button: agent, enter, emoji, undo and more | <img src="functions/action-button.gif" width="260" alt="Action button"> |
+| **Three sets of icons**<br>Hold 123, Icons: rounded line, two-tone or arrows | <img src="functions/icons.gif" width="260" alt="Three sets of icons"> |
 | **Sound and vibration**<br>Hold 123, Sound or Vibration | <img src="functions/sound.gif" width="260" alt="Sound and vibration"> |
 | **Top bar**<br>Hold 123, Line above the keys: words, shortcuts or off | <img src="functions/suggestion-bar.gif" width="260" alt="Top bar"> |
 | **Keyboard size**<br>Hold 123, Key height: tiny to huge | <img src="functions/size.gif" width="260" alt="Keyboard size"> |

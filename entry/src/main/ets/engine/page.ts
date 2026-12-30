@@ -3,6 +3,8 @@ import type { TouchModel } from './hotspots';
 import type { Language, Letters } from './languages';
 import { chosenLanguages, LANGUAGE_CODES, LANGUAGES } from './languages';
 import { arrangementsOf } from './layout';
+import type { Icon } from './icons';
+import { actionIcon, ICON_SETS, iconIn, SETTING_ICONS } from './icons';
 import type { Counts, Day, Settings } from './settings';
 import {
   ACTION_NAMES, BAR_NAMES, dayName, DELETE_NAMES, HAND_NAMES, HOLD_NAMES, LIFT_NAMES, recentDays, SIZE_NAMES, SPLIT_NAMES, SWIPE_NAMES, TONES, toned, VIBRATION_NAMES,
@@ -25,6 +27,9 @@ export interface Row {
   options: string[];
   /** What the row does, in a small line below it, or an empty text. */
   hint: string;
+  icon: Icon | '';
+  /** One for each option, or nothing where the options are only words. */
+  pictures: Icon[];
 }
 
 export interface DayBar {
@@ -73,6 +78,8 @@ interface Choice {
   title: (texts: Texts) => string;
   hint: (texts: Texts) => string;
   options: (texts: Texts) => string[];
+  icon: Icon | '';
+  pictures: (settings: Settings) => Icon[];
   chosen: (settings: Settings) => number;
   change: (settings: Settings, option: number) => Partial<Settings>;
 }
@@ -80,11 +87,11 @@ interface Choice {
 type Switch = 'corrects' | 'capitalizes' | 'learnsWords' | 'readsPrevious' | 'numberRow' | 'periodKey' | 'touchZones' | 'highlightsRow' | 'popUps'
   | 'sound' | 'holdsShortcut' | 'suggestsNext';
 type Level = 'swipeReach' | 'holdTime' | 'deleteSpeed' | 'size' | 'lift' | 'skinTone';
-type Named = 'scheme' | 'keyLayout' | 'split' | 'hand' | 'bar' | 'vibration' | 'action';
+type Named = 'icons' | 'scheme' | 'keyLayout' | 'split' | 'hand' | 'bar' | 'vibration' | 'action';
 
 function choiceOf(id: SettingName, count: number, chosen: Choice['chosen'], change: Choice['change']): Choice {
   return {
-    id, count, kind: 'choice', chosen, change,
+    id, count, kind: 'choice', chosen, change, icon: SETTING_ICONS[id], pictures: () => [],
     title: ({ settings }) => settings[id].title, hint: ({ settings }) => settings[id].hint, options: ({ settings }) => settings[id].options,
   };
 }
@@ -111,7 +118,7 @@ function nameOf<K extends Named>(field: K, names: Settings[K][]): Choice {
 function languageOf(language: Language): Choice {
   const arrangements = arrangementsOf(language);
   return {
-    id: `letters ${language}`, kind: 'choice', count: arrangements.length + 1, title: () => LANGUAGES[language].name, hint: () => '',
+    id: `letters ${language}`, kind: 'choice', count: arrangements.length + 1, title: () => LANGUAGES[language].name, hint: () => '', icon: '', pictures: () => [],
     options: ({ offOn }) => [offOn[0], ...arrangements.map((name) => name.toUpperCase())],
     chosen: ({ letters }) => {
       const current = letters[language];
@@ -132,11 +139,13 @@ const BOTTOM_ROW: Choice = choiceOf(
 );
 
 const LOOK: Choice[] = [
+  { ...nameOf('icons', ICON_SETS), pictures: () => ICON_SETS.map((set) => iconIn(set, 'backspace')) },
   nameOf('keyLayout', KEY_LAYOUTS), nameOf('scheme', SCHEME_NAMES), levelOf('size', SIZE_NAMES.length), levelOf('lift', LIFT_NAMES.length),
   nameOf('hand', HAND_NAMES), flag('highlightsRow'), flag('popUps'),
 ];
 const KEYS: Choice[] = [
-  BOTTOM_ROW, nameOf('action', ACTION_NAMES), flag('numberRow'), flag('periodKey'), nameOf('bar', BAR_NAMES), nameOf('split', SPLIT_NAMES),
+  BOTTOM_ROW, { ...nameOf('action', ACTION_NAMES), pictures: ({ icons }) => ACTION_NAMES.map((action) => actionIcon(action, icons)) },
+  flag('numberRow'), flag('periodKey'), nameOf('bar', BAR_NAMES), nameOf('split', SPLIT_NAMES),
 ];
 const FEEL: Choice[] = [
   flag('sound'), nameOf('vibration', VIBRATION_NAMES), levelOf('swipeReach', SWIPE_NAMES.length), levelOf('holdTime', HOLD_NAMES.length),
@@ -153,11 +162,19 @@ const CHOICES: Choice[] = [...LANGUAGE_CHOICES, ...LOOK, ...KEYS, ...FEEL, ...TY
 
 function rowOf(settings: Settings, choice: Choice, texts: Texts): Row {
   const options = choice.options(texts);
-  return { id: choice.id, title: choice.title(texts), hint: choice.hint(texts), kind: choice.kind, value: options[choice.chosen(settings)], options };
+  return {
+    id: choice.id, title: choice.title(texts), hint: choice.hint(texts), kind: choice.kind, value: options[choice.chosen(settings)], options,
+    icon: choice.icon, pictures: choice.pictures(settings),
+  };
 }
 
 function open(id: string, { title, hint }: SettingText, value: string): Row {
-  return { id, title, hint, kind: 'open', value, options: [] };
+  return { id, title, hint, kind: 'open', value, options: [], icon: '', pictures: [] };
+}
+
+/** A row of the settings that leads somewhere. */
+function leads(id: string, name: SettingName, { settings }: Texts, value: string): Row {
+  return { ...open(id, settings[name], value), icon: SETTING_ICONS[name] };
 }
 
 function bare(title: string): SettingText {
@@ -165,7 +182,7 @@ function bare(title: string): SettingText {
 }
 
 function info(title: string, value: string | number): Row {
-  return { id: title, title, hint: '', kind: 'info', value: String(value), options: [] };
+  return { id: title, title, hint: '', kind: 'info', value: String(value), options: [], icon: '', pictures: [] };
 }
 
 const WEEK = 7;
@@ -202,7 +219,7 @@ function summary(settings: Settings, now: Date, texts: Texts): Section {
 }
 
 function experiments(settings: Settings, texts: Texts): Section {
-  const list = open(OPEN_PHRASES, texts.settings.phrases, String(settings.phrases.length));
+  const list = leads(OPEN_PHRASES, 'phrases', texts, String(settings.phrases.length));
   const rows = EXPERIMENTAL.map((choice) => rowOf(settings, choice, texts));
   return { title: texts.sections.experimental, bars: [], rows: settings.pinsPhrases || settings.phrases.length > 0 ? [...rows, list] : rows };
 }
@@ -215,14 +232,14 @@ export function settingsPage(settings: Settings, learned: number, now: Date, tex
     title: texts.settingsTitle, back: DONE,
     sections: [
       summary(settings, now, texts),
-      section(sections.look, LOOK, [open(OPEN_THEMES, rows.theme, themeTitle(settings.theme, texts))]),
-      section(sections.keys, KEYS, [open(OPEN_LANGUAGES, rows.languages, chosenLanguages(settings.letters).map((code) => LANGUAGES[code].name).join(', '))]),
+      section(sections.look, LOOK, [leads(OPEN_THEMES, 'theme', texts, themeTitle(settings.theme, texts))]),
+      section(sections.keys, KEYS, [leads(OPEN_LANGUAGES, 'languages', texts, chosenLanguages(settings.letters).map((code) => LANGUAGES[code].name).join(', '))]),
       section(sections.touch, FEEL, []),
       section(sections.typing, TYPING, []),
       section(sections.emoji, EMOJI, []),
       section(sections.own, [], [
-        open(NEW_SHORTCUT, rows.shortcut, ''), open(OPEN_WORDS, rows.words, String(learned)), open(OPEN_CLIPS, rows.clips, String(settings.clips.length)),
-        opensApp ? open(OPEN_APP, rows.feedback, '') : { ...info(rows.feedback.title, ''), hint: rows.feedback.hint },
+        leads(NEW_SHORTCUT, 'shortcut', texts, ''), leads(OPEN_WORDS, 'words', texts, String(learned)), leads(OPEN_CLIPS, 'clips', texts, String(settings.clips.length)),
+        opensApp ? leads(OPEN_APP, 'feedback', texts, '') : { ...info(rows.feedback.title, ''), hint: rows.feedback.hint, icon: SETTING_ICONS.feedback },
       ]),
       experiments(settings, texts),
     ],
@@ -281,7 +298,7 @@ function alphabetical(words: string[]): string[] {
 
 /** A row whose tap removes what it shows. */
 function removable(prefix: string, title: string): Row {
-  return { id: prefix + title, title, kind: 'word', value: '', options: [], hint: '' };
+  return { id: prefix + title, title, kind: 'word', value: '', options: [], hint: '', icon: '', pictures: [] };
 }
 
 /** The pinned phrases, newest first. */

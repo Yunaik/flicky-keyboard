@@ -6,6 +6,7 @@ export const EN: Texts = {
   statisticsTitle: 'Statistics',
   offOn: ['off', 'on'],
   settings: {
+    icons: { title: 'Icons', hint: 'The pictures on shift, backspace and the agent button.', options: ['rounded line', 'two-tone', 'arrows'] },
     keyLayout: { title: 'Key layout', hint: 'The shape of the keys. From theme uses the shape that belongs to the theme.', options: ['from theme', 'flat', 'square', 'soft', 'round', 'pill'] },
     scheme: { title: 'Light or dark', hint: 'Automatic follows your phone.', options: ['automatic', 'light', 'dark'] },
     size: { title: 'Key height', hint: 'Also makes the whole keyboard lower or higher.', options: ['tiny', 'small', 'normal', 'large', 'huge'] },
@@ -84,7 +85,7 @@ export const EN: Texts = {
   },
   keys: { all: 'all', cut: 'cut', copy: 'copy', paste: 'paste', undo: 'undo', holdToTalk: 'hold to talk', done: 'Done', pasteButton: 'Paste' },
   labels: {
-    done: 'Done', search: 'Search emoji', backToEmoji: 'Back to all emoji', letters: 'Letters', remove: 'Delete', forget: 'Forget this word',
+    done: 'Done', search: 'Search emoji', backToEmoji: 'Back to all emoji', remove: 'Delete', forget: 'Forget this word',
     needsAccess: 'Sound and vibration need Allow Full Access: Settings, Apps, Flicky, Keyboards.',
     emojiGroups: ['Recently used', 'Smileys & People', 'Animals & Nature', 'Food & Drink', 'Activity', 'Travel & Places', 'Objects', 'Symbols', 'Flags'],
   },

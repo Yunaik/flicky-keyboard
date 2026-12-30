@@ -71,12 +71,17 @@ class ActionButton(json: JSONObject) {
 /** The field at the top of the strip; the found emoji are below it. */
 data class Search(val text: String, val height: Float)
 
+/** The emoji among the keys of their panel; `EmojiPanel` in controller.ts describes the fields. */
+data class EmojiPanel(val group: Int, val jumps: Int, val left: Float, val width: Float, val height: Float)
+
+private fun emojiPanel(json: JSONObject): EmojiPanel = json.getJSONObject("grid").let {
+    EmojiPanel(json.getInt("group"), json.getInt("jumps"), it.float("left"), it.float("width"), it.float("height"))
+}
+
 /** What the views say in the user's language. */
 class Labels(json: JSONObject) {
     val done: String = json.getString("done")
     val search: String = json.getString("search")
-    val letters: String = json.getString("letters")
-    val remove: String = json.getString("remove")
     val forget: String = json.getString("forget")
 }
 
@@ -99,9 +104,9 @@ class Board(json: JSONObject, previous: Board?) {
     val lift = json.float("lift")
     val bandRow = json.getInt("bandRow")
     val action = json.part("action")?.let(::ActionButton)
-    /** A page or the emoji panel covers the strip and the keys. */
+    /** Covers the strip and the keys. */
     val page = json.part("page")?.let(::Page)
-    val hasEmoji = !json.isNull("emoji")
+    val emoji = json.part("emoji")?.let(::emojiPanel)
     val search = json.part("search")?.let { Search(it.getString("text"), it.float("height")) }
 
     val labels = Labels(json.getJSONObject("labels"))
@@ -136,6 +141,10 @@ class Page(json: JSONObject) {
         val hint: String = json.getString("hint")
         val kind: String = json.getString("kind")
         val options = json.getJSONArray("options").strings()
+        /** The name of a picture, or an empty text. */
+        val icon: String = json.getString("icon")
+        /** One for each option, or none. */
+        val pictures = json.getJSONArray("pictures").strings()
     }
 
     class Bar(json: JSONObject) {

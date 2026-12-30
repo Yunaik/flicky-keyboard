@@ -11,6 +11,10 @@ public struct Page: Decodable, Equatable {
         public let hint: String
         public let kind: Kind
         public let options: [String]
+        /// The name of a picture, or an empty text.
+        public let icon: String
+        /// One for each option, or none.
+        public let pictures: [String]
     }
 
     public struct Bar: Decodable, Equatable {
@@ -29,12 +33,17 @@ public struct Page: Decodable, Equatable {
 }
 
 public struct EmojiPanel: Decodable, Equatable {
-    public let recent: [String]
-    public let skinTone: Int
+    /// The place for the emoji, below the strip.
+    public struct Grid: Decodable, Equatable {
+        public let left, width, height: Double
+    }
+
+    public let group, jumps: Int
+    public let grid: Grid
 }
 
 public struct EmojiGroup: Decodable, Equatable {
-    public let name, icon: String
+    public let name: String
     public let emojis: [String]
     /// The same emoji in the user's skin tone.
     public let shown: [String]

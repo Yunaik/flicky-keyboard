@@ -10,7 +10,7 @@ import type { Palette } from '../entry/src/main/ets/engine/theme';
 import { textsFor } from '../entry/src/main/ets/engine/texts/all';
 import { movedCursor } from './cursor';
 import { click, vibrate } from './feel';
-import { Panel } from './panels';
+import { EmojiGrid, iconOf, Panel } from './panels';
 import { photoOf } from './photo';
 import { wasmEngine } from './wasm-engine';
 
@@ -106,20 +106,17 @@ function paint(palette: Palette, photo: string): void {
   Object.entries(values).forEach(([name, value]) => style.setProperty(`--${name}`, value));
 }
 
-function iconOf(name: string): HTMLElement {
-  const icon = element('i', '');
-  icon.className = 'icon';
-  icon.style.setProperty('--icon', `url("/${name}.svg")`);
-  return icon;
-}
-
 /** The keys of a view, placed for this unit width and row height. */
 function keysOf(view: View, unit: number, row: number): HTMLElement[] {
   const { gap } = view.palette;
   return view.layout.keys.map((key, i) => {
     const { label, icon, size, ink, color } = view.faces[i];
     const face = element('div', icon.length > 0 ? '' : label);
-    if (icon.length > 0) face.append(iconOf(icon));
+    if (icon !== '') {
+      face.append(iconOf(icon));
+      face.setAttribute('role', 'button');
+      face.setAttribute('aria-label', label);
+    }
     face.className = 'key';
     Object.assign(face.dataset, { kind: key.kind, label: key.label });
     face.style.cssText = `left:${view.left + key.x * unit + gap}px;top:${key.y * row + gap}px;`
@@ -159,13 +156,14 @@ function drawStrip({ stripHeight, notice, options, search, labels }: View): void
   strip.replaceChildren(...(notice.length > 0 ? [element('span', notice)] : words));
 }
 
-const panel = new Panel(document.querySelector('#panel') as HTMLElement, (row, option) => controller.choose(row, option), {
-  pick: (emoji) => controller.pickEmoji(emoji), deleteBack: () => controller.deleteBack(), close: () => controller.choose('done', 0),
-  search: () => controller.choose('search emoji', 0),
+const panel = new Panel(document.querySelector('#panel') as HTMLElement, (row, option) => controller.choose(row, option));
+const emojiGrid = new EmojiGrid(document.querySelector('#emoji') as HTMLElement, {
+  pick: (emoji) => controller.pickEmoji(emoji), scrolledTo: (group) => controller.scrolledTo(group),
 });
 let drawn = '';
 function draw(view: View): void {
   const isCovered = panel.draw(view);
+  emojiGrid.draw(view);
   top.hidden = isCovered;
   board.hidden = isCovered;
   if (isCovered) {

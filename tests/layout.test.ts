@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LANGUAGE_CODES } from '../entry/src/main/ets/engine/languages';
 import type { Arrangement, Layout, Shape } from '../entry/src/main/ets/engine/layout';
-import { aimedKey, ARRANGEMENTS, centerOf, gridLayout, keyAt, letterKeyAt, letterLayout, moreSymbolLayout, symbolLayout } from '../entry/src/main/ets/engine/layout';
+import { aimedKey, ARRANGEMENTS, centerOf, emojiLayout, gridLayout, keyAt, letterKeyAt, letterLayout, moreSymbolLayout, symbolLayout } from '../entry/src/main/ets/engine/layout';
 import { statisticsPage } from '../entry/src/main/ets/engine/page';
 import { defaultSettings, liftHeight, panelShape, parseSettings, startedIn, withClip } from '../entry/src/main/ets/engine/settings';
 import { EN } from '../entry/src/main/ets/engine/texts/en';
@@ -210,4 +210,21 @@ test('the statistics tell in which direction the touches are off', () => {
     statisticsPage({ ...defaultSettings(), touch: { all: { x, y, touches: 50 }, letters: {} } }, 0, new Date(2026, 0, 1), EN)
       .sections.flatMap(({ rows }) => rows).find(({ title }) => title === 'Aim')?.value;
   assert.deepEqual([aim(-0.12, 0.05), aim(0.3, -0.2)], ['12% left, 5% low', '30% right, 20% high']);
+});
+
+test('the keys beside the emoji fill the lowest row and leave backspace where the letters have it', () => {
+  for (const hasBottomRow of [true, false]) {
+    for (const parts of [0, 16]) {
+      const letters = letterLayout('en', shapeOf(parts, hasBottomRow));
+      const layout = emojiLayout(letters, 9);
+      const [back, abc] = (['back', 'layer'] as const).map((wanted) => layout.keys.find(({ kind }) => kind === wanted));
+      const place = letters.keys.find(({ kind }) => kind === (hasBottomRow ? 'layer' : 'shift'));
+      assert.deepEqual(back, letters.keys.find(({ kind }) => kind === 'back'));
+      assert.deepEqual([abc?.label, abc?.x, abc?.y, abc?.w], ['ABC', place?.x, place?.y, place?.w]);
+      const row = layout.keys.filter(({ y }) => y === abc?.y).sort((a, b) => a.x - b.x);
+      row.slice(1).forEach(({ x }, i) => assert.ok(Math.abs(x - row[i].x - row[i].w) < 1e-9, `a gap or an overlap at ${x}`));
+      const last = row[row.length - 1];
+      assert.ok(Math.abs(last.x + last.w - layout.columns) < 1e-9);
+    }
+  }
 });
