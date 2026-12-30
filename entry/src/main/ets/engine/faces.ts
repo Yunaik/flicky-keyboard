@@ -8,15 +8,14 @@ import type { Key, KeyKind, Layout } from './layout';
 import type { Settings, Shortcut } from './settings';
 import { ACTION_NAMES } from './settings';
 import type { Texts } from './texts/texts';
-import { themeTitle } from './texts/titles';
-import type { GroupName, Palette, ThemeName } from './theme';
-import { paletteFor, themeNamed } from './theme';
+import type { Palette } from './theme';
 import { parts } from './tint';
 
 /** How one key looks; an empty colour is not drawn. */
 export interface Face {
-  /** Names the key for a screen reader when it has an icon. */
   label: string;
+  /** What a screen reader says, or an empty text for a key that must stay secret. */
+  name: string;
   /** Drawn in place of the label when it is not empty. */
   icon: Icon | '';
   size: number;
@@ -42,18 +41,23 @@ export interface Scene {
   isCorrecting: boolean;
   /** The marked group of the emoji panel, or -1. */
   emojiGroup: number;
+  /** The field may take a password, which people nearby can hear. */
+  isPrivate: boolean;
 }
 
-const WIDE_SPACE = 5;
 const SHORTCUT_LABEL_LENGTH = 4;
 const CLIP_LABEL_LENGTH = 20;
-/** Follows the name of a group that a tap opens. */
-const GROUP_MARK = ' ›';
 const SPECIAL: KeyKind[] = ['shift', 'page', 'back', 'layer', 'emojiGroup', 'search'];
-const BOXES: KeyKind[] = ['theme', 'group', 'setting'];
-const PANEL_KINDS: KeyKind[] = [...BOXES, 'clip', 'paste', 'character'];
+/** The keys whose names say nothing about a text. */
+const CONTROLS: (KeyKind | 'bar')[] = ['shift', 'page', 'back', 'layer', 'space', 'action', 'setting', 'paste', 'emojiGroup', 'search'];
+const PANEL_KINDS: KeyKind[] = ['setting', 'clip', 'paste', 'character'];
 /** How much of the letter colour fills a box in themes without key shapes. */
 const BOX_FILL = 0.1;
+
+/** What a screen reader says about a key or a place of the bar; a private field leaves only the controls. */
+export function nameOf(label: string, kind: KeyKind | 'bar', isPrivate: boolean): string {
+  return isPrivate && !CONTROLS.includes(kind) ? '' : label;
+}
 
 /** A text on one line, cut after so many characters. */
 export function shorten(text: string, length: number): string {
@@ -90,7 +94,7 @@ function leadsBack({ settings, hasLetters }: Scene): boolean {
 const LABELS: Partial<Record<KeyKind, (key: Key, scene: Scene) => string>> = {
   letter: (key, scene) => letterLabel(key.label, scene),
   extra: (key, scene) => LANGUAGES[scene.language].keyNames[key.label] ?? (scene.isUpper ? shifted(key.label, scene.language) : key.label),
-  space: (key, scene) => LANGUAGES[scene.language].name + (key.w >= WIDE_SPACE ? `  ·  ${scene.texts.keys.holdToTalk}` : ''),
+  space: (_key, scene) => LANGUAGES[scene.language].name,
   action: (_key, scene) => (leadsBack(scene) ? 'ABC' : scene.texts.settings.action.options[ACTION_NAMES.indexOf(scene.settings.action)]),
   back: (_key, { texts }) => texts.labels.remove,
   emojiGroup: (key, { texts }) => texts.labels.emojiGroups[Number(key.label)],
@@ -99,8 +103,6 @@ const LABELS: Partial<Record<KeyKind, (key: Key, scene: Scene) => string>> = {
   clip: (key) => shorten(key.label, CLIP_LABEL_LENGTH),
   paste: (_key, { texts }) => texts.keys.pasteButton,
   setting: (_key, { texts }) => texts.keys.done,
-  theme: (key, { texts }) => themeTitle(themeNamed(key.label), texts),
-  group: (key, { texts }) => texts.themeGroups[key.label as GroupName] + GROUP_MARK,
 };
 
 function shiftIcon(scene: Scene): 'shift' | 'shift_on' | 'shift_lock' | 'shift_exact' {
@@ -128,7 +130,7 @@ function sizeOf(kind: KeyKind, label: string): number {
     case 'extra':
       return 22;
     default:
-      return BOXES.includes(kind) ? 13 : 15;
+      return kind === 'setting' ? 13 : 15;
   }
 }
 
@@ -146,12 +148,6 @@ function colorsOf({ kind, label }: Key, palette: Palette, { emojiGroup }: Scene)
   return { ink: palette.ink, color: isBareBox ? faint(palette.ink) : palette.key };
 }
 
-/** A theme's accent, or its board when it has none, for its box in the picker. */
-function sampleOf(theme: ThemeName, scene: Scene): { ink: string; color: string } {
-  const { ink, agent, agentInk, board } = paletteFor({ ...scene.settings, theme, keyLayout: 'theme' }, scene.isSystemDark);
-  return agent.length > 0 ? { ink: agentInk, color: agent } : { ink, color: board[0] };
-}
-
 /** The action button when it is in the bar and not on the board. */
 export function actionFace(palette: Palette, scene: Scene): Face {
   const [face] = facesOf({ columns: 1, rows: 1, keys: [{ kind: 'action', label: 'action', x: 0, y: 0, w: 1 }] }, palette, scene);
@@ -162,7 +158,7 @@ export function actionFace(palette: Palette, scene: Scene): Face {
 export function facesOf(layout: Layout, palette: Palette, scene: Scene): Face[] {
   return layout.keys.map((key) => {
     const label = LABELS[key.kind]?.(key, scene) ?? key.label;
-    const colors = key.kind === 'theme' ? sampleOf(themeNamed(key.label), scene) : colorsOf(key, palette, scene);
-    return { label, icon: ICONS[key.kind]?.(scene, key) ?? '', size: sizeOf(key.kind, label), ...colors };
+    const draws = ICONS[key.kind];
+    return { label, name: nameOf(label, key.kind, scene.isPrivate), icon: draws === undefined ? '' : draws(scene, key), size: sizeOf(key.kind, label), ...colorsOf(key, palette, scene) };
   });
 }

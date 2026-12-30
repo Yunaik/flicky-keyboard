@@ -62,6 +62,8 @@ export interface Settings extends Look, Habits {
   letters: Letters;
   /** The language that is written now, one of those in letters. */
   language: Language;
+  /** False until a swipe to the right or the space bar corrected a word. */
+  hasSwiped: boolean;
   /** False until the user chooses a language, in the first question or in the settings. */
   hasChosenLanguage: boolean;
   /** The row with 123, the space bar and the action button. */
@@ -129,8 +131,10 @@ const MOST_DAYS = 30;
 const LIFT_STEP = 24;
 /** Screens from this width in vp have room for two halves and more columns. */
 export const WIDE = 600;
-/** The height of the bar with suggestions and notices. */
-export const STRIP_HEIGHT = 30;
+/** The height of the bar above the keys, which is lower where it is turned off or the screen has little room. */
+const STRIP_HEIGHT = 48;
+const LOW_STRIP_HEIGHT = 30;
+const SHORT_SCREEN = 480;
 /** The letters may cover this much of a low screen, such as a phone on its side or a small cover screen. */
 const TALLEST_LETTERS = 0.55;
 /** HarmonyOS allows a keyboard this much of the screen height. */
@@ -162,7 +166,7 @@ const SPLIT_KEY_WIDTH = 62;
 export function defaultSettings(): Settings {
   return {
     theme: 'teal',
-    keyLayout: 'flat',
+    keyLayout: 'theme',
     icons: 'line',
     scheme: 'auto',
     hue: 180,
@@ -179,9 +183,10 @@ export function defaultSettings(): Settings {
     letters: USUAL_LETTERS,
     language: 'en',
     hasChosenLanguage: false,
+    hasSwiped: false,
     bottomRow: true,
     barAction: true,
-    action: 'agent',
+    action: 'enter',
     sound: true,
     vibration: 'light',
     numberRow: false,
@@ -240,11 +245,13 @@ function knownLetters(letters: Letters): Letters {
   return chosenLanguages(read).length > 0 ? read : USUAL_LETTERS;
 }
 
-/** Reads stored settings, also of a later version: missing and unknown choices get their defaults, themes stored alone keep their own keys. */
+/** Reads stored settings, also of a later version: missing and unknown choices get their defaults. A record without hasSwiped has the agent only because it was the default. */
 export function parseSettings(stored: string): Settings {
   if (stored.length === 0) return defaultSettings();
   const usual = defaultSettings();
-  const settings: Settings = { ...usual, keyLayout: 'theme', hasChosenLanguage: true, ...(JSON.parse(stored) as Partial<Settings>) };
+  const read = JSON.parse(stored) as Partial<Settings> | null;
+  if (read === null) return usual;
+  const settings: Settings = { ...usual, hasChosenLanguage: true, hasSwiped: true, ...read };
   const shortcuts = Object.entries(settings.shortcuts).filter(([, shortcut]) => isKnown(shortcut));
   return withChosenLanguage({
     ...settings,
@@ -256,7 +263,7 @@ export function parseSettings(stored: string): Settings {
     hand: known(settings.hand, HAND_NAMES, usual.hand),
     bar: known(settings.bar, BAR_NAMES, usual.bar),
     lift: knownIndex(settings.lift, LIFT_NAMES, usual.lift),
-    action: known(settings.action, ACTION_NAMES, usual.action),
+    action: known(settings.action, ACTION_NAMES.filter((name) => name !== 'agent' || read.hasSwiped !== undefined), usual.action),
     vibration: known(settings.vibration, VIBRATION_NAMES, usual.vibration),
     skinTone: knownIndex(settings.skinTone, TONES, usual.skinTone),
     size: knownIndex(settings.size, SIZE_NAMES, usual.size),
@@ -324,13 +331,17 @@ export function letterRows({ bottomRow, numberRow }: Shape): number {
   return LETTER_ROWS + (bottomRow ? 1 : 0) + (numberRow ? 1 : 0);
 }
 
+export function stripHeight({ bar }: Settings, { height }: Screen): number {
+  return bar === 'off' || height < SHORT_SCREEN ? LOW_STRIP_HEIGHT : STRIP_HEIGHT;
+}
+
 /** Chooses split and row height for the screen: unfolded, folded, half folded or landscape. */
 export function panelShape(settings: Settings, screen: Screen): PanelShape {
   const columns = isSplit(settings.split, screen) ? Math.round(screen.width / SPLIT_KEY_WIDTH) : 0;
   const { bottomRow, numberRow, periodKey, letters } = settings;
   const shape = { columns, bottomRow, numberRow, periodKey, letters };
   const rows = letterRows(shape);
-  const room = Math.floor((screen.height * TALLEST_LETTERS - STRIP_HEIGHT) / rows);
+  const room = Math.floor((screen.height * TALLEST_LETTERS - stripHeight(settings, screen)) / rows);
   return { ...shape, rowHeight: Math.min((screen.halfFolded ? 64 : 52) * SIZES[settings.size].scale, room) };
 }
 
@@ -341,7 +352,7 @@ export function tallestRow(settings: Settings, screen: Screen): number {
 
 /** The free space under the keys: what the user chose, as far as the screen has room above the board. */
 export function liftHeight(settings: Settings, screen: Screen, boardHeight: number): number {
-  const room = screen.height * TALLEST_PANEL - NAVIGATION_SPACE - STRIP_HEIGHT - boardHeight;
+  const room = screen.height * TALLEST_PANEL - NAVIGATION_SPACE - stripHeight(settings, screen) - boardHeight;
   return Math.max(0, Math.min(settings.lift * LIFT_STEP, Math.floor(room)));
 }
 

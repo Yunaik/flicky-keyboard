@@ -1,9 +1,10 @@
+import { Place } from '../engine/bar';
 import { EmojiPanel, PopUp, SearchField, View } from '../engine/controller';
 import { Face } from '../engine/faces';
 import { Icon } from '../engine/icons';
 import { Key } from '../engine/layout';
 import { BACK_TO_EMOJI, Page } from '../engine/page';
-import { Backdrop, Palette, paletteFor } from '../engine/theme';
+import { Backdrop, Palette, paletteFor, Sheet, sheetOf } from '../engine/theme';
 import { NAVIGATION_SPACE } from '../engine/settings';
 import { runtime } from '../ime/Runtime';
 import { EmojiGrid } from './EmojiGrid';
@@ -46,7 +47,8 @@ class Cap {
 @Entry
 @Component
 struct Keyboard {
-  @State palette: Palette = paletteFor({ theme: 'teal', scheme: 'auto', hue: 0, keyLayout: 'flat' }, false);
+  @State palette: Palette = paletteFor({ theme: 'teal', scheme: 'auto', hue: 0, keyLayout: 'theme' }, false);
+  @State sheet: Sheet = sheetOf(this.palette);
   @State photo: string = '';
   @State caps: Cap[] = [];
   @State pasteCap: Cap | null = null;
@@ -57,8 +59,7 @@ struct Keyboard {
   @State pressed: Cap[] = [];
   @State popUps: PopUp[] = [];
   @State notice: string = '';
-  @State words: string[] = [];
-  @State chosen: number = 0;
+  @State bar: Place[] = [];
   @State left: number = 0;
   @State right: number = 0;
   @State stripHeight: number = 0;
@@ -95,8 +96,8 @@ struct Keyboard {
     this.pressed = pressedAt < 0 ? [] : [new Cap(view.layout.keys[pressedAt], view.faces[pressedAt], unit, row)];
     this.popUps = view.popUp === null ? [] : [view.popUp];
     this.notice = view.notice;
-    this.words = view.options.words;
-    this.chosen = view.options.index;
+    this.bar = view.bar;
+    this.sheet = view.sheet;
     // Redraws the keys only when a label or a size changed: most touches only move the highlight.
     const drawn = `${JSON.stringify(view.faces)} ${unit} ${row} ${view.left} ${view.lift} ${view.bandRow} ${view.photo} ${JSON.stringify(view.palette)}`;
     if (drawn === this.drawn) {
@@ -193,13 +194,13 @@ struct Keyboard {
       }
       if (this.page !== null) {
         Column() {
-          PagePanel({ page: this.page, labels: this.view?.labels })
+          PagePanel({ page: this.page, sheet: this.sheet, labels: this.view?.labels })
         }
         .width('100%')
         .height(this.pageHeight > 0 ? this.pageHeight : '100%')
         .position({ x: 0, y: 0 })
         .padding({ bottom: this.pageHeight > 0 ? 0 : NAVIGATION_SPACE + this.lift })
-        .backgroundColor($r('sys.color.ohos_id_color_sub_background'))
+        .backgroundColor(this.page !== null ? this.sheet.ground : $r('sys.color.ohos_id_color_sub_background'))
       }
     }
     .width('100%')
@@ -225,6 +226,33 @@ struct Keyboard {
     .hitTestBehavior(HitTestMode.None)
   }
 
+  /** The text on its shape, which the moving finger fills from one end. */
+  @Builder
+  placeView(place: Place) {
+    Text(place.text)
+      .fontSize(place.size)
+      .minFontSize(10)
+      .maxFontSize(place.size)
+      .maxLines(1)
+      .textOverflow({ overflow: TextOverflow.Ellipsis })
+      .fontColor(place.ink)
+      .fontWeight(place.color.length > 0 ? FontWeight.Medium : FontWeight.Normal)
+      .accessibilityText(place.label)
+      .flexShrink(1)
+      .padding({ left: place.color.length > 0 ? 13 : 2, right: place.color.length > 0 ? 13 : 2, top: 7, bottom: 7 })
+      .borderRadius(18)
+      .linearGradient({ direction: place.fillsBack ? GradientDirection.Left : GradientDirection.Right, colors: this.fillOf(place) })
+  }
+
+  /** The filled part ends with a hard edge. */
+  private fillOf(place: Place): Array<[ResourceColor, number]> {
+    const color: ResourceColor = place.color.length > 0 ? place.color : Color.Transparent;
+    if (place.share === 0) {
+      return [[color, 0], [color, 1]];
+    }
+    return [[place.fill, 0], [place.fill, place.share], [color, place.share], [color, 1]];
+  }
+
   @Builder
   board() {
     Column() {
@@ -241,29 +269,23 @@ struct Keyboard {
       }
       Row() {
         Row() {
-          if (this.notice.length > 0) {
-            Text(this.notice).fontSize(14).maxLines(1).fontColor(this.palette.quiet)
-          } else {
-            ForEach(this.words, (word: string, index: number) => {
-              Text(word)
-                .fontSize(this.search === null ? 16 : 28)
-                .minFontSize(10)
-                .maxFontSize(this.search === null ? 16 : 28)
-                .maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
-                .textAlign(TextAlign.Center)
-                .layoutWeight(1)
-                .height('100%')
-                .onTouch((event: TouchEvent) => {
-                  // When the finger lands, so that the bar and the keys take effect in the order of the touches.
-                  if (event.type === TouchType.Down) {
-                    runtime.controller?.tapBar(index);
-                  }
-                })
-                .fontColor(index === this.chosen ? this.palette.ink : this.palette.quiet)
-                .fontWeight(index === this.chosen ? FontWeight.Medium : FontWeight.Normal)
-            }, (word: string, index: number) => `${index} ${word} ${index === this.chosen}`)
-          }
+          ForEach(this.bar, (place: Place, index: number) => {
+            Row({ space: 5 }) {
+              if (place.icon.length > 0) {
+                Image(ICONS[place.icon]).width(18).height(18).fillColor(place.ink).accessibilityLevel('no')
+              }
+              this.placeView(place)
+            }
+            .justifyContent(FlexAlign.Center)
+            .layoutWeight(1)
+            .height('100%')
+            .onTouch((event: TouchEvent) => {
+              // When the finger lands, so that the bar and the keys take effect in the order of the touches.
+              if (event.type === TouchType.Down && this.notice.length === 0) {
+                runtime.controller?.tapBar(index);
+              }
+            })
+          }, (place: Place, index: number) => `${index} ${place.text} ${place.ink} ${place.color} ${place.share}`)
         }
         .justifyContent(FlexAlign.Center)
         .layoutWeight(1)

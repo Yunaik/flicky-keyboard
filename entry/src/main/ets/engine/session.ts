@@ -570,6 +570,11 @@ export class Session {
     return this.hasCharacters && !this.isPrivate() && this.wordAtCursor() === null && this.unfinished().length > 0;
   }
 
+  /** True while the word before the cursor waits for its correction. */
+  isWriting(): boolean {
+    return this.mark === null && this.wordAtCursor() === null && this.unfinished().length > 0;
+  }
+
   /** Puts a new form of the unfinished word in its place. */
   private rewrite(word: string): Edit {
     const edit = replacement(this.unfinished(), word);

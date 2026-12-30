@@ -530,7 +530,8 @@ class KeyboardTest {
         waitFor("the settings") { board.page?.title == "Settings" }
         SystemClock.sleep(SETTLE)
         val panel = KeyboardService.running!!.panel!!
-        assertEquals(panel.boardView.height + panel.paddingBottom, panel.height)
+        assertTrue("${panel.boardView.top}", panel.boardView.top > 0)
+        assertEquals(panel.boardView.bottom + panel.paddingBottom, panel.height)
         assertTrue("${panel.height}", panel.height < context.resources.displayMetrics.heightPixels * 0.75)
         instrumentation.runOnMainSync { KeyboardService.running!!.brain.choose("done", 0) }
         waitFor("the letters") { board.page == null }
@@ -546,7 +547,8 @@ class KeyboardTest {
     @Test
     fun theFeedbackRowOpensTheAppFromAnotherOne() {
         instrumentation.runOnMainSync { KeyboardService.running!!.brain.choose("settings", 0) }
-        val row = board.page!!.sections.last().rows.last()
+        instrumentation.runOnMainSync { KeyboardService.running!!.brain.choose("tab", WORDS_TAB) }
+        val row = board.page!!.sections.flatMap { it.rows }.first { it.id == "app" }
         assertEquals("open", row.kind)
         automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
         shell("am start -W -a android.settings.SETTINGS")
@@ -583,6 +585,8 @@ class KeyboardTest {
     private companion object {
         const val SENTENCES = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         const val SETTLE = 300L
+        /** The tab of the settings that has the feedback row. */
+        const val WORDS_TAB = 4
         const val TURN = 1500L
         const val PATIENCE = 6000L
         /** Milliseconds between two frames at 120 Hz. */

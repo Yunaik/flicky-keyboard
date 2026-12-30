@@ -152,7 +152,7 @@ export class Recorder {
     const { page, emoji } = this.view;
     if (emoji !== null) return { title: '', rows: [], emoji: this.emoji() };
     if (page === null) return null;
-    const rows = page.sections.slice(1).flatMap((section) => section.rows).slice(0, SHOWN_ROWS);
+    const rows = page.sections.flatMap((section) => section.rows).slice(0, SHOWN_ROWS);
     return { title: page.title, rows: rows.map(({ title, value }) => ({ title, value })), emoji: [] };
   }
 

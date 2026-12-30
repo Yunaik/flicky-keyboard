@@ -44,10 +44,10 @@ class SetupActivity : Activity() {
         val content = look.column().apply { setPadding(look.px(16), look.px(16), look.px(16), look.px(24)) }
         content.addView(look.text("Flicky", 28f, look.ink).apply { typeface = Typeface.DEFAULT_BOLD })
         content.addView(steps)
-        content.addView(feedback())
         sample = field()
         content.addView(card(heading("Try it"), sample))
-        content.addView(card(heading("Gestures"), *GESTURES.map(::paragraph).toTypedArray()))
+        content.addView(card(heading("Gestures"), *GESTURES.map { (sign, text) -> gesture(sign, text) }.toTypedArray()))
+        content.addView(feedback())
         content.addView(card(heading("Licences"), paragraph("Flicky is free software under the Apache License 2.0."), quietButton("Show the licences", ::showLicences)))
         content.addView(card(paragraph("Word pairs are counted from sentences of tatoeba.org, licensed under CC BY 2.0 FR.")))
         setContentView(ScrollView(this).apply {
@@ -160,6 +160,21 @@ class SetupActivity : Activity() {
 
     private fun paragraph(text: String): View = look.text(text, 15f, look.quiet).apply { setPadding(0, look.px(6), 0, look.px(6)) }
 
+    private fun gesture(sign: String, text: String): View {
+        val picture = look.text(sign, 17f, look.accent).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = look.rounded(look.fill, 10)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        return look.row().apply {
+            gravity = Gravity.TOP
+            setPadding(0, look.px(8), 0, look.px(8))
+            addView(picture, LinearLayout.LayoutParams(look.px(44), look.px(40)).apply { marginEnd = look.px(14) })
+            addView(look.text(text, 15f, look.quiet).wide())
+        }
+    }
+
     private fun button(text: String, tapped: () -> Unit): View = look.button(text, true, tapped).apply { minHeight = look.px(48) }
 
     private fun quietButton(text: String, tapped: () -> Unit): View = look.button(text, false, tapped).apply { minHeight = look.px(48) }
@@ -181,15 +196,15 @@ class SetupActivity : Activity() {
 
     private companion object {
         val GESTURES = listOf(
-            "Swipe right: correct the word and add a space. Again: a full stop. The space bar does the same.",
-            "Swipe left: delete a word. Stay down for more words, go back to bring them back.",
-            "Swipe down or up: the next or previous suggestion, also your own word. Swipe up again on your own word, or tap it in the bar, to add it to your dictionary. Tap it once more to forget it.",
-            "Hold a letter and slide: move the cursor. In German, hold A, O, U or S for ä, ö, ü or ß.",
-            "Backspace: swipe up for Enter, left for emoji, down to hide. Hold it to see your shortcuts.",
-            "Shortcuts: swipe down on A for select all, X to cut, C to copy, V to paste.",
-            "Shift: swipe right for symbols, again for more, up for the next language, down for the next keyboard.",
-            "Hold 123: settings and statistics. Swipe up on 123: pasted texts.",
-            "Two fingers down: only letters, without 123 and the space bar. For the settings swipe right on shift and hold ABC.",
+            "→" to "Correct the word and add a space. Again: a full stop. The space bar does the same.",
+            "←" to "Delete a word. Stay down for more words, go back to bring them back.",
+            "↑" to "The suggestion before, also your own word. Swipe up again on your own word, or tap it in the bar, to add it to your dictionary. Tap it once more to forget it.",
+            "↓" to "The next suggestion. Some letters do more: A selects all, X cuts, C copies, V pastes.",
+            "⟷" to "Hold a letter and slide: move the cursor. In German, hold A, O, U or S for ä, ö, ü or ß.",
+            "⌫" to "Swipe up for Enter, left for emoji, down to hide. Hold it to see your shortcuts.",
+            "⇧" to "Swipe right for symbols, again for more, up for the next language, down for the next keyboard.",
+            "123" to "Hold it for settings and statistics. Swipe up for pasted texts.",
+            "⇊" to "Two fingers down: only letters, without 123 and the space bar. For the settings swipe right on shift and hold ABC.",
         )
     }
 }

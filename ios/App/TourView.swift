@@ -57,7 +57,7 @@ struct TourView: View {
                 .accessibilityLabel("\(guide.texts.demo): \(step.title)")
             VStack(spacing: 10) {
                 Text(step.title).font(.title.bold()).accessibilityAddTraits(.isHeader)
-                Text(step.body).font(.body).foregroundStyle(.secondary)
+                Text(step.body).font(.body).foregroundStyle(Color.quiet)
             }
             .multilineTextAlignment(.center)
             .padding(.horizontal, 8)

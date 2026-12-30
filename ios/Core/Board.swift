@@ -20,13 +20,27 @@ public struct Board: Equatable {
     }
 
     public struct Face: Decodable, Equatable {
-        public let label, icon, ink, color: String
+        /// `name` is empty for a key that VoiceOver must not read out.
+        public let label, name, icon, ink, color: String
         public let size: Double
     }
 
     public struct Options: Decodable, Equatable {
         public let words: [String]
         public let index: Int
+    }
+
+    /// One place of the strip; `Place` in bar.ts describes the fields.
+    public struct Place: Decodable, Equatable {
+        public let text, name, icon, ink, color, fill: String
+        public let size, share: Double
+        public let fillsBack: Bool
+    }
+
+    /// The colours of the pages; `Sheet` in theme.ts describes the fields.
+    public struct Sheet: Decodable, Equatable {
+        public let isDark: Bool
+        public let ground, card, ink, quiet, chip, accent, onAccent: String
     }
 
     public struct PopUp: Decodable, Equatable {
@@ -61,12 +75,16 @@ public struct Board: Equatable {
         public let pressed: Int
         public let options: Options
         public let notice: String
+        public let bar: [Place]
+        public let sheet: Sheet
         public let popUp: PopUp?
         public let left, right, stripHeight, boardHeight, lift: Double
         public let bandRow: Int
         public let action: Action?
         /// Covers the strip and the keys.
         public let page: Page?
+        /// The height of the page when it stands above the strip, or 0.
+        public let pageHeight: Double
         public let emoji: EmojiPanel?
         public let search: Search?
         public let labels: Labels

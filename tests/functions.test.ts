@@ -7,6 +7,8 @@ import type { View } from '../entry/src/main/ets/engine/controller';
 import { Controller } from '../entry/src/main/ets/engine/controller';
 import type { Direction } from '../entry/src/main/ets/engine/gesture';
 import { EMOJI_GROUPS } from '../entry/src/main/ets/engine/emoji';
+import type { Page } from '../entry/src/main/ets/engine/page';
+import { CHOOSE_TAB } from '../entry/src/main/ets/engine/page';
 import { PLAIN_FIELD, Session, TEXT_FIELD } from '../entry/src/main/ets/engine/session';
 import type { EditAction, Settings } from '../entry/src/main/ets/engine/settings';
 import { defaultSettings } from '../entry/src/main/ets/engine/settings';
@@ -134,13 +136,24 @@ class Phone {
     check({ text: this.text, bar: `${search?.text ?? ''} ${notice} ${options.words.join(' ')}`, keys, lines: linesOf(this.view), calls: this.calls, saved: this.saved }, that);
   }
 
+  /** A row or a theme, on whichever tab of the open page it is. */
+  private find(title: string): { id: string; options: string[] } {
+    for (let tab = 0; ; tab++) {
+      const page = this.view.page as Page;
+      const things = page.sections.flatMap(({ rows, tiles = [] }) => [...rows, ...tiles.map(({ id, title: name }) => ({ id, title: name, options: [] }))]);
+      const found = things.find((thing) => thing.title === title);
+      if (found !== undefined) return found;
+      assert.ok(tab < (page.tabs?.names.length ?? 0), `no row ${title}`);
+      this.controller.choose(CHOOSE_TAB, tab);
+    }
+  }
+
   private choose(title: string, option?: string): void {
     const { page } = this.view;
     assert.ok(page, 'no page is open');
     if (title === 'Done') this.controller.choose(page.back, 0);
     else {
-      const row = page.sections.flatMap(({ rows }) => rows).find((candidate) => candidate.title === title);
-      assert.ok(row, `no row ${title}`);
+      const row = this.find(title);
       const at = option === undefined ? 0 : row.options.indexOf(option);
       assert.ok(at >= 0, `${title} has no ${option}`);
       this.controller.choose(row.id, at);

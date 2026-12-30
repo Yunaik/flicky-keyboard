@@ -153,7 +153,7 @@ test('the board follows the screen', () => {
 test('settings survive storage, and older records get defaults', () => {
   const changed = { ...defaultSettings(), hand: 'left' as const, words: 7 };
   assert.deepEqual(parseSettings(JSON.stringify(changed)), changed);
-  assert.deepEqual(parseSettings('{"lift":2}'), { ...defaultSettings(), lift: 2, keyLayout: 'theme', hasChosenLanguage: true });
+  assert.deepEqual(parseSettings('{"lift":2}'), { ...defaultSettings(), lift: 2, hasChosenLanguage: true, hasSwiped: true });
 });
 
 test('a fresh install has not chosen a language, and every older one has', () => {

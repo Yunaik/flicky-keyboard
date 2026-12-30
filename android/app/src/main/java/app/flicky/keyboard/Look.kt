@@ -12,17 +12,19 @@ import android.view.WindowInsetsController
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Colours and simple views for the pages, the emoji and the app, in light or dark. */
-class Look(private val context: Context) {
-    private val isDark = isDark(context.resources.configuration)
+/** Simple views for the pages, the emoji and the app, in the colours of a sheet or in the light or dark ones of the app. */
+class Look(private val context: Context, sheet: Sheet?) {
+    constructor(context: Context) : this(context, null)
+
+    private val isDark = sheet?.isDark ?: isDark(context.resources.configuration)
     private val density = context.resources.displayMetrics.density
-    val ground = if (isDark) 0xFF121316.toInt() else 0xFFF1F2F5.toInt()
-    val card = if (isDark) 0xFF1F2126.toInt() else 0xFFFFFFFF.toInt()
-    val ink = if (isDark) 0xFFF2F4F7.toInt() else 0xFF15181E.toInt()
-    val quiet = if (isDark) 0xFFA3ABB9.toInt() else 0xFF565E6C.toInt()
-    val fill = if (isDark) 0xFF33363C.toInt() else 0xFFE2E5EA.toInt()
-    val accent = if (isDark) 0xFF7FD3C8.toInt() else 0xFF0F6E68.toInt()
-    val onAccent = if (isDark) 0xFF06201E.toInt() else 0xFFFFFFFF.toInt()
+    val ground = sheet?.ground ?: if (isDark) 0xFF121316.toInt() else 0xFFF1F2F5.toInt()
+    val card = sheet?.card ?: if (isDark) 0xFF1F2126.toInt() else 0xFFFFFFFF.toInt()
+    val ink = sheet?.ink ?: if (isDark) 0xFFF2F4F7.toInt() else 0xFF15181E.toInt()
+    val quiet = sheet?.quiet ?: if (isDark) 0xFFA3ABB9.toInt() else 0xFF565E6C.toInt()
+    val fill = sheet?.chip ?: if (isDark) 0xFF33363C.toInt() else 0xFFE2E5EA.toInt()
+    val accent = sheet?.accent ?: if (isDark) 0xFF5BD0E0.toInt() else 0xFF0B7285.toInt()
+    val onAccent = sheet?.onAccent ?: if (isDark) 0xFF0F1617.toInt() else 0xFFFFFFFF.toInt()
     val danger = if (isDark) 0xFFFF8A7A.toInt() else 0xFFB3261E.toInt()
 
     fun px(dp: Number): Int = Math.round(dp.toFloat() * density)

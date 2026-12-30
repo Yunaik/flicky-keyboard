@@ -1,8 +1,9 @@
 # Connect your own AI
 
 The ✦ button is reserved for an agent, and holding the space bar is reserved for voice. **Neither is connected yet:**
-today both show a short notice. The button is at the bottom right, or in the top bar when the bottom row is off. The
-settings can give it another action. The keyboard contains no model and prefers no provider.
+today both show a short notice, and the space bar does not mention voice. The action button is Enter at first. To make it the ✦ button, hold `123`, open
+Keys and choose Agent under Action button. It is at the bottom right, or in the top bar when the bottom row is off. The keyboard contains no model and
+prefers no provider.
 
 ```mermaid
 flowchart LR
@@ -45,7 +46,8 @@ To connect an agent:
    Android, call `brain.pasted(answer, true)`. On iPhone, first give `pasted` in `Brain.swift` a second value `isSecret` and send it
    along, because today it sends only the text, and the keyboard would keep the answer.
 4. Add `askAgent` to the test hosts in `tests/controller.test.ts`, `tests/devices.test.ts`, `tests/functions.test.ts`,
-   `tests/ios.test.ts` and `tests/typist.ts`, and to the host in `guide/recorder.ts`. Change the `agent` demo and the test that expect the placeholder notice.
+   `tests/ios.test.ts` and `tests/typist.ts`, and to the host in `guide/recorder.ts`. Change the `agent` demo and the test that expect the placeholder notice. To make
+   the agent the first action of new installs, change `action` in `defaultSettings` of [`settings.ts`](../entry/src/main/ets/engine/settings.ts).
 
 An agent on a server also needs the permission `ohos.permission.INTERNET` in
 [`module.json5`](../entry/src/main/module.json5), which the app uses to fetch words. HarmonyOS also restricts the network

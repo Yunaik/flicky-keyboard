@@ -159,9 +159,9 @@ export class BrowserPhone {
       await wait(500);
     },
     choose: async ({ row, option }) => {
+      await this.openTab(row);
       const [line, exact] = [`[data-row="${row}"]`, `[data-row="${row}"] [data-option="${option}"]`];
-      if (row === 'Done') await this.press('#panel .done');
-      else if (await this.exists(exact)) await this.press(exact);
+      if (await this.exists(exact)) await this.press(exact);
       // A switch has no options on the screen; a tap changes it.
       else if (!(await this.exists(`[data-line="${row}: ${option}"]`))) await this.press(line);
     },
@@ -198,6 +198,15 @@ export class BrowserPhone {
     return this.page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.key')].map((key) => ({
       kind: key.dataset.kind ?? '', label: key.dataset.label ?? '', text: key.textContent ?? '', box: key.getBoundingClientRect().toJSON() as Box,
     })), 0);
+  }
+
+  /** Taps the tabs of the open page until one has the row. */
+  private async openTab(row: string): Promise<void> {
+    const tabs = await this.page.evaluate((chips) => [...document.querySelectorAll(chips)].map(({ textContent }) => textContent), '#panel .chip');
+    for (const tab of tabs) {
+      if (await this.exists(`[data-row="${row}"]`)) return;
+      await this.press(`[data-tab="${tab}"]`);
+    }
   }
 
   private exists(selector: string): Promise<boolean> {

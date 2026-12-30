@@ -37,8 +37,6 @@ export class HarmonyHost implements Host {
     );
   /** Follows the cursor where the text cannot be read. */
   cursor: Cursor = new Cursor();
-  /** The page above the keys leaves them visible, so that a changed setting shows at once. */
-  readonly showsKeysUnderPage: boolean = true;
   readonly phoneLanguage: Language = phoneLanguage(i18n.System.getSystemLanguage());
 
   private readonly fetch: (downloads: Download[]) => void;

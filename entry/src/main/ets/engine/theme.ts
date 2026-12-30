@@ -1,6 +1,6 @@
 import type { GalleryGroupName, GalleryName, Shape } from './gallery';
 import { CRISP, GALLERY, GALLERY_GROUPS, PILL, ROUND, SOFT } from './gallery';
-import { contrast, mix, READABLE } from './tint';
+import { contrast, farEnd, isApart, mix, READABLE } from './tint';
 
 type ClassicName =
   | 'lagoon' | 'sunset' | 'flat' | 'keys' | 'glass' | 'black' | 'contrast' | 'mechanical' | 'cobalt' | 'chalkboard'
@@ -202,21 +202,16 @@ export interface ThemeGroup {
 
 export const THEME_GROUPS: ThemeGroup[] = [...GALLERY_GROUPS, { title: 'Classic', names: Object.keys(CLASSICS) as ClassicName[] }];
 
-export function groupOf(theme: ThemeName): ThemeGroup {
-  const group = THEME_GROUPS.find(({ names }) => names.includes(theme));
-  if (group === undefined) throw new Error(`${theme} is in no group`);
+/** The place of the group with this theme in THEME_GROUPS. */
+export function groupOf(theme: ThemeName): number {
+  const group = THEME_GROUPS.findIndex(({ names }) => names.includes(theme));
+  if (group < 0) throw new Error(`${theme} is in no group`);
   return group;
 }
 
-/** Names a theme on its key; the texts have what the user reads. */
+/** The English name of a theme; the texts have what the user reads. */
 export function themeLabel(name: ThemeName): string {
   return THEMES[name].title;
-}
-
-export function themeNamed(label: string): ThemeName {
-  const name = THEME_NAMES.find((candidate) => themeLabel(candidate) === label);
-  if (name === undefined) throw new Error(`${label} is no theme`);
-  return name;
 }
 
 /** What decides the colours: the stored choice and the system's light or dark mode. */
@@ -255,8 +250,7 @@ function withoutKeys(palette: Palette): Palette {
 function withKeys(palette: Palette): Palette {
   const { ink } = palette;
   const [nearInk, farFromInk] = byInk(palette);
-  const away = contrast(ink, '#000000') > contrast(ink, '#FFFFFF') ? '#000000' : '#FFFFFF';
-  const lifted = mix(farFromInk, away, KEY_LIFT);
+  const lifted = mix(farFromInk, farEnd(ink), KEY_LIFT);
   const key = contrast(lifted, farFromInk) >= VISIBLE ? lifted : mix(nearInk, ink, KEY_TINT);
   return { ...palette, band: '', key, special: key, agent: key };
 }
@@ -281,4 +275,62 @@ function ownPalette({ theme, scheme, hue }: Look, isSystemDark: boolean): Palett
 
 export function paletteFor(look: Look, isSystemDark: boolean): Palette {
   return shaped(ownPalette(look, isSystemDark), look.keyLayout);
+}
+
+/** The colours of a word in the bar, and of the part that a moving finger has filled. */
+export interface Spot {
+  color: string;
+  ink: string;
+  fill: string;
+}
+
+const LEAST_SPOT = 1.5;
+const LEAST_FILL = 1.15;
+const FILL_SHARES = [0.28, 0.6, 1];
+const WRITTEN_TINT = 0.12;
+
+/** The filled part moves away from the letters, or towards them where there is no room. */
+function spotOf(color: string, ink: string): Spot {
+  const away = FILL_SHARES.map((share) => mix(color, farEnd(ink), share)).find((candidate) => isApart(candidate, color, LEAST_FILL));
+  return { color, ink, fill: away === undefined ? mix(color, ink, WRITTEN_TINT) : away };
+}
+
+/** next: the word that a swipe to the right writes, in the accent colour of the theme; written: the chosen word once it is in the text. */
+export function barColors({ board, ink, quiet, agent, agentInk }: Palette): { quiet: string; next: Spot; written: Spot } {
+  const shows = (color: string): boolean => board.every((back) => isApart(color, back, LEAST_SPOT));
+  const [color, letters] = agent === '' ? [agentInk, board[0]] : shows(agent) ? [agent, agentInk] : [agentInk, agent];
+  return { quiet, next: spotOf(color, letters), written: spotOf(mix(board[0], ink, WRITTEN_TINT), ink) };
+}
+
+/** The colours of the pages that stand above the keys. */
+export interface Sheet {
+  isDark: boolean;
+  ground: string;
+  card: string;
+  ink: string;
+  quiet: string;
+  /** Behind an option that is not chosen. */
+  chip: string;
+  accent: string;
+  onAccent: string;
+}
+
+const CARD_LIFT = 0.09;
+const CHIP_TINT = 0.06;
+
+/** Takes the first colour that is readable on all of these. */
+function readableOn(backs: string[], ...colors: string[]): string {
+  const found = colors.find((color) => backs.every((back) => isApart(color, back, READABLE)));
+  if (found === undefined) throw new Error(`none of ${colors.join(' ')} is readable on ${backs.join(' and ')}`);
+  return found;
+}
+
+export function sheetOf({ board: [ground], ink, quiet, agent, agentInk, specialInk }: Palette): Sheet {
+  const isDark = farEnd(ink) === '#000000';
+  const card = isDark ? mix(ground, '#FFFFFF', CARD_LIFT) : '#FFFFFF';
+  const backs = [ground, card];
+  const accent = readableOn(backs, ...[agent, agentInk, specialInk].filter((color) => color !== ''), ink);
+  return {
+    isDark, ground, card, ink, quiet: readableOn(backs, quiet, ink), chip: mix(card, ink, CHIP_TINT), accent, onAccent: readableOn([accent], card, ground, '#FFFFFF', '#000000'),
+  };
 }

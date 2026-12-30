@@ -5,6 +5,8 @@ const part0 = (() => {
 /** leaning: swiped while a second finger may still do the same; rising: swiped up, may become a raise;
  * sweeping: swiped to the left and still down. */
 const PAIR_MILLISECONDS = 70;
+/** A swipe is reported in this many steps while it grows; the first one is too short to mean anything. */
+const LEAN_STEPS = 7;
 const DRAG_STEP = 9;
 /** How far a swipe to the left goes on for each further step, in vp. */
 const SWEEP_STEP = 80;
@@ -41,7 +43,7 @@ class GestureReader {
     this.stopSweeps();
     const mayPair = open.length === 1 && time - open[0].pressedAt < PAIR_MILLISECONDS;
     if (!mayPair) this.completeOpen();
-    const finger         = { start, pressedAt: time, state: 'waiting', direction: 'up', steps: 0, dx: 0, sweptTo: 0, leftmost: 0, isBack: false, isRepeating: false, pause: this.feel.firstPause, cancelTimer: () => {} };
+    const finger         = { start, pressedAt: time, state: 'waiting', direction: 'up', steps: 0, leant: 0, x: start.x, sweptTo: start.x, leftmost: start.x, isBack: false, isRepeating: false, pause: this.feel.firstPause, cancelTimer: () => {} };
     this.fingers.set(id, finger);
     this.emit({ type: 'press', at: start });
     this.startTimer(finger, 'hold');
@@ -51,14 +53,24 @@ class GestureReader {
     if (finger === undefined) return;
     const dx = point.x - finger.start.x;
     const dy = point.y - finger.start.y;
-    finger.dx = dx;
+    finger.x = point.x;
     if (finger.state === 'holding') this.drag(finger, Math.trunc(dx / DRAG_STEP));
     if (finger.state === 'sweeping') this.sweep(finger);
-    if (finger.state !== 'waiting' || Math.max(Math.abs(dx), Math.abs(dy)) < this.feel.swipeDistance) return;
+    if (finger.state !== 'waiting') return;
+    this.lean(finger, dx, dy);
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < this.feel.swipeDistance) return;
     finger.direction = directionOf(dx, dy);
     const partner = this.openFingers().find((other) => other !== finger);
     if (partner === undefined) this.swipe(finger);
     else this.swipeBeside(finger, partner);
+  }
+  /** With a second finger the first one may mean something else. */
+          lean(finger        , dx        , dy        )       {
+    const leant = Math.min(LEAN_STEPS, Math.floor((LEAN_STEPS * Math.max(Math.abs(dx), Math.abs(dy))) / this.feel.swipeDistance));
+    const direction = directionOf(dx, dy);
+    if ((leant === finger.leant && direction === finger.direction) || this.openFingers().length > 1) return;
+    [finger.leant, finger.direction] = [leant, direction];
+    this.emit({ type: 'lean', at: finger.start, direction, share: leant < 2 ? 0 : leant / LEAN_STEPS });
   }
   up(id        )       {
     const finger = this.fingers.get(id);
@@ -101,31 +113,31 @@ class GestureReader {
     this.emit({ type: 'swipe', at: finger.start, direction: finger.direction });
     if (finger.direction !== 'left' || !this.isDown(finger)) return;
     finger.state = 'sweeping';
-    finger.leftmost = finger.dx;
+    finger.leftmost = finger.x;
     this.keepSweeping(finger, SWEEP_WAIT * this.feel.holdMilliseconds);
   }
           turnSweep(finger        )       {
-    if (finger.isBack && finger.dx < finger.leftmost) {
+    if (finger.isBack && finger.x < finger.leftmost) {
       finger.isBack = false;
       finger.pause = this.feel.firstPause;
       this.keepSweeping(finger, SWEEP_WAIT * this.feel.holdMilliseconds);
     }
-    finger.leftmost = Math.min(finger.leftmost, finger.dx);
-    if (finger.isBack || finger.dx < finger.leftmost + SWEEP_TURN) return;
+    finger.leftmost = Math.min(finger.leftmost, finger.x);
+    if (finger.isBack || finger.x < finger.leftmost + SWEEP_TURN) return;
     finger.isBack = true;
     finger.sweptTo = finger.leftmost;
     finger.cancelTimer();
   }
           sweep(finger        )       {
     this.turnSweep(finger);
-    const steps = Math.trunc((finger.sweptTo - finger.dx) / SWEEP_STEP);
+    const steps = Math.trunc((finger.sweptTo - finger.x) / SWEEP_STEP);
     if (steps === 0 || (steps > 0 && !finger.isRepeating)) return;
     finger.sweptTo -= steps * SWEEP_STEP;
     finger.cancelTimer();
     this.emit({ type: 'sweep', at: finger.start, steps });
     if (steps < 0 || !this.isDown(finger)) return;
     finger.isBack = false;
-    finger.leftmost = finger.dx;
+    finger.leftmost = finger.x;
     this.sweepOnAfterPause(finger);
   }
           sweepOnAfterPause(finger        )       {
@@ -135,7 +147,7 @@ class GestureReader {
           keepSweeping(finger        , wait        )       {
     finger.cancelTimer = this.schedule(() => {
       finger.isRepeating = true;
-      finger.sweptTo = finger.dx;
+      finger.sweptTo = finger.x;
       this.emit({ type: 'sweep', at: finger.start, steps: 1 });
       if (this.isDown(finger)) this.sweepOnAfterPause(finger);
     }, wait);
@@ -513,7 +525,7 @@ function symbolLayout(language          , shape       )         {
 function moreSymbolLayout(shape       )         {
   return board(MORE_SYMBOLS, shape, symbolSwitches(shape, { kind: 'page', label: DIGITS_LABEL }), { kind: 'extra', labels: '' });
 }
-/** Equal boxes in rows, for themes, clips and characters. */
+/** Equal boxes in rows, for clips and characters. */
 function gridLayout(columns        , boxes                                    )         {
   const keys        = boxes.map(({ kind, label }, i) => ({ kind, label, x: i % columns, y: Math.floor(i / columns), w: 1 }));
   return { columns, rows: Math.ceil(boxes.length / columns), keys };
@@ -695,7 +707,15 @@ function contrast(a        , b        )         {
   const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
   return (high + 0.05) / (low + 0.05);
 }
-return { READABLE, parts, mix, contrast };
+/** Whether two colours have at least this contrast. */
+function isApart(a        , b        , least        )          {
+  return contrast(a, b) >= least;
+}
+/** Black or white, whichever is farther from a colour. */
+function farEnd(color        )                        {
+  return isApart(color, '#000000', contrast(color, '#FFFFFF')) ? '#000000' : '#FFFFFF';
+}
+return { READABLE, parts, mix, contrast, isApart, farEnd };
 })();
 const part9 = (() => {
 const { contrast, mix, READABLE } = part8;
@@ -865,7 +885,7 @@ return { SOFT, ROUND, PILL, CRISP, GALLERY, GALLERY_GROUPS };
 })();
 const part10 = (() => {
 const { CRISP, GALLERY, GALLERY_GROUPS, PILL, ROUND, SOFT } = part9;
-const { contrast, mix, READABLE } = part8;
+const { contrast, farEnd, isApart, mix, READABLE } = part8;
 /** A picture behind the keys; "photo" is the user's own. */
 /** The shape of the keys: the theme's own, letters without key shapes, or one of the others in the theme's colours. */
 const SCHEME_NAMES           = ['auto', 'light', 'dark'];
@@ -1008,19 +1028,15 @@ const THEMES                           = { ...CLASSICS, ...GALLERY };
 const THEME_NAMES = Object.keys(THEMES)               ;
 /** What the theme picker shows at once. */
 const THEME_GROUPS               = [...GALLERY_GROUPS, { title: 'Classic', names: Object.keys(CLASSICS)                  }];
-function groupOf(theme           )             {
-  const group = THEME_GROUPS.find(({ names }) => names.includes(theme));
-  if (group === undefined) throw new Error(`${theme} is in no group`);
+/** The place of the group with this theme in THEME_GROUPS. */
+function groupOf(theme           )         {
+  const group = THEME_GROUPS.findIndex(({ names }) => names.includes(theme));
+  if (group < 0) throw new Error(`${theme} is in no group`);
   return group;
 }
-/** Names a theme on its key; the texts have what the user reads. */
+/** The English name of a theme; the texts have what the user reads. */
 function themeLabel(name           )         {
   return THEMES[name].title;
-}
-function themeNamed(label        )            {
-  const name = THEME_NAMES.find((candidate) => themeLabel(candidate) === label);
-  if (name === undefined) throw new Error(`${label} is no theme`);
-  return name;
 }
 /** What decides the colours: the stored choice and the system's light or dark mode. */
 const LAYOUT_SHAPES                                                      = { square: CRISP, soft: SOFT, round: ROUND, pill: PILL };
@@ -1048,8 +1064,7 @@ function withoutKeys(palette         )          {
 function withKeys(palette         )          {
   const { ink } = palette;
   const [nearInk, farFromInk] = byInk(palette);
-  const away = contrast(ink, '#000000') > contrast(ink, '#FFFFFF') ? '#000000' : '#FFFFFF';
-  const lifted = mix(farFromInk, away, KEY_LIFT);
+  const lifted = mix(farFromInk, farEnd(ink), KEY_LIFT);
   const key = contrast(lifted, farFromInk) >= VISIBLE ? lifted : mix(nearInk, ink, KEY_TINT);
   return { ...palette, band: '', key, special: key, agent: key };
 }
@@ -1072,7 +1087,41 @@ function ownPalette({ theme, scheme, hue }      , isSystemDark         )        
 function paletteFor(look      , isSystemDark         )          {
   return shaped(ownPalette(look, isSystemDark), look.keyLayout);
 }
-return { SCHEME_NAMES, KEY_LAYOUTS, HUE_STEP, paletteFromHue, THEME_NAMES, THEME_GROUPS, groupOf, themeLabel, themeNamed, paletteFor };
+/** The colours of a word in the bar, and of the part that a moving finger has filled. */
+const LEAST_SPOT = 1.5;
+const LEAST_FILL = 1.15;
+const FILL_SHARES = [0.28, 0.6, 1];
+const WRITTEN_TINT = 0.12;
+/** The filled part moves away from the letters, or towards them where there is no room. */
+function spotOf(color        , ink        )       {
+  const away = FILL_SHARES.map((share) => mix(color, farEnd(ink), share)).find((candidate) => isApart(candidate, color, LEAST_FILL));
+  return { color, ink, fill: away === undefined ? mix(color, ink, WRITTEN_TINT) : away };
+}
+/** next: the word that a swipe to the right writes, in the accent colour of the theme; written: the chosen word once it is in the text. */
+function barColors({ board, ink, quiet, agent, agentInk }         )                                               {
+  const shows = (color        )          => board.every((back) => isApart(color, back, LEAST_SPOT));
+  const [color, letters] = agent === '' ? [agentInk, board[0]] : shows(agent) ? [agent, agentInk] : [agentInk, agent];
+  return { quiet, next: spotOf(color, letters), written: spotOf(mix(board[0], ink, WRITTEN_TINT), ink) };
+}
+/** The colours of the pages that stand above the keys. */
+const CARD_LIFT = 0.09;
+const CHIP_TINT = 0.06;
+/** Takes the first colour that is readable on all of these. */
+function readableOn(backs          , ...colors          )         {
+  const found = colors.find((color) => backs.every((back) => isApart(color, back, READABLE)));
+  if (found === undefined) throw new Error(`none of ${colors.join(' ')} is readable on ${backs.join(' and ')}`);
+  return found;
+}
+function sheetOf({ board: [ground], ink, quiet, agent, agentInk, specialInk }         )        {
+  const isDark = farEnd(ink) === '#000000';
+  const card = isDark ? mix(ground, '#FFFFFF', CARD_LIFT) : '#FFFFFF';
+  const backs = [ground, card];
+  const accent = readableOn(backs, ...[agent, agentInk, specialInk].filter((color) => color !== ''), ink);
+  return {
+    isDark, ground, card, ink, quiet: readableOn(backs, quiet, ink), chip: mix(card, ink, CHIP_TINT), accent, onAccent: readableOn([accent], card, ground, '#FFFFFF', '#000000'),
+  };
+}
+return { SCHEME_NAMES, KEY_LAYOUTS, HUE_STEP, paletteFromHue, THEME_NAMES, THEME_GROUPS, groupOf, themeLabel, paletteFor, barColors, sheetOf };
 })();
 const part11 = (() => {
 const { chosenLanguages, LANGUAGE_CODES, LANGUAGES, USUAL_LETTERS } = part1;
@@ -1102,8 +1151,10 @@ const MOST_DAYS = 30;
 const LIFT_STEP = 24;
 /** Screens from this width in vp have room for two halves and more columns. */
 const WIDE = 600;
-/** The height of the bar with suggestions and notices. */
-const STRIP_HEIGHT = 30;
+/** The height of the bar above the keys, which is lower where it is turned off or the screen has little room. */
+const STRIP_HEIGHT = 48;
+const LOW_STRIP_HEIGHT = 30;
+const SHORT_SCREEN = 480;
 /** The letters may cover this much of a low screen, such as a phone on its side or a small cover screen. */
 const TALLEST_LETTERS = 0.55;
 /** HarmonyOS allows a keyboard this much of the screen height. */
@@ -1134,7 +1185,7 @@ const SPLIT_KEY_WIDTH = 62;
 function defaultSettings()           {
   return {
     theme: 'teal',
-    keyLayout: 'flat',
+    keyLayout: 'theme',
     icons: 'line',
     scheme: 'auto',
     hue: 180,
@@ -1151,9 +1202,10 @@ function defaultSettings()           {
     letters: USUAL_LETTERS,
     language: 'en',
     hasChosenLanguage: false,
+    hasSwiped: false,
     bottomRow: true,
     barAction: true,
-    action: 'agent',
+    action: 'enter',
     sound: true,
     vibration: 'light',
     numberRow: false,
@@ -1207,11 +1259,13 @@ function knownLetters(letters         )          {
   }
   return chosenLanguages(read).length > 0 ? read : USUAL_LETTERS;
 }
-/** Reads stored settings, also of a later version: missing and unknown choices get their defaults, themes stored alone keep their own keys. */
+/** Reads stored settings, also of a later version: missing and unknown choices get their defaults. A record without hasSwiped has the agent only because it was the default. */
 function parseSettings(stored        )           {
   if (stored.length === 0) return defaultSettings();
   const usual = defaultSettings();
-  const settings           = { ...usual, keyLayout: 'theme', hasChosenLanguage: true, ...(JSON.parse(stored)                     ) };
+  const read = JSON.parse(stored)                            ;
+  if (read === null) return usual;
+  const settings           = { ...usual, hasChosenLanguage: true, hasSwiped: true, ...read };
   const shortcuts = Object.entries(settings.shortcuts).filter(([, shortcut]) => isKnown(shortcut));
   return withChosenLanguage({
     ...settings,
@@ -1223,7 +1277,7 @@ function parseSettings(stored        )           {
     hand: known(settings.hand, HAND_NAMES, usual.hand),
     bar: known(settings.bar, BAR_NAMES, usual.bar),
     lift: knownIndex(settings.lift, LIFT_NAMES, usual.lift),
-    action: known(settings.action, ACTION_NAMES, usual.action),
+    action: known(settings.action, ACTION_NAMES.filter((name) => name !== 'agent' || read.hasSwiped !== undefined), usual.action),
     vibration: known(settings.vibration, VIBRATION_NAMES, usual.vibration),
     skinTone: knownIndex(settings.skinTone, TONES, usual.skinTone),
     size: knownIndex(settings.size, SIZE_NAMES, usual.size),
@@ -1280,13 +1334,16 @@ function isSplit(split       , screen        )          {
 function letterRows({ bottomRow, numberRow }       )         {
   return LETTER_ROWS + (bottomRow ? 1 : 0) + (numberRow ? 1 : 0);
 }
+function stripHeight({ bar }          , { height }        )         {
+  return bar === 'off' || height < SHORT_SCREEN ? LOW_STRIP_HEIGHT : STRIP_HEIGHT;
+}
 /** Chooses split and row height for the screen: unfolded, folded, half folded or landscape. */
 function panelShape(settings          , screen        )             {
   const columns = isSplit(settings.split, screen) ? Math.round(screen.width / SPLIT_KEY_WIDTH) : 0;
   const { bottomRow, numberRow, periodKey, letters } = settings;
   const shape = { columns, bottomRow, numberRow, periodKey, letters };
   const rows = letterRows(shape);
-  const room = Math.floor((screen.height * TALLEST_LETTERS - STRIP_HEIGHT) / rows);
+  const room = Math.floor((screen.height * TALLEST_LETTERS - stripHeight(settings, screen)) / rows);
   return { ...shape, rowHeight: Math.min((screen.halfFolded ? 64 : 52) * SIZES[settings.size].scale, room) };
 }
 /** The row height of the largest key height that the user can choose on this screen. */
@@ -1295,7 +1352,7 @@ function tallestRow(settings          , screen        )         {
 }
 /** The free space under the keys: what the user chose, as far as the screen has room above the board. */
 function liftHeight(settings          , screen        , boardHeight        )         {
-  const room = screen.height * TALLEST_PANEL - NAVIGATION_SPACE - STRIP_HEIGHT - boardHeight;
+  const room = screen.height * TALLEST_PANEL - NAVIGATION_SPACE - stripHeight(settings, screen) - boardHeight;
   return Math.max(0, Math.min(settings.lift * LIFT_STEP, Math.floor(room)));
 }
 function feelOf({ swipeReach, holdTime, deleteSpeed }          )       {
@@ -1309,45 +1366,30 @@ function withClip(settings          , text        )           {
   if (text.trim().length === 0 || text.length > LONGEST_CLIP) return settings;
   return { ...settings, clips: [text, ...settings.clips.filter((clip) => clip !== text)].slice(0, MOST_CLIPS) };
 }
-return { BAR_NAMES, SPLIT_NAMES, HAND_NAMES, VIBRATION_NAMES, ACTION_NAMES, isSameScreen, TONES, WIDE, STRIP_HEIGHT, TALLEST_PANEL, NAVIGATION_SPACE, SIZE_NAMES, SWIPE_NAMES, HOLD_NAMES, DELETE_NAMES, LIFT_NAMES, defaultSettings, parseSettings, startedIn, withChosenLanguage, toned, withRecentEmoji, dayName, recentDays, withWord, letterRows, panelShape, tallestRow, liftHeight, feelOf, withClip };
+return { BAR_NAMES, SPLIT_NAMES, HAND_NAMES, VIBRATION_NAMES, ACTION_NAMES, isSameScreen, TONES, WIDE, TALLEST_PANEL, NAVIGATION_SPACE, SIZE_NAMES, SWIPE_NAMES, HOLD_NAMES, DELETE_NAMES, LIFT_NAMES, defaultSettings, parseSettings, startedIn, withChosenLanguage, toned, withRecentEmoji, dayName, recentDays, withWord, letterRows, stripHeight, panelShape, tallestRow, liftHeight, feelOf, withClip };
 })();
 const part12 = (() => {
-const { themeLabel } = part10;
-/** Themes have the same names everywhere, except for the two that the user fills. */
-function themeTitle(name           , { myColour, myPhoto }       )         {
-  switch (name) {
-    case 'color':
-      return myColour;
-    case 'photo':
-      return myPhoto;
-    default:
-      return themeLabel(name);
-  }
-}
-return { themeTitle };
-})();
-const part13 = (() => {
 const { shifted } = part2;
 const { graphemes } = part3;
 const { actionIcon, EMOJI_ICONS, iconIn } = part4;
 const { LANGUAGES } = part1;
 const { ACTION_NAMES } = part11;
-const { themeTitle } = part12;
-const { paletteFor, themeNamed } = part10;
 const { parts } = part8;
 /** How one key looks; an empty colour is not drawn. */
 /** The settings that labels and colours depend on; the others can change without a new face. */
 /** What the labels and colours of the keys depend on. */
-const WIDE_SPACE = 5;
 const SHORTCUT_LABEL_LENGTH = 4;
 const CLIP_LABEL_LENGTH = 20;
-/** Follows the name of a group that a tap opens. */
-const GROUP_MARK = ' ›';
 const SPECIAL            = ['shift', 'page', 'back', 'layer', 'emojiGroup', 'search'];
-const BOXES            = ['theme', 'group', 'setting'];
-const PANEL_KINDS            = [...BOXES, 'clip', 'paste', 'character'];
+/** The keys whose names say nothing about a text. */
+const CONTROLS                      = ['shift', 'page', 'back', 'layer', 'space', 'action', 'setting', 'paste', 'emojiGroup', 'search'];
+const PANEL_KINDS            = ['setting', 'clip', 'paste', 'character'];
 /** How much of the letter colour fills a box in themes without key shapes. */
 const BOX_FILL = 0.1;
+/** What a screen reader says about a key or a place of the bar; a private field leaves only the controls. */
+function nameOf(label        , kind                 , isPrivate         )         {
+  return isPrivate && !CONTROLS.includes(kind) ? '' : label;
+}
 /** A text on one line, cut after so many characters. */
 function shorten(text        , length        )         {
   const letters = graphemes(text.replace(/\s+/g, ' '));
@@ -1379,7 +1421,7 @@ function leadsBack({ settings, hasLetters }       )          {
 const LABELS                                                               = {
   letter: (key, scene) => letterLabel(key.label, scene),
   extra: (key, scene) => LANGUAGES[scene.language].keyNames[key.label] ?? (scene.isUpper ? shifted(key.label, scene.language) : key.label),
-  space: (key, scene) => LANGUAGES[scene.language].name + (key.w >= WIDE_SPACE ? `  ·  ${scene.texts.keys.holdToTalk}` : ''),
+  space: (_key, scene) => LANGUAGES[scene.language].name,
   action: (_key, scene) => (leadsBack(scene) ? 'ABC' : scene.texts.settings.action.options[ACTION_NAMES.indexOf(scene.settings.action)]),
   back: (_key, { texts }) => texts.labels.remove,
   emojiGroup: (key, { texts }) => texts.labels.emojiGroups[Number(key.label)],
@@ -1388,8 +1430,6 @@ const LABELS                                                               = {
   clip: (key) => shorten(key.label, CLIP_LABEL_LENGTH),
   paste: (_key, { texts }) => texts.keys.pasteButton,
   setting: (_key, { texts }) => texts.keys.done,
-  theme: (key, { texts }) => themeTitle(themeNamed(key.label), texts),
-  group: (key, { texts }) => texts.themeGroups[key.label             ] + GROUP_MARK,
 };
 function shiftIcon(scene       )                                                      {
   if (!scene.isCorrecting) return 'shift_exact';
@@ -1414,7 +1454,7 @@ function sizeOf(kind         , label        )         {
     case 'extra':
       return 22;
     default:
-      return BOXES.includes(kind) ? 13 : 15;
+      return kind === 'setting' ? 13 : 15;
   }
 }
 /** A see-through form of a "#RRGGBB" colour that both the browser and ArkUI read. */
@@ -1429,11 +1469,6 @@ function colorsOf({ kind, label }     , palette         , { emojiGroup }       )
   const isBareBox = palette.key.length === 0 && PANEL_KINDS.includes(kind);
   return { ink: palette.ink, color: isBareBox ? faint(palette.ink) : palette.key };
 }
-/** A theme's accent, or its board when it has none, for its box in the picker. */
-function sampleOf(theme           , scene       )                                 {
-  const { ink, agent, agentInk, board } = paletteFor({ ...scene.settings, theme, keyLayout: 'theme' }, scene.isSystemDark);
-  return agent.length > 0 ? { ink: agentInk, color: agent } : { ink, color: board[0] };
-}
 /** The action button when it is in the bar and not on the board. */
 function actionFace(palette         , scene       )       {
   const [face] = facesOf({ columns: 1, rows: 1, keys: [{ kind: 'action', label: 'action', x: 0, y: 0, w: 1 }] }, palette, scene);
@@ -1443,13 +1478,13 @@ function actionFace(palette         , scene       )       {
 function facesOf(layout        , palette         , scene       )         {
   return layout.keys.map((key) => {
     const label = LABELS[key.kind]?.(key, scene) ?? key.label;
-    const colors = key.kind === 'theme' ? sampleOf(themeNamed(key.label), scene) : colorsOf(key, palette, scene);
-    return { label, icon: ICONS[key.kind]?.(scene, key) ?? '', size: sizeOf(key.kind, label), ...colors };
+    const draws = ICONS[key.kind];
+    return { label, name: nameOf(label, key.kind, scene.isPrivate), icon: draws === undefined ? '' : draws(scene, key), size: sizeOf(key.kind, label), ...colorsOf(key, palette, scene) };
   });
 }
-return { shorten, shortcutLabel, actionFace, facesOf };
+return { nameOf, shorten, shortcutLabel, actionFace, facesOf };
 })();
-const part14 = (() => {
+const part13 = (() => {
 /** Written by npm run words. */
 const WORD_FILES                                    = {
   'ar.dict': { bytes: 267626, sha256: '67e8cf9d8b1a67e75681ad4a6bac580bdb7eb41017277393d52b56c90839ebac' },
@@ -1488,9 +1523,9 @@ const WORD_FILES                                    = {
 };
 return { WORD_FILES };
 })();
-const part15 = (() => {
+const part14 = (() => {
 const { filesOf } = part1;
-const { WORD_FILES } = part14;
+const { WORD_FILES } = part13;
 /** What a downloaded file must be. */
 /** A file for the shell to fetch, check and store. */
 /** The folder `downloads` at a tag, because installed apps accept only the files that they were built with. */
@@ -1517,6 +1552,60 @@ function megabytes(downloads            )         {
   return `${Math.max(0.1, downloads.reduce((sum, { bytes }) => sum + bytes, 0) / 1e6).toFixed(1)} MB`;
 }
 return { isBundled, storedName, downloadsOf, megabytes };
+})();
+const part15 = (() => {
+const { nameOf } = part12;
+/** One place of the bar above the keys; the places share its width. */
+/** Where a finger moves before it lifts or swipes. */
+/** The colours of the words; `barColors` in theme.ts makes them. */
+/** An action that the bar offers without a word. */
+/** What the bar has to show; the first part that is not empty wins. */
+const WORD_SIZE = 16;
+const TEXT_SIZE = 14;
+const EMOJI_SIZE = 28;
+const ARROWS                            = { up: '↑', down: '↓', left: '←', right: '→' };
+function plain(label        , size        , { quiet }           )        {
+  return { text: label, label, name: label, icon: '', arrow: '', size, ink: quiet, color: '', share: 0, fill: '', fillsBack: false };
+}
+/** An arrow to the right points away from its word, and the others lead to theirs. */
+function withArrow(place       , arrow                )        {
+  if (arrow === '') return place;
+  return { ...place, arrow, text: arrow === 'right' ? `${place.label} ${ARROWS[arrow]}` : `${ARROWS[arrow]} ${place.label}` };
+}
+function filled(place       , { color, ink, fill }      , share        )        {
+  return { ...place, color, ink, fill, share };
+}
+/** The swipe that writes the word at this distance from the chosen one. */
+function arrowOf(distance        , isWritten         )                 {
+  if (distance === 0) return isWritten ? '' : 'right';
+  if (distance === -1) return 'up';
+  return distance === 1 && isWritten ? 'down' : '';
+}
+function wordsOf({ options: { words, index }, isWritten, hasArrows, isSearch, lean }     , colors           )          {
+  const { next, written } = colors;
+  return words.map((word, i) => {
+    const arrow = hasArrows ? arrowOf(i - index, isWritten) : '';
+    const place = withArrow(plain(word, isSearch ? EMOJI_SIZE : WORD_SIZE, colors), arrow);
+    const share = lean !== null && lean.direction === arrow ? lean.share : 0;
+    if (i !== index) return share > 0 ? filled(place, written, share) : place;
+    return filled(place, isWritten || !hasArrows ? written : next, share);
+  });
+}
+/** The whole bar as one place that says what the finger is about to do. */
+function doing({ direction, share, label }      , colors           )        {
+  return { ...filled(withArrow(plain(label, WORD_SIZE, colors), direction), colors.written, share), fillsBack: direction === 'left' };
+}
+function shownIn(bar     , colors           )          {
+  if (bar.lean !== null && bar.lean.label !== '') return [doing(bar.lean, colors)];
+  if (bar.notice !== '') return [plain(bar.notice, TEXT_SIZE, colors)];
+  if (bar.options.words.length > 0) return wordsOf(bar, colors);
+  if (bar.lesson !== '') return [withArrow(plain(bar.lesson, TEXT_SIZE, colors), 'right')];
+  return bar.tools.map(({ label, icon }) => ({ ...plain(label, TEXT_SIZE, colors), icon }));
+}
+function placesOf(bar     , colors           )          {
+  return shownIn(bar, colors).map((place) => ({ ...place, name: nameOf(place.label, 'bar', bar.isPrivate) }));
+}
+return { placesOf };
 })();
 const part16 = (() => {
 /** Gives the last result again while the inputs are the same, so that a screen can tell by identity what changed. */
@@ -1610,6 +1699,21 @@ function withTimes(pairs           , hash        , times        )            {
 return { hashOf, timesOf, withMost, hasMost, withoutPair, withPair, withTimes };
 })();
 const part19 = (() => {
+const { themeLabel } = part10;
+/** Themes have the same names everywhere, except for the two that the user fills. */
+function themeTitle(name           , { myColour, myPhoto }       )         {
+  switch (name) {
+    case 'color':
+      return myColour;
+    case 'photo':
+      return myPhoto;
+    default:
+      return themeLabel(name);
+  }
+}
+return { themeTitle };
+})();
+const part20 = (() => {
 const { noTouches } = part7;
 const { chosenLanguages, LANGUAGE_CODES, LANGUAGES } = part1;
 const { arrangementsOf } = part5;
@@ -1617,11 +1721,13 @@ const { actionIcon, ICON_SETS, iconIn, SETTING_ICONS } = part4;
 const {
   ACTION_NAMES, BAR_NAMES, dayName, DELETE_NAMES, HAND_NAMES, HOLD_NAMES, LIFT_NAMES, recentDays, SIZE_NAMES, SPLIT_NAMES, SWIPE_NAMES, TONES, toned, VIBRATION_NAMES,
 } = part11;
-const { themeTitle } = part12;
-const { KEY_LAYOUTS, SCHEME_NAMES } = part10;
+const { themeTitle } = part19;
+const { KEY_LAYOUTS, paletteFor, SCHEME_NAMES, THEME_GROUPS, THEME_NAMES } = part10;
 /**
  * switch and choice: one of the options is chosen; open: a tap goes somewhere; info: only shown; word: a tap removes it.
  */
+/** A theme as a small picture of its keys; an empty colour is not drawn. */
+/** The parts of a page that shows one of them at a time. */
 /** A scrolling page in place of the keys. */
 const DONE = 'done';
 const OPEN_THEMES = 'themes';
@@ -1638,6 +1744,9 @@ const BACK_TO_SETTINGS = 'settings';
 const BACK_TO_EMOJI = 'emoji';
 const WORD = 'word ';
 const PHRASE = 'phrase ';
+const THEME = 'theme ';
+/** The row whose options are the tabs of the page. */
+const CHOOSE_TAB = 'tab';
 const START = 'start ';
 function choiceOf(id             , count        , chosen                  , change                  )         {
   return {
@@ -1776,6 +1885,27 @@ function settingsPage(settings          , learned        , now      , texts     
     ],
   };
 }
+/** The sections of settingsPage on each tab, the most used first. */
+const SETTING_TABS = [[1], [2], [3], [4], [6, 5, 7], [0]];
+/** One part of the settings; a part of one section has its name on the tab. */
+function settingsTab(page      , chosen        , { sections, statistics, statisticsTitle }       )       {
+  const names = [sections.look, sections.keys, sections.touch, sections.typing, statistics.words, statisticsTitle];
+  const shown = SETTING_TABS[chosen].map((at) => page.sections[at]);
+  return { ...page, tabs: { names, chosen }, sections: shown.length > 1 ? shown : [{ ...shown[0], title: '' }] };
+}
+/** One group of themes, each in its own colours. */
+function themesPage(settings          , chosen        , isSystemDark         , texts       )       {
+  const names = THEME_GROUPS.map(({ title }) => texts.themeGroups[title]);
+  const tiles = THEME_GROUPS[chosen].names.map((theme)       => {
+    const { board, key, special, agent, agentInk, ink, radius } = paletteFor({ ...settings, theme, keyLayout: 'theme' }, isSystemDark);
+    return { id: THEME + theme, title: themeTitle(theme, texts), isChosen: theme === settings.theme, board, key, special, accent: agent === '' ? agentInk : agent, ink, radius };
+  });
+  return { title: texts.settings.theme.title, back: DONE, tabs: { names, chosen }, sections: [{ title: '', bars: [], rows: [], tiles }] };
+}
+/** The theme of a picture on the page of themes. */
+function themeOf(id        )                        {
+  return THEME_NAMES.find((name) => id === THEME + name);
+}
 function statisticsPage(settings          , learned        , now      , texts       )       {
   const { counts, days, touch } = settings;
   const { statistics } = texts;
@@ -1857,9 +1987,9 @@ function changed(settings          , id        , option        )                
   if (choice === undefined || option < 0 || option >= choice.count) return undefined;
   return { ...settings, ...choice.change(settings, option) };
 }
-return { DONE, OPEN_THEMES, OPEN_WORDS, OPEN_STATISTICS, OPEN_CLIPS, OPEN_PHRASES, PIN_TEXT, OPEN_LANGUAGES, OPEN_APP, ADD_WORD, NEW_SHORTCUT, BACK_TO_SETTINGS, BACK_TO_EMOJI, settingsPage, statisticsPage, languagesPage, startPage, startLanguageOf, phrasesPage, phraseOf, wordsPage, wordOf, changed };
+return { DONE, OPEN_THEMES, OPEN_WORDS, OPEN_STATISTICS, OPEN_CLIPS, OPEN_PHRASES, PIN_TEXT, OPEN_LANGUAGES, OPEN_APP, ADD_WORD, NEW_SHORTCUT, BACK_TO_SETTINGS, BACK_TO_EMOJI, CHOOSE_TAB, settingsPage, settingsTab, themesPage, themeOf, statisticsPage, languagesPage, startPage, startLanguageOf, phrasesPage, phraseOf, wordsPage, wordOf, changed };
 })();
-const part20 = (() => {
+const part21 = (() => {
 /** Joins a typed letter with the word before the cursor and gives the whole new word. */
 const SYLLABLES = 0xac00;
 const LAST_SYLLABLE = 0xd7a3;
@@ -2069,7 +2199,7 @@ function katakana(text        )         {
 const COMPOSERS                                                  = { hangul, telex, romaji };
 return { withoutLastJamo, finishedKana, katakana, COMPOSERS };
 })();
-const part21 = (() => {
+const part22 = (() => {
 const { lower } = part2;
 const { centerOf } = part5;
 /** The Rust engine as the phones and the WebAssembly build offer it; core/src/engine.rs has the questions and tables. */
@@ -2217,7 +2347,7 @@ class WordBook {
 }
 return { SENTENCE_START, WordBook };
 })();
-const part22 = (() => {
+const part23 = (() => {
 /** The options of a finished word, the letters that were typed for it and the word the keyboard would write. */
 /** A finished word in the text. */
 /** The typed word first and then the others, best first; the index is that of the best one. */
@@ -2240,15 +2370,15 @@ function isBetween(text        )          {
 }
 return { ownFirst, chosenWord, untouched, isBetween };
 })();
-const part23 = (() => {
+const part24 = (() => {
 const { capitalize, lower, shifted, upper, withoutAccents } = part2;
-const { COMPOSERS, finishedKana, katakana, withoutLastJamo } = part20;
+const { COMPOSERS, finishedKana, katakana, withoutLastJamo } = part21;
 const { lastGrapheme } = part3;
 const { filesOf, LANGUAGES, USUAL_LETTERS } = part1;
 const { letterLayout } = part5;
 const { hashOf, timesOf, withoutPair, withPair, withTimes } = part18;
-const { SENTENCE_START, WordBook } = part21;
-const { isBetween, ownFirst, untouched, chosenWord } = part22;
+const { SENTENCE_START, WordBook } = part22;
+const { isBetween, ownFirst, untouched, chosenWord } = part23;
 /** A change at the cursor: remove UTF-16 units before it, then insert text. */
 /** What the session knows about the text before the cursor beside the text itself. */
 /** Takes an edit back; known is from before the edit. */
@@ -2686,6 +2816,10 @@ class Session {
   /** True while typed pinyin waits for its characters. */
   hasUnconverted()          {
     return this.hasCharacters && !this.isPrivate() && this.wordAtCursor() === null && this.unfinished().length > 0;
+  }
+  /** True while the word before the cursor waits for its correction. */
+  isWriting()          {
+    return this.mark === null && this.wordAtCursor() === null && this.unfinished().length > 0;
   }
   /** Puts a new form of the unfinished word in its place. */
           rewrite(word        )       {
@@ -3250,7 +3384,7 @@ class Session {
 }
 return { TEXT_FIELD, PLAIN_FIELD, CONTEXT_LENGTH, isWord, Session };
 })();
-const part24 = (() => {
+const part25 = (() => {
 const { withoutAccents } = part2;
 const { EMOJI_GROUPS } = part6;
 /** Words that people type for emoji whose Unicode names say something else. */
@@ -3287,7 +3421,7 @@ function findEmoji(text        , recent          , most        )           {
 }
 return { findEmoji };
 })();
-const part25 = (() => {
+const part26 = (() => {
 /** The settings that have a title and an explanation, by the names of their rows. */
 /** Why the words of a language did not come. */
 /** What the bar above the keys says; {} stands for a word, a key or a theme. */
@@ -3298,30 +3432,31 @@ function filled(text        , value        )         {
 }
 return { filled };
 })();
-const part26 = (() => {
+const part27 = (() => {
 const { GestureReader } = part0;
-const { actionFace, facesOf, shorten, shortcutLabel } = part13;
+const { actionFace, facesOf, shorten, shortcutLabel } = part12;
 const { meantPoint, withTouches } = part7;
 const { shifted } = part2;
-const { downloadsOf, megabytes } = part15;
+const { downloadsOf, megabytes } = part14;
 const { chosenLanguages, LANGUAGES } = part1;
-const { EMOJI_ICONS } = part4;
+const { actionIcon, EMOJI_ICONS } = part4;
+const { placesOf } = part15;
 const { kept } = part16;
 const { canCount, hasPhrase, isPhrase, stopsOf, withPhrase } = part17;
 const { hashOf, hasMost, timesOf, withMost, withPair } = part18;
 const { aimedKey, centerOf, emojiLayout, gridLayout, keyAt, letterLayout, moreSymbolLayout, symbolLayout } = part5;
 const {
-  ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_PHRASES, PIN_TEXT, phraseOf, phrasesPage, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
-} = part19;
-const { isWord } = part23;
-const { chosenWord } = part22;
+  ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, CHOOSE_TAB, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_PHRASES, PIN_TEXT, phraseOf, phrasesPage, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, settingsPage, settingsTab, startLanguageOf, startPage, statisticsPage, themeOf, themesPage, wordOf, wordsPage,
+} = part20;
+const { isWord } = part24;
+const { chosenWord } = part23;
 const {
-  feelOf, isSameScreen, letterRows, liftHeight, NAVIGATION_SPACE, panelShape, recentDays, startedIn, STRIP_HEIGHT, TALLEST_PANEL, tallestRow, toned, WIDE, withChosenLanguage, withClip, withRecentEmoji, withWord,
+  ACTION_NAMES, feelOf, isSameScreen, letterRows, liftHeight, NAVIGATION_SPACE, panelShape, recentDays, startedIn, stripHeight, TALLEST_PANEL, tallestRow, toned, WIDE, withChosenLanguage, withClip, withRecentEmoji, withWord,
 } = part11;
-const { findEmoji } = part24;
-const { filled } = part25;
-const { themeTitle } = part12;
-const { groupOf, HUE_STEP, paletteFor, THEME_GROUPS, themeLabel, themeNamed } = part10;
+const { findEmoji } = part25;
+const { filled } = part26;
+const { themeTitle } = part19;
+const { barColors, groupOf, HUE_STEP, paletteFor, sheetOf } = part10;
 /** The app side of the keyboard: a HarmonyOS input client or a test field. */
 /** The sounds that a key can make. */
 /** The keys on which a swipe to the left goes on deleting. */
@@ -3340,16 +3475,18 @@ const SEARCH_MILLISECONDS = 4;
 const ONE_HAND_SPACE = 0.2;
 const BOX_ROW_HEIGHT = 44;
 const BOX_GAP = 3;
-/** Settings and themes may cover this much of the screen. */
+/** Pages and boxes may cover this much of the screen. */
 const TALLEST_BOARD = 0.58;
-const BOX_LAYERS          = ['themes', 'clips', 'characters'];
+const BOX_LAYERS          = ['clips', 'characters'];
 /** The layers with places that belong to no key. */
 const GAP_LAYERS          = [...BOX_LAYERS, 'emoji'];
 /** The height that the pages take when the screen has room. */
-const PANEL_HEIGHTS                                 = { settings: 460, words: 460, phrases: 460, statistics: 460, languages: 460, start: 360 };
+const PANEL_HEIGHTS                                 = { settings: 460, words: 460, phrases: 460, statistics: 460, languages: 460, themes: 460, start: 360 };
 /** Pages whose settings change the keys; they stand above the keys on a screen with room for them. */
-const PREVIEW_LAYERS          = ['settings', 'languages'];
+const PREVIEW_LAYERS          = ['settings', 'languages', 'themes', 'start'];
 const TALLEST_PAGE = 360;
+/** Has two rows. */
+const TALLEST_START_PAGE = 230;
 const SHORTEST_PAGE = 180;
 const LOWEST_PREVIEW_ROW = 28;
 const SEARCH_FIELD_HEIGHT = 40;
@@ -3385,6 +3522,8 @@ const DONE_BOX                                   = { kind: 'setting', label: 'Do
 /** The actions that work while a new shortcut waits for its key. */
 const KEEPS_TEXT               = ['emoji', 'symbols', 'language', 'clipboard', 'dictionary', 'settings', 'hide'];
 const THEME_HINTS                                         = { color: 'nextColour', photo: 'nextPhoto' };
+/** What the bar offers without a word; none of these has a key of its own. */
+const TOOLS               = ['emoji', 'undo', 'clipboard', 'settings'];
 const SHOWN_OPTIONS = 3;
 const NO_OPTIONS          = { words: [], index: 0 };
 /** After these a file is asked for again when the user chooses its language or the keyboard starts anew. */
@@ -3427,6 +3566,10 @@ class Controller {
           options          = NO_OPTIONS;
   /** The finished word whose options are in the bar, or null while the word is not written yet. */
           drawnWord                = null;
+  /** The finger that moves towards a swipe. */
+          lean              = null;
+  /** The word that the last swipe up or down chose; the next one goes on from every key. */
+          cycled                = null;
   /** Next words and phrases; they take the place of the options. */
           offers          = [];
   /** A sentence that the bar offers to pin. */
@@ -3434,8 +3577,8 @@ class Controller {
           notice = '';
           isPeeking = false;
           page              = null;
-  /** The themes that the picker shows. */
-          themeGroup             = THEME_GROUPS[0];
+  /** The chosen tab of the pages that have tabs. */
+          tabs                                                        = { settings: 0 };
           emoji                                  = null;
   /** The other letter of the held key, written when the finger lifts. */
           heldLetter                = null;
@@ -3467,10 +3610,12 @@ class Controller {
     const look = paletteFor(settings, isSystemDark);
     return hasBoxes ? { ...look, gap: Math.max(BOX_GAP, look.gap) } : look;
   });
+                   sheet = kept(sheetOf);
+                   barColors = kept(barColors);
                    scene = kept((
     texts       , settings              , isSystemDark         , language          , hasLetters         , showsShortcuts         ,
-    isUpper         , isLocked         , isCorrecting         , emojiGroup        ,
-  )        => ({ texts, settings, isSystemDark, language, hasLetters, showsShortcuts, isUpper, isLocked, isCorrecting, emojiGroup }));
+    isUpper         , isLocked         , isCorrecting         , emojiGroup        , isPrivate         ,
+  )        => ({ texts, settings, isSystemDark, language, hasLetters, showsShortcuts, isUpper, isLocked, isCorrecting, emojiGroup, isPrivate }));
                    faces = kept(facesOf);
                    layouts                              = {
     letters: () => letterLayout(this.session.currentLanguage(), this.shape),
@@ -3478,17 +3623,18 @@ class Controller {
     moreSymbols: () => moreSymbolLayout(this.shape),
     emoji: () => emojiLayout(letterLayout(this.session.currentLanguage(), this.shape), EMOJI_ICONS.length),
     settings: () => this.keysUnderPage(),
-    themes: () => this.themeBoxes(),
+    themes: () => this.keysUnderPage(),
     clips: () => this.clipBoxes(),
     characters: () => this.characterBoxes(),
     words: () => EMPTY,
     phrases: () => EMPTY,
     statistics: () => EMPTY,
     languages: () => this.keysUnderPage(),
-    start: () => EMPTY,
+    start: () => this.keysUnderPage(),
   };
                    pages                                     = {
-    settings: () => settingsPage(this.settings, this.session.learnedWords().length, this.host.now(), this.texts, this.host.openApp !== undefined),
+    settings: () => this.settingsPage(),
+    themes: () => themesPage(this.settings, this.tabs.themes ?? 0, this.isSystemDark, this.texts),
     statistics: () => statisticsPage(this.settings, this.session.learnedWords().length, this.host.now(), this.texts),
     words: () => wordsPage(this.session.learnedWords(), this.texts),
     phrases: () => phrasesPage(this.settings.phrases, this.texts),
@@ -3504,14 +3650,12 @@ class Controller {
     back: () => this.host.edit(this.session.backspace()),
     shift: () => this.session.tapShift(),
     page: () => this.turnSymbols(),
-    space: () => this.writeWord(() => this.session.swipeRight()),
+    space: () => this.pressSpace(),
     layer: () => this.show(this.showsLetters() ? 'symbols' : 'letters'),
     action: () => this.actions[this.settings.action](),
     clip: (key) => this.host.edit(this.session.insert(key.label)),
     character: (key) => this.pickCharacters(this.layout.keys.indexOf(key)),
     paste: () => this.host.paste(),
-    theme: (key) => this.tapTheme(themeNamed(key.label)),
-    group: (key) => this.showGroup(key.label),
     setting: () => this.leave(),
     digit: (key) => this.host.edit(this.session.typeSymbol(key.label)),
     period: () => this.host.edit(this.session.typeSymbol('.')),
@@ -3587,6 +3731,7 @@ class Controller {
   setSystemDark(isDark         )       {
     if (isDark === this.isSystemDark) return;
     this.isSystemDark = isDark;
+    if (this.layer === 'themes') this.show(this.layer);
     this.refresh();
   }
   /** Shows the keys that fit a new text field. */
@@ -3601,7 +3746,7 @@ class Controller {
     this.countSent();
     this.asked = null;
     this.drawOptions(NO_OPTIONS);
-    if (layer === 'themes') this.themeGroup = groupOf(this.settings.theme);
+    if (layer === 'themes') this.tabs.themes = groupOf(this.settings.theme);
     if (this.session.hasNewWords()) this.session.reload();
     this.show(layer === 'letters' && this.asksLanguage() ? 'start' : layer);
     if (this.pageHeight() > 0) this.drawOptions(this.session.options());
@@ -3628,10 +3773,15 @@ class Controller {
     const panel = PANELS[row];
     const first = startLanguageOf(row);
     const start = this.starts[row];
+    const theme = themeOf(row);
     if (word !== undefined) {
       this.session.forget(word);
       this.show('words');
-    } else if (phrase !== undefined) this.changeSettings({ ...this.settings, phrases: this.settings.phrases.filter((other) => other !== phrase) });
+    } else if (row === CHOOSE_TAB) {
+      this.tabs[this.layer] = option;
+      this.show(this.layer);
+    } else if (theme !== undefined) this.tapTheme(theme);
+    else if (phrase !== undefined) this.changeSettings({ ...this.settings, phrases: this.settings.phrases.filter((other) => other !== phrase) });
     else if (panel !== undefined) this.open(panel);
     else if (first !== undefined) this.startIn(first);
     else if (start !== undefined) start();
@@ -3779,21 +3929,23 @@ class Controller {
     const palette = this.palette(settings, this.isSystemDark, BOX_LAYERS.includes(this.layer));
     const scene = this.scene(
       this.texts, settings, this.isSystemDark, this.session.currentLanguage(), this.showsLetters(), this.isPeeking || this.assigning !== null,
-      this.looksUpper(), this.session.isLocked(), this.session.isCorrecting(), this.markedGroup(),
+      this.looksUpper(), this.session.isLocked(), this.session.isCorrecting(), this.markedGroup(), this.session.isPrivate(),
     );
     const options = this.barOptions();
     this.draw({
       palette,
+      sheet: this.sheet(palette),
       photo: this.settings.photo,
       layout: this.layout,
       faces: this.faces(this.layout, palette, scene),
       pressed: this.pressed === ACTION_KEY ? null : this.pressed,
       options,
       notice: this.shownNotice(options),
+      bar: placesOf(this.barOf(options), this.barColors(palette)),
       popUp: this.popUp(),
       left: this.settings.hand === 'right' ? free : 0,
       right: this.settings.hand === 'left' ? free : 0,
-      stripHeight: this.search === null ? STRIP_HEIGHT : SEARCH_FIELD_HEIGHT + FOUND_HEIGHT,
+      stripHeight: this.search === null ? this.stripHeight() : SEARCH_FIELD_HEIGHT + FOUND_HEIGHT,
       boardHeight: this.boardHeight(),
       bandRow: this.bandRow(),
       lift: liftHeight(this.settings, this.screen, this.boardHeight()),
@@ -3806,6 +3958,33 @@ class Controller {
     });
     this.cancelRank();
     this.cancelRank = this.schedule(() => this.rank(), 0);
+  }
+          settingsPage()       {
+    const page = settingsPage(this.settings, this.session.learnedWords().length, this.host.now(), this.texts, this.host.openApp !== undefined);
+    return settingsTab(page, this.tabs.settings, this.texts);
+  }
+          stripHeight()         {
+    return stripHeight(this.settings, this.screen);
+  }
+          barOf(options         )      {
+    return {
+      lean: this.lean, notice: this.shownNotice(options), options, isWritten: this.drawnWord !== null || !this.session.isWriting(),
+      hasArrows: this.showsSwipes(), isSearch: this.search !== null, lesson: this.lesson(), tools: this.tools(), isPrivate: this.session.isPrivate(),
+    };
+  }
+  /** True while the bar has nothing to say about a word. */
+          isIdle()          {
+    return this.showsSwipes() && this.layer === 'letters' && !this.session.isPrivate();
+  }
+          lesson()         {
+    return this.isIdle() && this.settings.corrects && !this.settings.hasSwiped ? this.texts.lesson : '';
+  }
+          tools()         {
+    if (!this.isIdle()) return [];
+    const { settings: { action }, keys } = this.texts;
+    // The clipboard opens with its Paste button, whose name is short enough for a quarter of the bar in every language.
+    const labelOf = (name            )         => (name === 'clipboard' ? keys.pasteButton : action.options[ACTION_NAMES.indexOf(name)]);
+    return TOOLS.map((name) => ({ label: labelOf(name), icon: actionIcon(name, this.settings.icons) }));
   }
           shownNotice(options         )         {
     if (this.emoji !== null) return this.texts.labels.emojiGroups[this.emoji.group];
@@ -3829,7 +4008,7 @@ class Controller {
     return {
       label: this.looksUpper() ? shifted(this.heldLetter ?? key.label, this.session.currentLanguage()) : this.heldLetter ?? key.label,
       left: Math.min(this.screen.width - width, Math.max(0, middle - width / 2)),
-      top: Math.max(-STRIP_HEIGHT, above),
+      top: Math.max(-this.stripHeight(), above),
       width,
       height: POP_UP_HEIGHT,
     };
@@ -3837,6 +4016,10 @@ class Controller {
           bandRow()         {
     if (!this.settings.highlightsRow || this.emoji !== null) return -1;
     return this.layout.keys.some(({ kind }) => kind === 'digit' || kind === 'extra') ? 2 : 1;
+  }
+  /** True while the words of the bar are those that a swipe writes. */
+          showsSwipes()          {
+    return this.search === null && this.mark === null && this.showsWords() && !this.showsOffers();
   }
           barOptions()          {
     if (this.search !== null) return { words: this.search.found.map((emoji) => toned(emoji, this.settings.skinTone)), index: -1 };
@@ -3870,11 +4053,16 @@ class Controller {
   /** A tap on the bar: writes the suggestion or uses the shortcut that is drawn there, after the keys touched before. */
   tapBar(index        )       {
     if (this.spelling !== null || this.assigning !== null || this.mark !== null || this.emoji !== null) return;
-    const use = this.drawnInBar(index);
+    const use = this.barOptions().words.length > 0 ? this.drawnInBar(index) : this.toolAt(index);
     this.gestures.completeOpen();
     this.writeHeldLetter();
     use();
     this.refresh();
+  }
+          toolAt(index        )             {
+    const isShown = this.isIdle() && this.lesson() === '' && this.shownNotice(NO_OPTIONS) === '';
+    const tool = isShown ? TOOLS[index] : undefined;
+    return () => { if (tool !== undefined) this.actions[tool](); };
   }
           drawnInBar(index        )             {
     if (this.search !== null) {
@@ -3983,30 +4171,32 @@ class Controller {
   }
   /** The height of the page above the keys, or 0 when it covers them. */
           pageHeight()         {
-    return this.preview().page;
+    const preview = this.preview();
+    return preview === null ? 0 : preview.page;
   }
-  /** Shares the panel between a page of settings and the keys, whose rows get lower where the screen is short. */
-          preview()                                 {
-    if (this.host.showsKeysUnderPage !== true || !PREVIEW_LAYERS.includes(this.layer)) return { page: 0, keys: 0 };
+  /** Shares the panel between a page of settings and the keys, whose rows get lower where the screen is short; null without room for both. */
+          preview()                                        {
+    if (!PREVIEW_LAYERS.includes(this.layer)) return null;
     const letters = this.lettersHeight();
-    const around = STRIP_HEIGHT + liftHeight(this.settings, this.screen, letters) + NAVIGATION_SPACE;
+    const around = this.stripHeight() + liftHeight(this.settings, this.screen, letters) + NAVIGATION_SPACE;
     const room = Math.floor(this.screen.height * TALLEST_PANEL - around);
     const rows = letterRows(this.shape);
     const [lowest, highest] = [rows * LOWEST_PREVIEW_ROW, room - SHORTEST_PAGE];
-    if (highest < lowest) return { page: 0, keys: 0 };
+    if (highest < lowest) return null;
     // Every key height shrinks by the same factor, so that a change of it shows.
     const tallest = rows * tallestRow(this.settings, this.screen);
     const keys = Math.max(Math.min(lowest, letters), letters * Math.min(1, highest / tallest));
-    return { page: Math.min(TALLEST_PAGE, Math.max(SHORTEST_PAGE, Math.floor(room - keys))), keys };
+    return { page: Math.min(this.layer === 'start' ? TALLEST_START_PAGE : TALLEST_PAGE, Math.max(SHORTEST_PAGE, Math.floor(room - keys))), keys };
   }
           boardHeight()         {
-    if (this.pageHeight() > 0) return this.preview().keys;
+    const preview = this.preview();
+    if (preview !== null) return preview.keys;
     const wanted = PANEL_HEIGHTS[this.layer];
     if (wanted !== undefined) {
-      return Math.max(this.lettersHeight(), Math.min(wanted, this.screen.height * TALLEST_BOARD - STRIP_HEIGHT));
+      return Math.max(this.lettersHeight(), Math.min(wanted, this.screen.height * TALLEST_BOARD - this.stripHeight()));
     }
     if (BOX_LAYERS.includes(this.layer)) {
-      const room = this.screen.height * TALLEST_BOARD - STRIP_HEIGHT;
+      const room = this.screen.height * TALLEST_BOARD - this.stripHeight();
       return Math.max(this.lettersHeight(), Math.min(this.layout.rows * BOX_ROW_HEIGHT, room));
     }
     return this.lettersHeight();
@@ -4039,17 +4229,6 @@ class Controller {
   }
           lettersHeight()         {
     return letterRows(this.shape) * this.shape.rowHeight;
-  }
-          themeBoxes()         {
-    const themes = this.themeGroup.names.map((name) => ({ kind: 'theme'         , label: themeLabel(name) }));
-    const groups = THEME_GROUPS.filter((group) => group !== this.themeGroup).map(({ title }) => ({ kind: 'group'         , label: title }));
-    return this.panelOf(this.isWide() ? 7 : 4, [...themes, ...groups, DONE_BOX]);
-  }
-          showGroup(label        )       {
-    const group = THEME_GROUPS.find(({ title }) => title === label);
-    if (group === undefined) throw new Error(`${label} is no group of themes`);
-    this.themeGroup = group;
-    this.show('themes');
   }
           clipBoxes()         {
     const clips = this.settings.clips.map((label) => ({ kind: 'clip'         , label }));
@@ -4137,6 +4316,11 @@ class Controller {
     return this.layout !== EMPTY;
   }
           onGesture(gesture         )       {
+    this.lean = null;
+    if (gesture.type === 'lean') this.leanTo(gesture.at, gesture.direction, gesture.share);
+    else this.follow(gesture);
+  }
+          follow(gesture                                    )       {
     if (!this.takesTouches()) {
       this.dropHeld();
       this.pressed = null;
@@ -4154,6 +4338,22 @@ class Controller {
     this.feel(gesture, key);
     this.answer(gesture, key);
     this.refresh();
+  }
+  /** The bar shows where a finger moves over a key that writes words. */
+          leanTo(at       , direction           , share        )       {
+    const isWriting = this.takesTouches() && this.showsWords() && !this.isComposing() && this.assigning === null;
+    const key = isWriting ? this.keyUnder(at) : ACTION_KEY;
+    if (share > 0 && SWEPT.includes(key.kind)) this.lean = { direction, share, label: this.effectOf(key, direction) };
+    this.refresh();
+  }
+  /** What a swipe does when no word of the bar says it. */
+          effectOf(key     , direction           )         {
+    if (direction === 'left') {
+      const word = this.session.lastRun();
+      return word === '' ? '' : `${this.texts.labels.remove}: ${word}`;
+    }
+    const shortcut = direction === 'down' ? this.downShortcut(key) : undefined;
+    return shortcut === undefined ? '' : shortcutLabel(shortcut, this.texts);
   }
   /** What a gesture does depends on where the letters go now. */
           answer(gesture         , key     )       {
@@ -4504,21 +4704,46 @@ class Controller {
           swipeKeys(key     , direction           )       {
     switch (direction) {
       case 'right':
-        this.writeWord(() => this.session.swipeRight());
+        this.swipeOn();
         return;
       case 'left':
         this.deleteWord();
         return;
       case 'up':
         this.swipeBackToWord();
+        this.cycled = this.session.finished();
         return;
       case 'down':
-        if (this.session.hasUnconverted()) {
-          this.show('characters');
-          return;
-        }
-        this.useShortcut(this.showsLetters() ? this.settings.shortcuts[key.label] : undefined);
+        this.swipeDown(key);
     }
+  }
+          swipeOn()       {
+    const isCorrecting = this.session.isWriting();
+    this.writeWord(() => this.session.swipeRight());
+    this.cycled = null;
+    if (isCorrecting) this.settings = { ...this.settings, hasSwiped: true };
+  }
+          pressSpace()       {
+    const isWriting = this.session.isWriting();
+    this.writeWord(() => this.session.swipeRight());
+    const written = this.session.finished();
+    if (isWriting && written !== null && chosenWord(written) !== written.typed) this.settings = { ...this.settings, hasSwiped: true };
+  }
+          isCycling()          {
+    return this.cycled !== null && this.cycled === this.session.finished();
+  }
+          swipeDown(key     )       {
+    if (this.session.hasUnconverted()) {
+      this.show('characters');
+      return;
+    }
+    const shortcut = this.downShortcut(key);
+    this.useShortcut(shortcut);
+    if (shortcut === undefined) this.cycled = this.session.finished();
+  }
+  /** The shortcut of a swipe down, unless the user goes through the suggestions of a word. */
+          downShortcut({ label }     )                       {
+    return this.showsLetters() && !this.isCycling() ? this.settings.shortcuts[label] : undefined;
   }
           writeWord(run            )       {
     const before = this.session.finished();
@@ -4677,11 +4902,12 @@ class Controller {
 }
 return { Controller };
 })();
-const part27 = (() => {
+const part28 = (() => {
 const DE        = {
   start: { title: 'Deine Sprache', hint: 'In welcher Sprache möchtest du schreiben? Weitere findest du in den Einstellungen: 123 halten.' },
   settingsTitle: 'Einstellungen',
   statisticsTitle: 'Statistik',
+  lesson: 'Ungenau tippen, nach rechts wischen',
   offOn: ['aus', 'an'],
   settings: {
     icons: { title: 'Symbole', hint: 'Die Bilder auf Umschalttaste, Löschtaste und Agent-Taste.', options: ['runde Linie', 'zweifarbig', 'Pfeile'] },
@@ -4761,7 +4987,7 @@ const DE        = {
     wordsNeedAccess: 'Keine Korrektur: Vollzugriff erlauben', wordsOffline: 'Keine Korrektur: kein Netz',
     wordsNotFound: 'Keine Korrektur: Wörter nicht auf Server', wordsMissing: 'Keine Korrektur: Download gescheitert', wordsDamaged: 'Keine Korrektur: Download beschädigt',
   },
-  keys: { all: 'alles', cut: 'schn.', copy: 'kopie', paste: 'einf.', undo: 'zurück', holdToTalk: 'halten zum Sprechen', done: 'Fertig', pasteButton: 'Einfügen' },
+  keys: { all: 'alles', cut: 'schn.', copy: 'kopie', paste: 'einf.', undo: 'zurück', done: 'Fertig', pasteButton: 'Einfügen' },
   labels: {
     done: 'Fertig', search: 'Emojis suchen (englisch)', backToEmoji: 'Zurück zu allen Emojis', remove: 'Löschen', forget: 'Dieses Wort vergessen',
     needsAccess: 'Ton und Vibration brauchen Vollzugriff: Einstellungen, Apps, Flicky, Tastaturen.',
@@ -4770,11 +4996,12 @@ const DE        = {
 };
 return { DE };
 })();
-const part28 = (() => {
+const part29 = (() => {
 const EN        = {
   start: { title: 'Your language', hint: 'Which language do you want to type in? You can turn on more in the settings: hold 123.' },
   settingsTitle: 'Settings',
   statisticsTitle: 'Statistics',
+  lesson: 'Type roughly, swipe right',
   offOn: ['off', 'on'],
   settings: {
     icons: { title: 'Icons', hint: 'The pictures on shift, backspace and the agent button.', options: ['rounded line', 'two-tone', 'arrows'] },
@@ -4854,7 +5081,7 @@ const EN        = {
     wordsNeedAccess: 'No autocorrect: allow Full Access', wordsOffline: 'No autocorrect: no connection',
     wordsNotFound: 'No autocorrect: words not on the server', wordsMissing: 'No autocorrect: the download failed', wordsDamaged: 'No autocorrect: the download was damaged',
   },
-  keys: { all: 'all', cut: 'cut', copy: 'copy', paste: 'paste', undo: 'undo', holdToTalk: 'hold to talk', done: 'Done', pasteButton: 'Paste' },
+  keys: { all: 'all', cut: 'cut', copy: 'copy', paste: 'paste', undo: 'undo', done: 'Done', pasteButton: 'Paste' },
   labels: {
     done: 'Done', search: 'Search emoji', backToEmoji: 'Back to all emoji', remove: 'Delete', forget: 'Forget this word',
     needsAccess: 'Sound and vibration need Allow Full Access: Settings, Apps, Flicky, Keyboards.',
@@ -4863,11 +5090,12 @@ const EN        = {
 };
 return { EN };
 })();
-const part29 = (() => {
+const part30 = (() => {
 const ES        = {
   start: { title: 'Tu idioma', hint: '¿En qué idioma quieres escribir? Hay más en los ajustes: mantén pulsado 123.' },
   settingsTitle: 'Ajustes',
   statisticsTitle: 'Estadísticas',
+  lesson: 'Escribe sin apuntar, desliza a la derecha',
   offOn: ['no', 'sí'],
   settings: {
     icons: { title: 'Iconos', hint: 'Las imágenes de mayúsculas, borrar y el botón del agente.', options: ['línea redonda', 'dos tonos', 'flechas'] },
@@ -4947,7 +5175,7 @@ const ES        = {
     wordsNeedAccess: 'Sin corrección: permite el acceso total', wordsOffline: 'Sin corrección: sin conexión',
     wordsNotFound: 'Sin corrección: palabras no disponibles', wordsMissing: 'Sin corrección: falló la descarga', wordsDamaged: 'Sin corrección: descarga dañada',
   },
-  keys: { all: 'todo', cut: 'cortar', copy: 'copiar', paste: 'pegar', undo: 'desh.', holdToTalk: 'mantén para hablar', done: 'Listo', pasteButton: 'Pegar' },
+  keys: { all: 'todo', cut: 'cortar', copy: 'copiar', paste: 'pegar', undo: 'desh.', done: 'Listo', pasteButton: 'Pegar' },
   labels: {
     done: 'Listo', search: 'Buscar emojis (en inglés)', backToEmoji: 'Volver a todos los emojis', remove: 'Borrar', forget: 'Olvidar esta palabra',
     needsAccess: 'El sonido y la vibración necesitan acceso total: Ajustes, Apps, Flicky, Teclados.',
@@ -4956,11 +5184,12 @@ const ES        = {
 };
 return { ES };
 })();
-const part30 = (() => {
+const part31 = (() => {
 const FR        = {
   start: { title: 'Votre langue', hint: 'Dans quelle langue voulez-vous écrire ? D’autres sont dans les réglages : maintenez 123.' },
   settingsTitle: 'Réglages',
   statisticsTitle: 'Statistiques',
+  lesson: 'Tapez à peu près, glissez à droite',
   offOn: ['non', 'oui'],
   settings: {
     icons: { title: 'Icônes', hint: 'Les images des touches majuscule, effacer et agent.', options: ['trait arrondi', 'deux tons', 'flèches'] },
@@ -5040,7 +5269,7 @@ const FR        = {
     wordsNeedAccess: 'Sans correction : autorisez l’accès complet', wordsOffline: 'Pas de correction : pas de connexion',
     wordsNotFound: 'Pas de correction : mots absents du serveur', wordsMissing: 'Pas de correction : échec du téléchargement', wordsDamaged: 'Pas de correction : fichier endommagé',
   },
-  keys: { all: 'tout', cut: 'coup.', copy: 'cop.', paste: 'coll.', undo: 'annul.', holdToTalk: 'maintenir pour parler', done: 'OK', pasteButton: 'Coller' },
+  keys: { all: 'tout', cut: 'coup.', copy: 'cop.', paste: 'coll.', undo: 'annul.', done: 'OK', pasteButton: 'Coller' },
   labels: {
     done: 'OK', search: 'Chercher un emoji (en anglais)', backToEmoji: 'Retour à tous les emoji', remove: 'Supprimer', forget: 'Oublier ce mot',
     needsAccess: 'Le son et la vibration demandent l’accès complet : Réglages, Apps, Flicky, Claviers.',
@@ -5049,11 +5278,12 @@ const FR        = {
 };
 return { FR };
 })();
-const part31 = (() => {
+const part32 = (() => {
 const IT        = {
   start: { title: 'La tua lingua', hint: 'In quale lingua vuoi scrivere? Le altre sono nelle impostazioni: tieni premuto 123.' },
   settingsTitle: 'Impostazioni',
   statisticsTitle: 'Statistiche',
+  lesson: 'Scrivi alla buona, scorri a destra',
   offOn: ['no', 'sì'],
   settings: {
     icons: { title: 'Icone', hint: 'Le immagini su maiuscole, cancella e pulsante agente.', options: ['linea tonda', 'due toni', 'frecce'] },
@@ -5133,7 +5363,7 @@ const IT        = {
     wordsNeedAccess: 'Niente correzione: dai l’accesso completo', wordsOffline: 'Niente correzione: nessuna rete',
     wordsNotFound: 'Niente correzione: parole non sul server', wordsMissing: 'Niente correzione: download non riuscito', wordsDamaged: 'Niente correzione: download danneggiato',
   },
-  keys: { all: 'tutto', cut: 'taglia', copy: 'copia', paste: 'incol.', undo: 'annul.', holdToTalk: 'tieni premuto per parlare', done: 'Fine', pasteButton: 'Incolla' },
+  keys: { all: 'tutto', cut: 'taglia', copy: 'copia', paste: 'incol.', undo: 'annul.', done: 'Fine', pasteButton: 'Incolla' },
   labels: {
     done: 'Fine', search: 'Cerca emoji (in inglese)', backToEmoji: 'Torna a tutte le emoji', remove: 'Cancella', forget: 'Dimentica questa parola',
     needsAccess: 'Suono e vibrazione richiedono l’accesso completo: Impostazioni, App, Flicky, Tastiere.',
@@ -5142,11 +5372,12 @@ const IT        = {
 };
 return { IT };
 })();
-const part32 = (() => {
+const part33 = (() => {
 const NL        = {
   start: { title: 'Je taal', hint: 'In welke taal wil je typen? Meer talen vind je in de instellingen: houd 123 vast.' },
   settingsTitle: 'Instellingen',
   statisticsTitle: 'Statistieken',
+  lesson: 'Typ slordig, veeg naar rechts',
   offOn: ['uit', 'aan'],
   settings: {
     icons: { title: 'Pictogrammen', hint: 'De plaatjes op shift, backspace en de agentknop.', options: ['ronde lijn', 'twee tinten', 'pijlen'] },
@@ -5226,7 +5457,7 @@ const NL        = {
     wordsNeedAccess: 'Geen correctie: sta volledige toegang toe', wordsOffline: 'Geen correctie: geen verbinding',
     wordsNotFound: 'Geen correctie: woorden niet op de server', wordsMissing: 'Geen correctie: download mislukt', wordsDamaged: 'Geen correctie: download beschadigd',
   },
-  keys: { all: 'alles', cut: 'knip', copy: 'kopie', paste: 'plak', undo: 'terug', holdToTalk: 'houd vast om te praten', done: 'Klaar', pasteButton: 'Plakken' },
+  keys: { all: 'alles', cut: 'knip', copy: 'kopie', paste: 'plak', undo: 'terug', done: 'Klaar', pasteButton: 'Plakken' },
   labels: {
     done: 'Klaar', search: 'Zoek emoji (Engels)', backToEmoji: 'Terug naar alle emoji', remove: 'Wissen', forget: 'Dit woord vergeten',
     needsAccess: 'Geluid en trillen hebben volledige toegang nodig: Instellingen, Apps, Flicky, Toetsenborden.',
@@ -5235,11 +5466,12 @@ const NL        = {
 };
 return { NL };
 })();
-const part33 = (() => {
+const part34 = (() => {
 const PT        = {
   start: { title: 'Seu idioma', hint: 'Em que idioma você quer digitar? Há mais nos ajustes: segure 123.' },
   settingsTitle: 'Ajustes',
   statisticsTitle: 'Estatísticas',
+  lesson: 'Digite sem mirar, deslize para a direita',
   offOn: ['não', 'sim'],
   settings: {
     icons: { title: 'Ícones', hint: 'As imagens nas teclas de maiúsculas, apagar e agente.', options: ['linha arredondada', 'dois tons', 'setas'] },
@@ -5319,7 +5551,7 @@ const PT        = {
     wordsNeedAccess: 'Sem correção: permita o acesso total', wordsOffline: 'Sem correção: sem conexão',
     wordsNotFound: 'Sem correção: palavras fora do servidor', wordsMissing: 'Sem correção: falha no download', wordsDamaged: 'Sem correção: download danificado',
   },
-  keys: { all: 'tudo', cut: 'cortar', copy: 'copiar', paste: 'colar', undo: 'desf.', holdToTalk: 'segure para falar', done: 'OK', pasteButton: 'Colar' },
+  keys: { all: 'tudo', cut: 'cortar', copy: 'copiar', paste: 'colar', undo: 'desf.', done: 'OK', pasteButton: 'Colar' },
   labels: {
     done: 'OK', search: 'Buscar emojis (em inglês)', backToEmoji: 'Voltar a todos os emojis', remove: 'Apagar', forget: 'Esquecer esta palavra',
     needsAccess: 'Som e vibração precisam de acesso total: Ajustes, Apps, Flicky, Teclados.',
@@ -5328,14 +5560,14 @@ const PT        = {
 };
 return { PT };
 })();
-const part34 = (() => {
-const { DE } = part27;
-const { EN } = part28;
-const { ES } = part29;
-const { FR } = part30;
-const { IT } = part31;
-const { NL } = part32;
-const { PT } = part33;
+const part35 = (() => {
+const { DE } = part28;
+const { EN } = part29;
+const { ES } = part30;
+const { FR } = part31;
+const { IT } = part32;
+const { NL } = part33;
+const { PT } = part34;
 /** The languages of the settings and the notices; the keyboard types in more. */
 const TEXTS                                   = { en: EN, de: DE, nl: NL, fr: FR, it: IT, es: ES, pt: PT };
 const INTERFACE_LANGUAGES = Object.keys(TEXTS)                       ;
@@ -5349,15 +5581,15 @@ function textsFor(locale        )        {
 }
 return { INTERFACE_LANGUAGES, interfaceLanguage, textsFor };
 })();
-const part35 = (() => {
-const { Controller } = part26;
+const part36 = (() => {
+const { Controller } = part27;
 const { EMOJI_GROUPS } = part6;
 const { lastGrapheme } = part3;
-const { storedName } = part15;
+const { storedName } = part14;
 const { phoneLanguage } = part1;
-const { CONTEXT_LENGTH, PLAIN_FIELD, Session, TEXT_FIELD } = part23;
+const { CONTEXT_LENGTH, PLAIN_FIELD, Session, TEXT_FIELD } = part24;
 const { parseSettings, toned } = part11;
-const { textsFor } = part34;
+const { textsFor } = part35;
 /** What the app offers; every value that crosses is text, a number, a boolean or a file. */
 /** What the app calls. */
 /** iOS may give only the current line or sentence before the cursor; known is what this keyboard wrote before it. */
@@ -5514,8 +5746,8 @@ function start(phone       , settings        , learned        , locale        , 
 }
 return { wholeContext, start };
 })();
-const part36 = (() => {
-const { start: startKeyboard } = part35;
+const part37 = (() => {
+const { start: startKeyboard } = part36;
 /** What the C++ part of the Android app puts into the script. */
 const timers = new Map                    ();
 let lastTimer = 0;
@@ -5567,5 +5799,5 @@ function fire(timer        )       {
 }
 return { start, call, fire };
 })();
-return part36;
+return part37;
 })();

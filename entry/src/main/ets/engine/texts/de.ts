@@ -4,6 +4,7 @@ export const DE: Texts = {
   start: { title: 'Deine Sprache', hint: 'In welcher Sprache möchtest du schreiben? Weitere findest du in den Einstellungen: 123 halten.' },
   settingsTitle: 'Einstellungen',
   statisticsTitle: 'Statistik',
+  lesson: 'Ungenau tippen, nach rechts wischen',
   offOn: ['aus', 'an'],
   settings: {
     icons: { title: 'Symbole', hint: 'Die Bilder auf Umschalttaste, Löschtaste und Agent-Taste.', options: ['runde Linie', 'zweifarbig', 'Pfeile'] },
@@ -83,7 +84,7 @@ export const DE: Texts = {
     wordsNeedAccess: 'Keine Korrektur: Vollzugriff erlauben', wordsOffline: 'Keine Korrektur: kein Netz',
     wordsNotFound: 'Keine Korrektur: Wörter nicht auf Server', wordsMissing: 'Keine Korrektur: Download gescheitert', wordsDamaged: 'Keine Korrektur: Download beschädigt',
   },
-  keys: { all: 'alles', cut: 'schn.', copy: 'kopie', paste: 'einf.', undo: 'zurück', holdToTalk: 'halten zum Sprechen', done: 'Fertig', pasteButton: 'Einfügen' },
+  keys: { all: 'alles', cut: 'schn.', copy: 'kopie', paste: 'einf.', undo: 'zurück', done: 'Fertig', pasteButton: 'Einfügen' },
   labels: {
     done: 'Fertig', search: 'Emojis suchen (englisch)', backToEmoji: 'Zurück zu allen Emojis', remove: 'Löschen', forget: 'Dieses Wort vergessen',
     needsAccess: 'Ton und Vibration brauchen Vollzugriff: Einstellungen, Apps, Flicky, Tastaturen.',

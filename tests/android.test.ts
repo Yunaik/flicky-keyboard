@@ -127,14 +127,14 @@ test('a secret is pasted without being kept', () => {
 test('the photo theme lets the app pick a picture', () => {
   const app = new FakeApp();
   app.call('choose', 'themes', 0);
-  app.touch('Classic');
-  app.touch('My photo');
+  app.call('choose', 'theme photo', 0);
   assert.ok(app.sent.some(([name]) => name === 'choosePhoto'));
 });
 
 test('the feedback row opens the app', () => {
   const app = new FakeApp();
   app.call('choose', 'settings', 0);
+  app.call('choose', 'tab', app.view.page?.tabs?.names.indexOf('Words') ?? -1);
   const rows = app.view.page?.sections.flatMap((section) => section.rows) ?? [];
   app.call('choose', rows.find(({ title }) => title === 'Feedback')?.id ?? '', 0);
   assert.ok(app.sent.some(([name]) => name === 'openApp'));

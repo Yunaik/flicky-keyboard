@@ -1,3 +1,4 @@
+import type { Place } from '../entry/src/main/ets/engine/bar';
 import type { View } from '../entry/src/main/ets/engine/controller';
 import { Controller } from '../entry/src/main/ets/engine/controller';
 import type { Library } from '../entry/src/main/ets/engine/languages';
@@ -96,7 +97,7 @@ function backdropOf({ backdrop, shade, board: [top, bottom] }: Palette, photo: s
   return backdrop.length > 0 ? `url("/${backdrop}.svg") bottom / cover` : `linear-gradient(${top}, ${bottom})`;
 }
 
-function paint(palette: Palette, photo: string): void {
+function paint({ palette, photo, sheet }: View): void {
   const { style } = keyboard;
   style.background = backdropOf(palette, photo);
   const values: Record<string, string> = {
@@ -104,6 +105,9 @@ function paint(palette: Palette, photo: string): void {
     edge: palette.edge || 'transparent', radius: `${palette.radius}px`, depth: `${palette.depth}px`,
   };
   Object.entries(values).forEach(([name, value]) => style.setProperty(`--${name}`, value));
+  const { isDark, ...colors } = sheet;
+  Object.entries(colors).forEach(([name, value]) => panel.place.style.setProperty(`--${name}`, value));
+  panel.place.style.colorScheme = isDark ? 'dark' : 'light';
 }
 
 /** The keys of a view, placed for this unit width and row height. */
@@ -133,7 +137,7 @@ function drawBoard(view: View, unit: number, row: number): void {
   keyboard.style.paddingBottom = `${lift}px`;
   board.style.setProperty('--row', hasBand ? `${row}px` : '0px');
   board.style.setProperty('--band-top', `${row * bandRow}px`);
-  paint(palette, view.photo);
+  paint(view);
   board.replaceChildren(...keysOf(view, unit, row), popUp);
 }
 
@@ -146,14 +150,36 @@ function drawAction(view: View): void {
   action.style.cssText = `width:${width}px;font-size:${size}px;color:${ink};--key:${color || 'transparent'}`;
 }
 
-function drawStrip({ stripHeight, notice, options, search, labels }: View): void {
+/** A word with the arrow of its swipe; the moving finger fills the shape behind it. */
+function placeOf({ text, icon, size, ink, color, share, fill, fillsBack }: Place): HTMLElement {
+  const [place, pill] = [element('div', ''), element('span', text)];
+  if (icon !== '') pill.prepend(iconOf(icon));
+  pill.style.cssText = `font-size:${size}px;color:${ink}`;
+  if (color !== '') {
+    const end = `calc(100% * ${share})`;
+    pill.className = 'chosen';
+    pill.style.background = `linear-gradient(to ${fillsBack ? 'left' : 'right'}, ${fill} ${end}, ${color} ${end})`;
+  }
+  place.append(pill);
+  return place;
+}
+
+const SMALLEST_LETTER = 10;
+
+/** Makes the letters of a long word smaller until it fits, like the phones. */
+function fit(place: Element): void {
+  const word = place.firstElementChild as HTMLElement;
+  for (let size = parseFloat(word.style.fontSize); word.scrollWidth > word.clientWidth && size > SMALLEST_LETTER; size--) word.style.fontSize = `${size - 1}px`;
+}
+
+function drawStrip({ stripHeight, bar, search, labels }: View): void {
   finder.hidden = search === null;
   finder.style.height = `${search?.height ?? 0}px`;
   finder.textContent = `🔍 ${search === null || search.text.length === 0 ? labels.search : search.text}`;
   top.classList.toggle('finding', search !== null);
   top.style.height = `${stripHeight}px`;
-  const words = options.words.map((word, i) => element(i === options.index ? 'b' : 'span', word));
-  strip.replaceChildren(...(notice.length > 0 ? [element('span', notice)] : words));
+  strip.replaceChildren(...bar.map(placeOf));
+  [...strip.children].forEach(fit);
 }
 
 const panel = new Panel(document.querySelector('#panel') as HTMLElement, (row, option) => controller.choose(row, option));
@@ -167,7 +193,7 @@ function draw(view: View): void {
   top.hidden = isCovered;
   board.hidden = isCovered;
   if (isCovered) {
-    paint(view.palette, view.photo);
+    paint(view);
     drawn = '';
     return;
   }

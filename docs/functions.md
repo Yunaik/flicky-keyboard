@@ -22,6 +22,7 @@ the tests check ([`demos/functions.ts`](../demos/functions.ts)).
 | **Missing space**<br>Type two words as one; each may have a typing error | <img src="functions/two-words.gif" width="260" alt="Missing space"> |
 | **Type without looking**<br>Hit the area of a word; most letters may be wrong | <img src="functions/blind.gif" width="260" alt="Type without looking"> |
 | **Use the previous word**<br>The same touches give "wind" alone and "wine" after "red" | <img src="functions/previous-word.gif" width="260" alt="Use the previous word"> |
+| **Swipes in the bar**<br>Each word has the arrow of its swipe; without a word the bar has more actions | <img src="functions/bar.gif" width="260" alt="Swipes in the bar"> |
 | **Tap a suggestion**<br>Tap a word in the top bar | <img src="functions/pick.gif" width="260" alt="Tap a suggestion"> |
 | **Next words (experimental)**<br>Hold 123, Next words; tap a word in the top bar before you type one | <img src="functions/next-words.gif" width="260" alt="Next words (experimental)"> |
 | **Pinned phrases (experimental)**<br>Hold 123, Pinned phrases; tap a phrase, or the word where it should end | <img src="functions/phrases.gif" width="260" alt="Pinned phrases (experimental)"> |
@@ -45,7 +46,7 @@ the tests check ([`demos/functions.ts`](../demos/functions.ts)).
 | **Next language**<br>Swipe up on shift | <img src="functions/language.gif" width="260" alt="Next language"> |
 | **32 languages**<br>Hold 123, Languages; choose a layout for a language, or off | <img src="functions/languages.gif" width="260" alt="32 languages"> |
 | **Next keyboard**<br>Swipe down on shift | <img src="functions/next-keyboard.gif" width="260" alt="Next keyboard"> |
-| **Enter**<br>Swipe up on backspace | <img src="functions/enter.gif" width="260" alt="Enter"> |
+| **Enter**<br>Tap the enter key, or swipe up on backspace | <img src="functions/enter.gif" width="260" alt="Enter"> |
 | **Hide the keyboard**<br>Swipe down on backspace | <img src="functions/hide.gif" width="260" alt="Hide the keyboard"> |
 | **Emoji**<br>Swipe left on backspace; scroll through all emoji or tap a group; swipe left on it again for the letters | <img src="functions/emoji.gif" width="260" alt="Emoji"> |
 
@@ -88,7 +89,7 @@ the tests check ([`demos/functions.ts`](../demos/functions.ts)).
 | **One-handed keys**<br>Swipe left or right with two fingers | <img src="functions/one-hand.gif" width="260" alt="One-handed keys"> |
 | **Bottom row off or on**<br>Swipe down or up with two fingers | <img src="functions/bottom-row.gif" width="260" alt="Bottom row off or on"> |
 | **Only letters**<br>Hold 123, Bottom row: action button only, or hidden | <img src="functions/minimal.gif" width="260" alt="Only letters"> |
-| **Action button**<br>Hold 123, Action button: agent, enter, emoji, undo and more | <img src="functions/action-button.gif" width="260" alt="Action button"> |
+| **Action button**<br>Hold 123, Action button: enter, emoji, undo, agent and more | <img src="functions/action-button.gif" width="260" alt="Action button"> |
 | **Three sets of icons**<br>Hold 123, Icons: rounded line, two-tone or arrows | <img src="functions/icons.gif" width="260" alt="Three sets of icons"> |
 | **Sound and vibration**<br>Hold 123, Sound or Vibration | <img src="functions/sound.gif" width="260" alt="Sound and vibration"> |
 | **Top bar**<br>Hold 123, Line above the keys: words, shortcuts or off | <img src="functions/suggestion-bar.gif" width="260" alt="Top bar"> |
@@ -105,7 +106,7 @@ the tests check ([`demos/functions.ts`](../demos/functions.ts)).
 | --- | --- |
 | **Password, email and web address**<br>No correction, no capitals, nothing stored | <img src="functions/password.gif" width="260" alt="Password, email and web address"> |
 | **Number fields**<br>Open with numbers | <img src="functions/number.gif" width="260" alt="Number fields"> |
-| **Agent button**<br>Placeholder | <img src="functions/agent.gif" width="260" alt="Agent button"> |
+| **Agent button**<br>Placeholder; hold 123, Action button | <img src="functions/agent.gif" width="260" alt="Agent button"> |
 | **Hold space to talk**<br>Placeholder | <img src="functions/talk.gif" width="260" alt="Hold space to talk"> |
 
 <!-- end of functions -->

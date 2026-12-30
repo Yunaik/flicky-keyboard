@@ -24,3 +24,13 @@ export function contrast(a: string, b: string): number {
   const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
   return (high + 0.05) / (low + 0.05);
 }
+
+/** Whether two colours have at least this contrast. */
+export function isApart(a: string, b: string, least: number): boolean {
+  return contrast(a, b) >= least;
+}
+
+/** Black or white, whichever is farther from a colour. */
+export function farEnd(color: string): '#000000' | '#FFFFFF' {
+  return isApart(color, '#000000', contrast(color, '#FFFFFF')) ? '#000000' : '#FFFFFF';
+}

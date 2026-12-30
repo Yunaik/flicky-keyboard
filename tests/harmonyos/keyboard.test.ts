@@ -46,7 +46,7 @@ test('a swipe up brings the typed word back and a tap on it adds it, also for th
 
 test('the settings hide the bottom row, also after a restart', async () => {
   await phone.hold('123');
-  await phone.item('Settings');
+  await phone.tap('Keys');
   await phone.scrollTo('Bottom row');
   await phone.tap('hidden');
   await phone.tap('Done');
@@ -57,7 +57,7 @@ test('the settings hide the bottom row, also after a restart', async () => {
 
 test('the keys below the open settings write into the field', async () => {
   await phone.hold('123');
-  await phone.item('Settings');
+  await phone.item('Look');
   await phone.type('hwllo');
   await phone.swipe('g', [2, 0]);
   await phone.reads('Hello ');

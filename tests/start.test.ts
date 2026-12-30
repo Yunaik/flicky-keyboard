@@ -42,6 +42,19 @@ test('the first field asks for the language of the phone or English, and fetches
   controller.close();
 });
 
+test('the keys stand below the question and write already, and the question stays until it has an answer', () => {
+  const { seen, session, controller } = opened('de', defaultSettings());
+  assert.ok(seen.view && seen.view.pageHeight >= 180 && seen.view.pageHeight <= 230, String(seen.view?.pageHeight));
+  const { boardHeight, layout } = seen.view;
+  const key = layout.keys.find(({ label }) => label === 'g');
+  assert.ok(key);
+  controller.down(1, (390 * (key.x + 0.5)) / layout.columns, (boardHeight * (key.y + 0.5)) / layout.rows, 0);
+  controller.up(1);
+  assert.equal(session.lastRun(), 'G');
+  assert.equal(seen.view.page?.title, 'Your language');
+  controller.close();
+});
+
 for (const language of LANGUAGE_CODES.filter((code) => code !== 'en')) {
   test(`${language}: the answer turns the language on, fetches its words and says so`, () => {
     const { fetched, seen, session, controller } = opened(language, defaultSettings());

@@ -15,13 +15,17 @@ final class BoardView: UIView {
     var board: Board? { didSet { boardChanged(from: oldValue) } }
     private let keys: KeysView
     private let overlay: OverlayView
+    private let isSpoken: () -> Bool
     private let react: (Touch) -> Void
+    private var (barElements, keyElements): ([UIAccessibilityElement], [UIAccessibilityElement]) = ([], [])
     private var fingers: [UITouch: Int] = [:]
     private var lastFinger = 0
 
-    init(picture: @escaping (String) -> Picture, react: @escaping (Touch) -> Void) {
+    /// isSpoken tells whether VoiceOver runs; the keys beside the emoji have their names always.
+    init(picture: @escaping (String) -> Picture, isSpoken: @escaping () -> Bool, react: @escaping (Touch) -> Void) {
         keys = KeysView(picture: picture)
         overlay = OverlayView(picture: picture)
+        self.isSpoken = isSpoken
         self.react = react
         super.init(frame: .zero)
         isMultipleTouchEnabled = true
@@ -45,26 +49,42 @@ final class BoardView: UIView {
     private func boardChanged(from old: Board?) {
         guard let board, board != old else { return }
         overlay.board = board
-        if old.map(board.hasSameKeys) != true {
-            keys.board = board
-        }
-        // The same elements stay while only the colours change, or VoiceOver would lose its place.
-        if board.emoji == nil {
-            accessibilityElements = nil
-        } else if old?.emoji == nil || old?.layout != board.layout || old.map(board.hasSamePlaces) != true {
-            accessibilityElements = zip(board.layout.keys, board.faces).map { element(for: $0, $1, on: board) }
-        }
-        for (key, element) in zip(board.layout.keys, accessibilityElements as? [UIAccessibilityElement] ?? []) {
-            element.accessibilityTraits = key.kind == "emojiGroup" && key.label == board.emoji.map { "\($0.group)" } ? [.button, .selected] : .button
-        }
+        if old.map(board.hasSameKeys) != true { keys.board = board }
+        nameParts(of: board)
     }
 
-    /// Lets VoiceOver name and press a key; it presses in the middle of the frame.
-    private func element(for key: Board.Key, _ face: Board.Face, on board: Board) -> UIAccessibilityElement {
-        let element = UIAccessibilityElement(accessibilityContainer: self)
-        element.accessibilityLabel = face.label
-        element.accessibilityFrameInContainerSpace = board.frame(of: key, width: bounds.width)
-        return element
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if let board { nameParts(of: board) }
+    }
+
+    /// Lets VoiceOver name and press the keys and the places of the strip; it presses in the middle of each.
+    private func nameParts(of board: Board) {
+        let isCovered = board.page != nil && board.pageHeight == 0
+        guard !isCovered, board.emoji != nil || isSpoken() else {
+            (barElements, keyElements, accessibilityElements) = ([], [], nil)
+            return
+        }
+        let width = board.wordsWidth(bounds.width) / Double(max(1, board.bar.count))
+        let group = board.emoji.map { "\($0.group)" }
+        let places = board.bar.enumerated().filter { !$0.element.name.isEmpty }
+        let keys = zip(board.layout.keys, board.faces).filter { !$0.1.name.isEmpty }
+        // The same elements stay, or VoiceOver would lose its place.
+        barElements = resized(barElements, to: places.count)
+        keyElements = resized(keyElements, to: keys.count)
+        for (element, (index, place)) in zip(barElements, places) {
+            element.show(place.name, .button, CGRect(x: Double(index) * width, y: 0, width: width, height: board.stripHeight))
+        }
+        for (element, (key, face)) in zip(keyElements, keys) {
+            let traits: UIAccessibilityTraits = group == nil ? .keyboardKey : key.kind == "emojiGroup" && key.label == group ? [.button, .selected] : .button
+            element.show(face.name, traits, board.frame(of: key, width: bounds.width))
+        }
+        let elements = barElements + keyElements
+        if accessibilityElements as? [UIAccessibilityElement] != elements { accessibilityElements = elements }
+    }
+
+    private func resized(_ known: [UIAccessibilityElement], to count: Int) -> [UIAccessibilityElement] {
+        known.prefix(count) + (known.count ..< max(known.count, count)).map { _ in UIAccessibilityElement(accessibilityContainer: self) }
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent?) {
@@ -75,7 +95,7 @@ final class BoardView: UIView {
             if let search = board.search, point.y < search.height {
                 react(.field)
             } else if point.y < board.stripHeight, point.x < wordsWidth {
-                let words = board.notice.isEmpty ? board.options.words.count : 0
+                let words = board.notice.isEmpty ? board.bar.count : 0
                 if words > 0 { react(.bar(min(words - 1, max(0, Int(point.x / wordsWidth * CGFloat(words)))))) }
             } else {
                 lastFinger += 1
@@ -105,6 +125,12 @@ final class BoardView: UIView {
     private func place(of touch: UITouch) -> CGPoint {
         let point = touch.location(in: self)
         return CGPoint(x: point.x, y: point.y - (board?.stripHeight ?? 0))
+    }
+}
+
+private extension UIAccessibilityElement {
+    func show(_ label: String, _ traits: UIAccessibilityTraits, _ frame: CGRect) {
+        (accessibilityLabel, accessibilityTraits, accessibilityFrameInContainerSpace) = (label, traits, frame)
     }
 }
 
@@ -167,6 +193,8 @@ private final class KeysView: UIView {
 /// The strip above the keys, the touched key and the letter above the finger.
 private final class OverlayView: UIView {
     private static let actionIconSize = 20.0
+    private static let placeIconSize = 18.0
+    private static let (shapeHeight, shapePadding, shapeMargin) = (36.0, 13.0, 2.0)
     var board: Board? { didSet { setNeedsDisplay() } }
     private let picture: (String) -> Picture
 
@@ -225,16 +253,42 @@ private final class OverlayView: UIView {
         let top = board.search?.height ?? 0
         if let search = board.search { drawField(search, hint: board.labels.search, ink: ink, quiet: quiet) }
         let strip = CGRect(x: 0, y: top, width: board.wordsWidth(bounds.width), height: board.stripHeight - top)
-        if !board.notice.isEmpty {
-            drawText(board.notice, size: 14, ink: quiet, in: strip)
-            return
+        let width = strip.width / CGFloat(max(1, board.bar.count))
+        for (index, place) in board.bar.enumerated() {
+            drawPlace(place, in: CGRect(x: CGFloat(index) * width, y: strip.minY, width: width, height: strip.height))
         }
-        let width = strip.width / CGFloat(max(1, board.options.words.count))
-        for (index, word) in board.options.words.enumerated() {
-            let isChosen = index == board.options.index
-            let place = CGRect(x: CGFloat(index) * width, y: strip.minY, width: width, height: strip.height)
-            drawText(word, size: board.search == nil ? fittingSize(word, in: width) : 30, weight: isChosen ? .medium : .regular, ink: isChosen ? ink : quiet, in: place)
+    }
+
+    /// The text without a shape, after its picture.
+    private func drawBare(_ place: Board.Place, ink: CGColor, in frame: CGRect, _ context: CGContext) {
+        let (side, gap) = place.icon.isEmpty ? (0.0, 0.0) : (Self.placeIconSize, 5.0)
+        let room = frame.width - side - gap
+        let size = fittingSize(place.text, place.size, in: room)
+        let left = frame.midX - (side + gap + min(room, textWidth(place.text, size))) / 2
+        if !place.icon.isEmpty {
+            picture(place.icon).draw(in: context, filling: CGRect(x: left, y: frame.midY - side / 2, width: side, height: side), ink: ink)
         }
+        let start = left + side + gap
+        drawText(place.text, size: size, ink: ink, in: CGRect(x: start, y: frame.minY, width: 2 * frame.midX - left - start, height: frame.height))
+    }
+
+    /// The text on its shape, which the moving finger fills from one end.
+    private func drawPlace(_ place: Board.Place, in frame: CGRect) {
+        guard let context = UIGraphicsGetCurrentContext(), let ink = colour(place.ink) else { return }
+        guard let color = colour(place.color) else { return drawBare(place, ink: ink, in: frame, context) }
+        let room = frame.width - 2 * (Self.shapePadding + Self.shapeMargin)
+        let size = fittingSize(place.text, place.size, in: room)
+        let (width, height) = (min(room, textWidth(place.text, size)) + 2 * Self.shapePadding, min(Self.shapeHeight, frame.height - 4))
+        let shape = CGRect(x: frame.midX - width / 2, y: frame.midY - height / 2, width: width, height: height)
+        fillRounded(shape, shape.height / 2, color, in: context)
+        if place.share > 0, let fill = colour(place.fill) {
+            context.saveGState()
+            let part = shape.width * place.share
+            context.clip(to: CGRect(x: place.fillsBack ? shape.maxX - part : shape.minX, y: shape.minY, width: part, height: shape.height))
+            fillRounded(shape, shape.height / 2, fill, in: context)
+            context.restoreGState()
+        }
+        drawText(place.text, size: size, weight: .medium, ink: ink, in: shape.insetBy(dx: Self.shapePadding - 1, dy: 0))
     }
 }
 
@@ -252,10 +306,14 @@ private func drawFace(_ face: Board.Face, ink: CGColor, in frame: CGRect, _ cont
     picture(face.icon).draw(in: context, filling: place, ink: ink)
 }
 
+private func textWidth(_ text: String, _ size: Double) -> Double {
+    ceil((text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: .medium)]).width)
+}
+
 /// The size of a word in the bar; the name of a correction may need smaller letters to fit.
-private func fittingSize(_ text: String, in width: Double) -> Double {
-    let natural = (text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 16, weight: .medium)]).width
-    return natural <= width ? 16 : max(10, 16 * width / natural)
+private func fittingSize(_ text: String, _ size: Double, in width: Double) -> Double {
+    let natural = textWidth(text, size)
+    return natural <= width ? size : max(10, size * width / natural)
 }
 
 /// One line in the middle of a frame; a long text ends with dots.

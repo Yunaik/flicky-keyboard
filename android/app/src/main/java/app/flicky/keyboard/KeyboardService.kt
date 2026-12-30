@@ -17,6 +17,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
@@ -342,6 +343,9 @@ class KeyboardService : InputMethodService(), Phone, TouchTarget, EmojiTarget {
         private var pageView: PageView? = null
         private var emojiView: EmojiView? = null
         private var spokenKeys: SpokenKeys? = null
+        private val talks = getSystemService(AccessibilityManager::class.java)
+        /** The height of the page above the board, in pixels. */
+        private val pageHeight get() = Math.round((boardView.board?.pageHeight ?: 0f) * resources.displayMetrics.density)
         val keysWidth get() = boardView.width
 
         init {
@@ -360,7 +364,7 @@ class KeyboardService : InputMethodService(), Phone, TouchTarget, EmojiTarget {
 
         /** The page and the emoji scroll and would take the whole screen. */
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(boardView.fullHeight + paddingTop + paddingBottom, MeasureSpec.EXACTLY))
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(pageHeight + boardView.fullHeight + paddingTop + paddingBottom, MeasureSpec.EXACTLY))
         }
 
         override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -373,39 +377,58 @@ class KeyboardService : InputMethodService(), Phone, TouchTarget, EmojiTarget {
         fun show(board: Board) {
             val hasNewKeys = boardView.board?.hasSameKeys(board) != true
             boardView.board = board
+            val place = boardView.layoutParams as LayoutParams
+            if (place.topMargin != pageHeight) boardView.layoutParams = place.apply { topMargin = pageHeight }
             // The colour under the system's navigation bar.
             if (hasNewKeys) {
-                val ground = if (board.page != null) Look(context).ground else board.palette.board.last()
+                val ground = if (board.page != null && board.pageHeight == 0f) board.sheet.ground else board.palette.board.last()
                 setBackgroundColor(ground)
                 window.window?.let { Look.fitBars(it, ground) }
             }
-            show(board.page, board.labels)
+            show(board.page, board)
+            name(board)
             show(board.emoji, board)
         }
 
-        private fun show(page: Page?, labels: Labels) {
-            val shown = pageView
-            if (page != null && shown != null) {
-                shown.page = page
-            } else if (page != null) {
-                pageView = PageView(context, page, labels, boardView.picture) { row, option -> brain.choose(row, option) }.also(::cover)
-            } else if (shown != null) {
-                removeView(shown)
+        private fun show(page: Page?, board: Board) {
+            if (page == null) {
+                pageView?.let(::removeView)
                 pageView = null
+                return
             }
+            val view = pageView ?: PageView(context, page, board.sheet, board.labels, boardView.picture) { row, option -> brain.choose(row, option) }.also { pageView = it; cover(it) }
+            view.sheet = board.sheet
+            view.page = page
+            // Without a height of its own the page covers the board.
+            val height = if (pageHeight > 0) pageHeight else ViewGroup.LayoutParams.MATCH_PARENT
+            if (view.layoutParams.height != height) view.layoutParams = view.layoutParams.apply { this.height = height }
         }
 
-        /** The emoji lie over a part of the board, whose other keys TalkBack needs to know. */
-        private fun show(emoji: EmojiPanel?, board: Board) {
-            if (emoji == null) {
-                listOfNotNull(emojiView, spokenKeys).forEach(::removeView)
-                emojiView = null
+        /** Tells TalkBack about the keys, which are only drawn. The emoji are views and always need it for the keys beside them. */
+        private fun name(board: Board) {
+            val isCovered = board.page != null && board.pageHeight == 0f
+            if (isCovered || (board.emoji == null && !talks.isTouchExplorationEnabled)) {
+                spokenKeys?.let(::removeView)
                 spokenKeys = null
                 return
             }
-            val density = resources.displayMetrics.density
-            val spoken = spokenKeys ?: SpokenKeys(context, ::press).also { spokenKeys = it; cover(it) }
+            val spoken = spokenKeys ?: SpokenKeys(context, ::press, ::chooseInBar).also { spokenKeys = it; cover(it) }
+            val place = spoken.layoutParams as LayoutParams
+            if (place.topMargin != pageHeight) spoken.layoutParams = place.apply { topMargin = pageHeight }
             spoken.show(board, keysWidth)
+        }
+
+        private fun chooseInBar(index: Int) {
+            if (boardView.board?.notice?.isEmpty() == true) brain.tapBar(index)
+        }
+
+        private fun show(emoji: EmojiPanel?, board: Board) {
+            if (emoji == null) {
+                emojiView?.let(::removeView)
+                emojiView = null
+                return
+            }
+            val density = resources.displayMetrics.density
             val grid = emojiView ?: EmojiView(context, brain.emojiGroups(), this@KeyboardService).also { emojiView = it; addView(it) }
             val place = LayoutParams(Math.round(emoji.width * density), Math.round(emoji.height * density), Gravity.TOP or Gravity.LEFT)
             place.leftMargin = Math.round(emoji.left * density)

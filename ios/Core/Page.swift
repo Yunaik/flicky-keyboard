@@ -22,14 +22,30 @@ public struct Page: Decodable, Equatable {
         public let value: Int
     }
 
+    /// A theme as a small picture of its keys.
+    public struct Tile: Decodable, Equatable, Identifiable {
+        public let id, title: String
+        public let isChosen: Bool
+        public let board: [String]
+        public let key, special, accent, ink: String
+        public let radius: Double
+    }
+
+    public struct Tabs: Decodable, Equatable {
+        public let names: [String]
+        public let chosen: Int
+    }
+
     public struct Section: Decodable, Equatable {
         public let title: String
         public let bars: [Bar]
         public let rows: [Row]
+        public let tiles: [Tile]?
     }
 
     public let title, back: String
     public let sections: [Section]
+    public let tabs: Tabs?
 }
 
 public struct EmojiPanel: Decodable, Equatable {

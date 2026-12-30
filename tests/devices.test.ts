@@ -28,7 +28,7 @@ const host: Host = {
   edit: ({ insert }) => { text += insert; },
   now: () => new Date(0),
   act: nothing, moveCursor: nothing, enter: nothing, hide: nothing, switchKeyboard: nothing, save: nothing,
-  choosePhoto: nothing, paste: nothing, vibrate: nothing, click: nothing, showsKeysUnderPage: true, fetchWords: nothing,
+  choosePhoto: nothing, paste: nothing, vibrate: nothing, click: nothing, fetchWords: nothing,
 };
 
 function keyboardOn(screen: Screen, language: Language, letters: (typeof ARRANGEMENTS)[number], changes: Partial<Settings> = {}): Controller {
@@ -47,7 +47,7 @@ function assertFits(screen: Screen, name: string): void {
 
 /** A page that covers the keys has a layout without keys and no height of its own. */
 function checkSettings(controller: Controller, screen: Screen, name: string): void {
-  for (const layer of ['settings', 'languages'] as const) {
+  for (const layer of ['settings', 'languages', 'themes', 'start'] as const) {
     controller.open(layer);
     assertFits(screen, `${name} ${layer}`);
     assert.equal(view.pageHeight > 0, view.layout.keys.length > 0, name);

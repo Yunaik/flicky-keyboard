@@ -277,7 +277,7 @@ test('a tap on a next word after a touched letter writes no word that is not off
 test('a panel in place of the keys hides the next words', () => {
   const { bar, controller, text } = keyboard({ ...defaultSettings(), suggestsNext: true });
   assert.equal(bar().words[0], 'The');
-  controller.choose('themes', 0);
+  controller.choose('statistics', 0);
   assert.deepEqual(bar().words, []);
   controller.tapBar(0);
   assert.equal(text(), '');
