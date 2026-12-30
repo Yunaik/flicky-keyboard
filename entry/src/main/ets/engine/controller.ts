@@ -1126,7 +1126,7 @@ export class Controller {
     this.refresh();
   }
 
-  /** The bar shows where a finger moves over a key that writes words, but not that it is about to delete one. */
+  /** The bar shows where a finger moves over a key that writes words; the start of a deletion leaves it as it is. */
   private leanTo(at: Point, direction: Direction, share: number): void {
     const isWriting = this.takesTouches() && this.showsWords() && !this.isComposing() && this.assigning === null;
     const key = isWriting ? this.keyUnder(at) : ACTION_KEY;

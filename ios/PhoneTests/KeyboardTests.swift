@@ -329,6 +329,7 @@ final class KeyboardTests: XCTestCase {
         XCTAssertEqual(keys.map(\.accessibilityFrameInContainerSpace), board.layout.keys.map { board.frame(of: $0, width: view.bounds.width) })
         let places = board.bar.count
         try type("hwllo")
+        waitUntil { board.options.words.count > 1 }
         view.board = board
         XCTAssertNotEqual(board.bar.count, places)
         XCTAssertEqual(try elements().count, board.bar.count + keys.count)
