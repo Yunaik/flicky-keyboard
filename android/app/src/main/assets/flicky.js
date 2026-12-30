@@ -1596,7 +1596,8 @@ function wordsOf(bar     , colors           )          {
   const { options, hasArrows, isSearch } = bar;
   if (hasArrows) return orderOf(options).map((i) => (i === null ? plain('', WORD_SIZE, colors) : wordOf(i, bar, colors)));
   const places = options.words.map((word) => plain(word, isSearch ? EMOJI_SIZE : WORD_SIZE, colors));
-  return places.map((place, i) => (i === options.index ? { ...filled(place, colors, 0), isChosen: true } : place));
+  // Bold letters hardly show on a full stop, so its shape has the darker colour.
+  return places.map((place, i) => (i === options.index ? { ...filled(place, { ...colors, shape: colors.fill }, 0), isChosen: true } : place));
 }
 /** The whole bar as one place that says what the finger is about to do. */
 function doing({ direction, share, label }      , colors           )        {

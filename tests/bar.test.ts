@@ -324,7 +324,7 @@ test('only words of a swipe have arrows: not marks, next words, shortcuts or emo
   marks.put('period');
   marks.keyboard.bar();
   assert.deepEqual([marks.shown()[0], chosen(marks.places())], ['.', ['.']]);
-  assert.equal(marks.places()[0].color, barColors(marks.keyboard.view().palette).shape);
+  assert.equal(marks.places()[0].color, barColors(marks.keyboard.view().palette).fill);
   const next = new Phone({ ...PRACTISED, suggestsNext: true });
   next.keyboard.bar();
   assert.deepEqual([next.shown(), chosen(next.places())], [['The', 'Hello'], []]);
