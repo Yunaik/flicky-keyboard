@@ -4,6 +4,8 @@ export type Direction = 'left' | 'right' | 'up' | 'down';
 
 export type Gesture =
   | { type: 'press'; at: Point }
+  /** The finger moves towards a swipe; share is how much of the way it went. */
+  | { type: 'lean'; at: Point; direction: Direction; share: number }
   | { type: 'tap'; at: Point }
   | { type: 'swipe'; at: Point; direction: Direction }
   | { type: 'twoFingers'; at: Point; direction: Direction }
@@ -28,6 +30,8 @@ interface Finger {
   state: State;
   direction: Direction;
   steps: number;
+  /** How many LEAN_STEPS of a swipe were reported. */
+  leant: number;
   /** Where the finger is, sideways from its start. */
   dx: number;
   /** Where a sweep took its last step, sideways from the start. */
@@ -43,6 +47,8 @@ interface Finger {
 }
 
 const PAIR_MILLISECONDS = 70;
+/** A swipe is reported in this many steps while it grows; the first one is too short to mean anything. */
+const LEAN_STEPS = 7;
 const DRAG_STEP = 9;
 /** How far a swipe to the left goes on for each further step, in vp. */
 const SWEEP_STEP = 80;
@@ -93,7 +99,7 @@ export class GestureReader {
     this.stopSweeps();
     const mayPair = open.length === 1 && time - open[0].pressedAt < PAIR_MILLISECONDS;
     if (!mayPair) this.completeOpen();
-    const finger: Finger = { start, pressedAt: time, state: 'waiting', direction: 'up', steps: 0, dx: 0, sweptTo: 0, leftmost: 0, isBack: false, isRepeating: false, pause: this.feel.firstPause, cancelTimer: () => {} };
+    const finger: Finger = { start, pressedAt: time, state: 'waiting', direction: 'up', steps: 0, leant: 0, dx: 0, sweptTo: 0, leftmost: 0, isBack: false, isRepeating: false, pause: this.feel.firstPause, cancelTimer: () => {} };
     this.fingers.set(id, finger);
     this.emit({ type: 'press', at: start });
     this.startTimer(finger, 'hold');
@@ -107,11 +113,22 @@ export class GestureReader {
     finger.dx = dx;
     if (finger.state === 'holding') this.drag(finger, Math.trunc(dx / DRAG_STEP));
     if (finger.state === 'sweeping') this.sweep(finger);
-    if (finger.state !== 'waiting' || Math.max(Math.abs(dx), Math.abs(dy)) < this.feel.swipeDistance) return;
+    if (finger.state !== 'waiting') return;
+    this.lean(finger, dx, dy);
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < this.feel.swipeDistance) return;
     finger.direction = directionOf(dx, dy);
     const partner = this.openFingers().find((other) => other !== finger);
     if (partner === undefined) this.swipe(finger);
     else this.swipeBeside(finger, partner);
+  }
+
+  /** With a second finger the first one may mean something else. */
+  private lean(finger: Finger, dx: number, dy: number): void {
+    const leant = Math.min(LEAN_STEPS, Math.floor((LEAN_STEPS * Math.max(Math.abs(dx), Math.abs(dy))) / this.feel.swipeDistance));
+    const direction = directionOf(dx, dy);
+    if ((leant === finger.leant && direction === finger.direction) || this.openFingers().length > 1) return;
+    [finger.leant, finger.direction] = [leant, direction];
+    this.emit({ type: 'lean', at: finger.start, direction, share: leant < 2 ? 0 : leant / LEAN_STEPS });
   }
 
   up(id: number): void {

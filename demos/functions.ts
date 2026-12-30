@@ -60,6 +60,9 @@ export interface Demo {
 
 const ENGLISH_AND_GERMAN: Partial<Settings> = { letters: { en: 'qwerty', de: 'qwertz' } };
 
+/** Without a gap between the keys, a part of a key on the screen is the same part of its touch area. */
+const FLAT: Partial<Settings> = { keyLayout: 'flat' };
+
 const type = (keys: string): Step => ({ do: 'type', keys });
 const tap = (key: string, nth = 0): Step => ({ do: 'tap', key, nth });
 const swipe = (key: string, to: Direction): Step => ({ do: 'swipe', key, to });
@@ -72,8 +75,8 @@ const choose = (row: string, option?: string): Step => ({ do: 'choose', row, opt
 const pick = (emoji: string): Step => ({ do: 'emoji', pick: emoji });
 /** Opens the settings, chooses options written as "Row: option" and returns to the keys. */
 const set = (...choices: string[]): Step[] => [hold('layer'), ...choices.map((choice) => choose(...(choice.split(': ') as [string, string?]))), choose('Done')];
-const theme = (...names: string[]): Step[] => [hold('layer'), choose('Theme'), ...names.map((name) => tap(name))];
-const classic = (...names: string[]): Step[] => theme('Classic', ...names);
+/** Opens the themes and taps their pictures, looking through the groups for each. */
+const theme = (...names: string[]): Step[] => [hold('layer'), choose('Theme'), ...names.map((name) => choose(name))];
 
 const TYPING = 'Typing';
 const SIDES = 'Shift and backspace';
@@ -154,6 +157,13 @@ export const DEMOS: Demo[] = [
     ],
   },
   {
+    id: 'bar', group: TYPING, title: 'Swipes in the bar', how: 'Each word has the arrow of its swipe; without a word the bar has more actions',
+    steps: [
+      type('hwllo'), expect({ notice: 'Hwllo Hello' }), swipe('g', 'right'), swipe('g', 'up'), text('Hwllo '), swipe('g', 'down'), text('Hello '), swipe('g', 'left'),
+      { do: 'bar', nth: 1 }, text('Hello '), swipe('g', 'left'), { do: 'bar', nth: 3 }, expect({ line: 'Theme: Teal' }), choose('Done'),
+    ],
+  },
+  {
     id: 'pick', group: TYPING, title: 'Tap a suggestion', how: 'Tap a word in the top bar',
     steps: [type('hwllo'), { do: 'bar', nth: 2 }, expect({ matches: /^(?!Hello )\S+ $/ }), { do: 'bar', nth: 1 }, text('Hello ')],
   },
@@ -204,11 +214,11 @@ export const DEMOS: Demo[] = [
     steps: [type('helo'), { do: 'hold', key: 'g', slide: -1 }, type('l'), text('Hello')],
   },
   {
-    id: 'touch-zones', group: TYPING, title: 'Smart touch zones', how: 'A tap on a border gives the likelier letter',
+    id: 'touch-zones', group: TYPING, title: 'Smart touch zones', how: 'A tap on a border gives the likelier letter', settings: FLAT,
     steps: [type('th'), { do: 'edge', key: 'r' }, text('The')],
   },
   {
-    id: 'my-touch', group: TYPING, title: 'Learn my touch', how: 'Type as usual; the keyboard learns where your finger lands',
+    id: 'my-touch', group: TYPING, title: 'Learn my touch', how: 'Type as usual; the keyboard learns where your finger lands', settings: FLAT,
     steps: [
       { do: 'aim', x: 0.35, y: 0.3 }, ...'the people have some good time here'.split(' ').flatMap(word),
       hold('layer'), choose('All statistics'), expect({ line: 'Aim: 35% right, 30% low' }), choose('Done'), choose('Done'), ...word('great'), expect({ matches: / great $/ }),
@@ -255,8 +265,8 @@ export const DEMOS: Demo[] = [
     steps: [swipe('shift', 'down'), expect({ call: 'switch' })],
   },
   {
-    id: 'enter', group: SIDES, title: 'Enter', how: 'Swipe up on backspace',
-    steps: [type('hwllo'), swipe('back', 'up'), text('Hello\n'), type('anna'), text('Hello\nAnna')],
+    id: 'enter', group: SIDES, title: 'Enter', how: 'Tap the enter key, or swipe up on backspace',
+    steps: [type('hwllo'), tap('action'), text('Hello\n'), type('anna'), swipe('back', 'up'), text('Hello\nAnna\n')],
   },
   {
     id: 'hide', group: SIDES, title: 'Hide the keyboard', how: 'Swipe down on backspace',
@@ -329,37 +339,37 @@ export const DEMOS: Demo[] = [
   {
     id: 'statistics', group: PANELS, title: 'Typing statistics', how: 'Hold 123; tap All statistics for more',
     steps: [
-      ...word('hwllo'), ...word('world'), swipe('g', 'left'), swipe('l', 'down'), hold('layer'), expect({ line: 'Today: 2' }), choose('All statistics'),
+      ...word('hwllo'), ...word('world'), swipe('g', 'left'), swipe('l', 'down'), hold('layer'), choose('All statistics'),
       expect({ line: 'Words: 2' }), expect({ line: 'Corrected: 1 (50%)' }), expect({ line: 'Letters: 10' }), expect({ line: 'Deleted words: 1' }),
       expect({ line: 'Shortcuts: 1' }), choose('Done'), choose('Done'),
     ],
   },
   {
     id: 'settings', group: PANELS, title: 'Settings', how: 'Hold 123',
-    steps: [...word('hwllo'), ...word('world'), hold('layer'), expect({ line: 'All words: 2' }), expect({ line: 'Autocorrect: on' }), choose('Done'), expect({ key: 'q' })],
+    steps: [...word('hwllo'), ...word('world'), hold('layer'), choose('Autocorrect'), expect({ line: 'Autocorrect: off' }), expect({ setting: { corrects: false } }), choose('Done'), expect({ key: 'q' })],
   },
   {
     id: 'themes', group: LOOK, title: '69 themes', how: 'Hold 123, Theme; Key layout changes the key shape',
     steps: [
-      ...theme('Signal blue', 'Rose', 'Neutral', 'Paper', 'Tuxedo', 'Tints', 'Sky', 'Deep', 'Petrol', 'Gradients', 'Dawn', 'Classic', 'Cobalt'),
-      expect({ setting: { theme: 'cobalt', keyLayout: 'theme' } }), tap('Done'), expect({ key: 'q' }),
+      ...theme('Signal blue', 'Rose', 'Paper', 'Tuxedo', 'Sky', 'Petrol', 'Dawn', 'Cobalt'),
+      expect({ setting: { theme: 'cobalt', keyLayout: 'theme' } }), choose('Done'), expect({ key: 'q' }),
     ],
   },
   {
     id: 'my-colour', group: LOOK, title: 'My colour', how: 'Tap My colour again for the next colour',
     steps: [
-      ...classic('My colour'), expect({ setting: { theme: 'color', hue: 180 } }), tap('My colour'), tap('My colour'), tap('My colour'),
-      expect({ setting: { theme: 'color', hue: 270 } }), tap('Done'),
+      ...theme('My colour'), expect({ setting: { theme: 'color', hue: 180 } }), choose('My colour'), choose('My colour'), choose('My colour'),
+      expect({ setting: { theme: 'color', hue: 270 } }), choose('Done'),
     ],
   },
   {
     id: 'my-photo', group: LOOK, title: 'My photo', how: 'Tap My photo and pick a picture',
-    steps: [...classic('My photo'), expect({ setting: { theme: 'photo' } }), tap('Done'), expect({ key: 'q' })],
+    steps: [...theme('My photo'), expect({ setting: { theme: 'photo' } }), choose('Done'), expect({ key: 'q' })],
   },
   {
     id: 'colours', group: LOOK, title: 'Light, dark or automatic', how: 'Hold 123, Light or dark',
     steps: [
-      ...classic('Keys', 'Done'), { do: 'dark', on: true }, { do: 'dark', on: false },
+      ...theme('Keys', 'Done'), { do: 'dark', on: true }, { do: 'dark', on: false },
       ...set('Light or dark: light', 'Light or dark: dark'), expect({ setting: { scheme: 'dark' } }),
     ],
   },
@@ -414,8 +424,8 @@ export const DEMOS: Demo[] = [
     ],
   },
   {
-    id: 'action-button', group: LOOK, title: 'Action button', how: 'Hold 123, Action button: agent, enter, emoji, undo and more',
-    steps: [...set('Action button: Enter'), type('hwllo'), tap('action'), text('Hello\n'), ...set('Action button: Language'), tap('action'), ...word('hallo'), text('Hello\nHallo ')],
+    id: 'action-button', group: LOOK, title: 'Action button', how: 'Hold 123, Action button: enter, emoji, undo, agent and more',
+    steps: [...set('Action button: Undo'), type('hwllo'), tap('space'), text('Hello '), tap('action'), text('Hwllo'), ...set('Action button: Language'), tap('action'), expect({ key: 'z' })],
   },
   {
     id: 'icons', group: LOOK, title: 'Three sets of icons', how: 'Hold 123, Icons: rounded line, two-tone or arrows',
@@ -444,7 +454,7 @@ export const DEMOS: Demo[] = [
   },
   {
     id: 'middle-row', group: LOOK, title: 'Darker middle row', how: 'Hold 123, Darker middle row',
-    steps: [...classic('Flat', 'Done'), ...set('Darker middle row: off'), expect({ setting: { highlightsRow: false } })],
+    steps: [...theme('Flat', 'Done'), ...set('Darker middle row: off'), expect({ setting: { highlightsRow: false } })],
   },
   {
     id: 'pop-ups', group: LOOK, title: 'Letter above the finger', how: 'Hold 123, Letter above the finger',
@@ -480,7 +490,8 @@ export const DEMOS: Demo[] = [
     steps: [{ do: 'field', kind: 'number' }, expect({ key: '1' }), type('2026'), text('2026')],
   },
   {
-    id: 'agent', group: FIELDS, title: 'Agent button', how: 'Placeholder', steps: [tap('action'), expect({ notice: 'The agent is not connected yet' })],
+    id: 'agent', group: FIELDS, title: 'Agent button', how: 'Placeholder; hold 123, Action button', 
+    steps: [...set('Action button: Agent'), tap('action'), expect({ notice: 'The agent is not connected yet' })],
   },
   {
     id: 'talk', group: FIELDS, title: 'Hold space to talk', how: 'Placeholder', steps: [hold('space'), expect({ notice: 'Voice typing is not connected yet' })],

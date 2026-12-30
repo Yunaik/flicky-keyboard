@@ -179,6 +179,19 @@ export class BrowserTab {
     await this.slide(await this.key(name), by, 0);
   }
 
+  /** Puts a finger on a key, moves it and leaves it there while something looks. */
+  async lean(name: string, [dx, dy]: Spot, look: () => Promise<void>): Promise<void> {
+    const [x, y] = await this.key(name);
+    const touch = (type: string, touchPoints: object[]): Promise<object> => this.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await touch('touchStart', [{ x, y }]);
+    await touch('touchMove', [{ x: x + dx, y: y + dy }]);
+    try {
+      await look();
+    } finally {
+      await touch('touchCancel', []);
+    }
+  }
+
   async hold(name: string): Promise<void> {
     await this.slide(await this.key(name), [0, 0], 500);
   }
@@ -210,6 +223,15 @@ export class BrowserTab {
     // The page draws at its new place in the next frame.
     await wait(100);
     await this.slide(await this.middleOf(row), [0, 0], 0);
+  }
+
+  /** Opens a part of a page that has tabs. */
+  async openTab(name: string): Promise<void> {
+    const chip = `document.querySelector('[data-tab="${name}"]')`;
+    await this.until(`${chip} !== null`);
+    await this.evaluate(`${chip}.scrollIntoView({ inline: 'center' })`);
+    await wait(100);
+    await this.slide(await this.middleOf(chip), [0, 0], 0);
   }
 
   async press(selector: string): Promise<void> {

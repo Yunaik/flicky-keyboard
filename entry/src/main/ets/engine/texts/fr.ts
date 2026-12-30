@@ -4,6 +4,7 @@ export const FR: Texts = {
   start: { title: 'Votre langue', hint: 'Dans quelle langue voulez-vous écrire ? D’autres sont dans les réglages : maintenez 123.' },
   settingsTitle: 'Réglages',
   statisticsTitle: 'Statistiques',
+  lesson: 'Tapez à peu près, glissez à droite',
   offOn: ['non', 'oui'],
   settings: {
     icons: { title: 'Icônes', hint: 'Les images des touches majuscule, effacer et agent.', options: ['trait arrondi', 'deux tons', 'flèches'] },
@@ -83,7 +84,7 @@ export const FR: Texts = {
     wordsNeedAccess: 'Sans correction : autorisez l’accès complet', wordsOffline: 'Pas de correction : pas de connexion',
     wordsNotFound: 'Pas de correction : mots absents du serveur', wordsMissing: 'Pas de correction : échec du téléchargement', wordsDamaged: 'Pas de correction : fichier endommagé',
   },
-  keys: { all: 'tout', cut: 'coup.', copy: 'cop.', paste: 'coll.', undo: 'annul.', holdToTalk: 'maintenir pour parler', done: 'OK', pasteButton: 'Coller' },
+  keys: { all: 'tout', cut: 'coup.', copy: 'cop.', paste: 'coll.', undo: 'annul.', done: 'OK', pasteButton: 'Coller' },
   labels: {
     done: 'OK', search: 'Chercher un emoji (en anglais)', backToEmoji: 'Retour à tous les emoji', remove: 'Supprimer', forget: 'Oublier ce mot',
     needsAccess: 'Le son et la vibration demandent l’accès complet : Réglages, Apps, Flicky, Claviers.',

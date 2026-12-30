@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { IconSet } from '../entry/src/main/ets/engine/icons';
 import type { Page, Row } from '../entry/src/main/ets/engine/page';
-import { changed, settingsPage, statisticsPage, wordsPage } from '../entry/src/main/ets/engine/page';
+import { changed, settingsPage, settingsTab, statisticsPage, wordsPage } from '../entry/src/main/ets/engine/page';
 import type { Settings } from '../entry/src/main/ets/engine/settings';
 import { ACTION_NAMES, defaultSettings, parseSettings } from '../entry/src/main/ets/engine/settings';
 import { EN } from '../entry/src/main/ets/engine/texts/en';
@@ -88,4 +88,18 @@ test('the page of learned words says when there are none', () => {
 test('a row or an option that does not exist changes nothing', () => {
   assert.equal(changed(defaultSettings(), 'nothing', 0), undefined);
   assert.equal(changed(defaultSettings(), 'sound', 2), undefined);
+});
+
+test('the tabs show every setting once, and the statistics last', () => {
+  const page = settingsPage(used({}), 0, MONDAY, EN, false);
+  const tabs = ['Look', 'Keys', 'Touch', 'Typing', 'Words', 'Statistics'];
+  const shown = tabs.map((name, at) => {
+    const tab = settingsTab(page, at, EN);
+    assert.deepEqual([tab.title, tab.tabs], ['Settings', { names: tabs, chosen: at }], name);
+    return tab.sections.flatMap(({ rows }) => rows.map(({ id }) => id));
+  });
+  assert.deepEqual(shown.flat().sort(), page.sections.flatMap(({ rows }) => rows.map(({ id }) => id)).sort());
+  assert.deepEqual(settingsTab(page, 0, EN).sections.map(({ title }) => title), ['']);
+  assert.deepEqual(settingsTab(page, 4, EN).sections.map(({ title }) => title), ['Your words and texts', 'Emoji', 'Experimental']);
+  assert.ok(shown[0].includes('themes') && shown[5].includes('statistics'));
 });

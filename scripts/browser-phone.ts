@@ -82,7 +82,7 @@ export class BrowserPhone {
 
   static async open(browser: Browser, address: string, demo: Demo, folder: string): Promise<BrowserPhone> {
     const [width, height] = demo.screen ?? PHONE;
-    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, colorScheme: 'light' });
+    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, colorScheme: 'light', locale: 'en-US' });
     const page = await context.newPage();
     const phone = new BrowserPhone(page, await context.newCDPSession(page), demo);
     page.on('filechooser', (chooser) => chooser.setFiles({ name: 'photo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(PICTURE) }));
@@ -159,6 +159,7 @@ export class BrowserPhone {
       await wait(500);
     },
     choose: async ({ row, option }) => {
+      if (row !== 'Done') await this.openTab(row);
       const [line, exact] = [`[data-row="${row}"]`, `[data-row="${row}"] [data-option="${option}"]`];
       if (row === 'Done') await this.press('#panel .done');
       else if (await this.exists(exact)) await this.press(exact);
@@ -198,6 +199,15 @@ export class BrowserPhone {
     return this.page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.key')].map((key) => ({
       kind: key.dataset.kind ?? '', label: key.dataset.label ?? '', text: key.textContent ?? '', box: key.getBoundingClientRect().toJSON() as Box,
     })), 0);
+  }
+
+  /** Taps the tabs of the open page until one has the row. */
+  private async openTab(row: string): Promise<void> {
+    const tabs = await this.page.evaluate(() => [...document.querySelectorAll('#panel .chip')].map(({ textContent }) => textContent), 0);
+    for (const tab of tabs) {
+      if (await this.exists(`[data-row="${row}"]`)) return;
+      await this.press(`[data-tab="${tab}"]`);
+    }
   }
 
   private exists(selector: string): Promise<boolean> {

@@ -11,7 +11,8 @@ import {
 } from './settings';
 import type { SettingName, SettingText, Texts } from './texts/texts';
 import { themeTitle } from './texts/titles';
-import { KEY_LAYOUTS, SCHEME_NAMES } from './theme';
+import type { ThemeName } from './theme';
+import { KEY_LAYOUTS, paletteFor, SCHEME_NAMES, THEME_GROUPS, THEME_NAMES } from './theme';
 
 /**
  * switch and choice: one of the options is chosen; open: a tap goes somewhere; info: only shown; word: a tap removes it.
@@ -37,11 +38,33 @@ export interface DayBar {
   value: number;
 }
 
+/** A theme as a small picture of its keys; an empty colour is not drawn. */
+export interface Tile {
+  id: string;
+  title: string;
+  isChosen: boolean;
+  /** From the top to the bottom. */
+  board: string[];
+  key: string;
+  special: string;
+  accent: string;
+  ink: string;
+  radius: number;
+}
+
 export interface Section {
   title: string;
   /** A small chart above the rows, or nothing. */
   bars: DayBar[];
   rows: Row[];
+  /** Pictures below the rows, side by side. */
+  tiles?: Tile[];
+}
+
+/** The parts of a page that shows one of them at a time. */
+export interface Tabs {
+  names: string[];
+  chosen: number;
 }
 
 /** A scrolling page in place of the keys. */
@@ -50,6 +73,8 @@ export interface Page {
   /** The row that the button at the top chooses. */
   back: string;
   sections: Section[];
+  /** They stand in the place of the title. */
+  tabs?: Tabs;
 }
 
 export const DONE = 'done';
@@ -67,6 +92,9 @@ export const BACK_TO_SETTINGS = 'settings';
 export const BACK_TO_EMOJI = 'emoji';
 const WORD = 'word ';
 const PHRASE = 'phrase ';
+const THEME = 'theme ';
+/** The row whose options are the tabs of the page. */
+export const CHOOSE_TAB = 'tab';
 const START = 'start ';
 
 interface Choice {
@@ -243,6 +271,31 @@ export function settingsPage(settings: Settings, learned: number, now: Date, tex
       experiments(settings, texts),
     ],
   };
+}
+
+/** The sections of settingsPage on each tab, the most used first. */
+const SETTING_TABS = [[1], [2], [3], [4], [6, 5, 7], [0]];
+
+/** One part of the settings; a part of one section has its name on the tab. */
+export function settingsTab(page: Page, chosen: number, { sections, statistics, statisticsTitle }: Texts): Page {
+  const names = [sections.look, sections.keys, sections.touch, sections.typing, statistics.words, statisticsTitle];
+  const shown = SETTING_TABS[chosen].map((at) => page.sections[at]);
+  return { ...page, tabs: { names, chosen }, sections: shown.length > 1 ? shown : [{ ...shown[0], title: '' }] };
+}
+
+/** One group of themes, each in its own colours. */
+export function themesPage(settings: Settings, chosen: number, isSystemDark: boolean, texts: Texts): Page {
+  const names = THEME_GROUPS.map(({ title }) => texts.themeGroups[title]);
+  const tiles = THEME_GROUPS[chosen].names.map((theme): Tile => {
+    const { board, key, special, agent, agentInk, ink, radius } = paletteFor({ ...settings, theme, keyLayout: 'theme' }, isSystemDark);
+    return { id: THEME + theme, title: themeTitle(theme, texts), isChosen: theme === settings.theme, board, key, special, accent: agent === '' ? agentInk : agent, ink, radius };
+  });
+  return { title: texts.settings.theme.title, back: DONE, tabs: { names, chosen }, sections: [{ title: '', bars: [], rows: [], tiles }] };
+}
+
+/** The theme of a picture on the page of themes. */
+export function themeOf(id: string): ThemeName | undefined {
+  return THEME_NAMES.find((name) => id === THEME + name);
 }
 
 export function statisticsPage(settings: Settings, learned: number, now: Date, texts: Texts): Page {

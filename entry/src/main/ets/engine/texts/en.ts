@@ -4,6 +4,7 @@ export const EN: Texts = {
   start: { title: 'Your language', hint: 'Which language do you want to type in? You can turn on more in the settings: hold 123.' },
   settingsTitle: 'Settings',
   statisticsTitle: 'Statistics',
+  lesson: 'Type roughly, swipe right',
   offOn: ['off', 'on'],
   settings: {
     icons: { title: 'Icons', hint: 'The pictures on shift, backspace and the agent button.', options: ['rounded line', 'two-tone', 'arrows'] },
@@ -83,7 +84,7 @@ export const EN: Texts = {
     wordsNeedAccess: 'No autocorrect: allow Full Access', wordsOffline: 'No autocorrect: no connection',
     wordsNotFound: 'No autocorrect: words not on the server', wordsMissing: 'No autocorrect: the download failed', wordsDamaged: 'No autocorrect: the download was damaged',
   },
-  keys: { all: 'all', cut: 'cut', copy: 'copy', paste: 'paste', undo: 'undo', holdToTalk: 'hold to talk', done: 'Done', pasteButton: 'Paste' },
+  keys: { all: 'all', cut: 'cut', copy: 'copy', paste: 'paste', undo: 'undo', done: 'Done', pasteButton: 'Paste' },
   labels: {
     done: 'Done', search: 'Search emoji', backToEmoji: 'Back to all emoji', remove: 'Delete', forget: 'Forget this word',
     needsAccess: 'Sound and vibration need Allow Full Access: Settings, Apps, Flicky, Keyboards.',

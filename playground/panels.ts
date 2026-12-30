@@ -1,6 +1,7 @@
 import type { EmojiPanel, View } from '../entry/src/main/ets/engine/controller';
 import { EMOJI_GROUPS } from '../entry/src/main/ets/engine/emoji';
-import type { DayBar, Page, Row, Section } from '../entry/src/main/ets/engine/page';
+import type { DayBar, Page, Row, Section, Tile } from '../entry/src/main/ets/engine/page';
+import { CHOOSE_TAB } from '../entry/src/main/ets/engine/page';
 import { toned } from '../entry/src/main/ets/engine/settings';
 import type { Labels } from '../entry/src/main/ets/engine/texts/texts';
 
@@ -70,19 +71,55 @@ function chart(bars: DayBar[]): HTMLElement {
   }));
 }
 
-function sectionOf({ title, bars, rows }: Section, choose: Choose): HTMLElement {
+/** The rows of keys in the picture of a theme: k is a letter, s a key such as shift, w the space bar and a the action button. */
+const PICTURE = ['kkkkkkkkkk', 'kkkkkkkkk', 'skkkkkkks', 'swa'];
+
+/** The keys of a theme as a small picture; a key without a shape shows its letter. */
+function pictureOf({ board: [top, bottom], key, special, accent, ink, radius }: Tile): HTMLElement {
+  const letter = `linear-gradient(${ink}, ${ink}) center / 2px 5px no-repeat`;
+  const colors: Record<string, string> = { k: key || letter, w: key || letter, s: special || letter, a: accent };
+  const picture = made('span', 'picture', ...PICTURE.map((row) => made('span', '', ...[...row].map((name) => {
+    const cap = made('i', name);
+    cap.style.background = colors[name];
+    return cap;
+  }))));
+  picture.style.cssText = `background:linear-gradient(${top}, ${bottom});--round:min(5px, ${radius}px / 3)`;
+  return picture;
+}
+
+function tilesOf(tiles: Tile[], choose: Choose): HTMLElement {
+  return made('div', 'tiles', ...tiles.map((tile) => {
+    const element = button('theme', tile.title, () => choose(tile.id, 0), pictureOf(tile), tile.title);
+    Object.assign(element.dataset, { row: tile.title, line: tile.title });
+    element.setAttribute('aria-pressed', String(tile.isChosen));
+    return element;
+  }));
+}
+
+function sectionOf({ title, bars, rows, tiles = [] }: Section, choose: Choose): HTMLElement {
   const content = [...(bars.length > 0 ? [chart(bars)] : []), ...rows.map((row) => rowOf(row, choose))];
-  return made('section', '', made('h3', '', title), made('div', 'rows', ...content));
+  return made('section', '', made('h3', '', title), made('div', 'rows', ...content), tilesOf(tiles, choose));
+}
+
+/** The names of the parts of a page, or its title. */
+function headingOf({ title, tabs }: Page, choose: Choose): HTMLElement {
+  if (tabs === undefined) return made('b', '', title);
+  return made('div', 'chips', ...tabs.names.map((name, i) => {
+    const chip = button('chip', name, () => choose(CHOOSE_TAB, i), name);
+    chip.dataset.tab = name;
+    chip.setAttribute('aria-pressed', String(i === tabs.chosen));
+    return chip;
+  }));
 }
 
 function pageOf(page: Page, { done }: Labels, choose: Choose): HTMLElement[] {
-  const head = made('header', '', made('b', '', page.title), button('done', done, () => choose(page.back, 0), done));
+  const head = made('header', '', headingOf(page, choose), button('done', done, () => choose(page.back, 0), done));
   return [head, made('div', 'scroll', ...page.sections.map((section) => sectionOf(section, choose)))];
 }
 
 /** Draws a page over the keys, and keeps the scroll position while the same page changes. */
 export class Panel {
-  private readonly place: HTMLElement;
+  readonly place: HTMLElement;
   private readonly choose: Choose;
   private drawn = '';
   private title = '';
@@ -100,26 +137,27 @@ export class Panel {
     }, { capture: true });
   }
 
-  /** Returns whether a page covers the keys. */
-  draw({ page, labels, stripHeight, boardHeight }: View): boolean {
+  /** Returns whether a page covers the keys; one with a height stands above them. */
+  draw({ page, labels, stripHeight, boardHeight, pageHeight }: View): boolean {
     this.place.hidden = page === null;
-    this.place.style.height = `${stripHeight + boardHeight}px`;
+    this.place.style.height = `${pageHeight > 0 ? pageHeight : stripHeight + boardHeight}px`;
     const content = JSON.stringify(page);
     if (content !== this.drawn) {
       this.drawn = content;
       this.fill(page, labels);
     }
-    return page !== null;
+    return page !== null && pageHeight === 0;
   }
 
   private fill(page: Page | null, labels: Labels): void {
-    const title = page === null ? '' : page.title;
+    const title = page === null ? '' : `${page.title} ${page.tabs?.chosen}`;
     const before = this.place.querySelector('.scroll');
     const at = title === this.title && before !== null ? before.scrollTop : 0;
     this.title = title;
     this.place.replaceChildren(...(page === null ? [] : pageOf(page, labels, this.choose)));
     const after = this.place.querySelector('.scroll');
     if (after !== null) after.scrollTop = at;
+    this.place.querySelector('.chip[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
 }
 

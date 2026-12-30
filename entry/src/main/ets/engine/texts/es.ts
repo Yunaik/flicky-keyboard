@@ -4,6 +4,7 @@ export const ES: Texts = {
   start: { title: 'Tu idioma', hint: '¿En qué idioma quieres escribir? Hay más en los ajustes: mantén pulsado 123.' },
   settingsTitle: 'Ajustes',
   statisticsTitle: 'Estadísticas',
+  lesson: 'Escribe sin apuntar, desliza a la derecha',
   offOn: ['no', 'sí'],
   settings: {
     icons: { title: 'Iconos', hint: 'Las imágenes de mayúsculas, borrar y el botón del agente.', options: ['línea redonda', 'dos tonos', 'flechas'] },
@@ -83,7 +84,7 @@ export const ES: Texts = {
     wordsNeedAccess: 'Sin corrección: permite el acceso total', wordsOffline: 'Sin corrección: sin conexión',
     wordsNotFound: 'Sin corrección: palabras no disponibles', wordsMissing: 'Sin corrección: falló la descarga', wordsDamaged: 'Sin corrección: descarga dañada',
   },
-  keys: { all: 'todo', cut: 'cortar', copy: 'copiar', paste: 'pegar', undo: 'desh.', holdToTalk: 'mantén para hablar', done: 'Listo', pasteButton: 'Pegar' },
+  keys: { all: 'todo', cut: 'cortar', copy: 'copiar', paste: 'pegar', undo: 'desh.', done: 'Listo', pasteButton: 'Pegar' },
   labels: {
     done: 'Listo', search: 'Buscar emojis (en inglés)', backToEmoji: 'Volver a todos los emojis', remove: 'Borrar', forget: 'Olvidar esta palabra',
     needsAccess: 'El sonido y la vibración necesitan acceso total: Ajustes, Apps, Flicky, Teclados.',

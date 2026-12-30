@@ -6,7 +6,7 @@ import { buildLexicon } from '../scripts/lexicon';
 import { centerOf } from '../entry/src/main/ets/engine/layout';
 import { EMOJI_GROUPS } from '../entry/src/main/ets/engine/emoji';
 import { changed } from '../entry/src/main/ets/engine/page';
-import type { Row } from '../entry/src/main/ets/engine/page';
+import type { Row, Tile } from '../entry/src/main/ets/engine/page';
 import { GestureReader } from '../entry/src/main/ets/engine/gesture';
 import type { Library } from '../entry/src/main/ets/engine/languages';
 import { findEmoji } from '../entry/src/main/ets/engine/emojiSearch';
@@ -48,17 +48,14 @@ function advance(milliseconds: number): void {
   clock = end;
 }
 
-function startWithKeysUnderPage(screen: Screen): void {
-  keysUnderPage = true;
+function startOn(screen: Screen): void {
   start(defaultSettings());
-  keysUnderPage = false;
   controller.setScreen(screen);
   width = screen.width;
 }
 
 const SMALL_LIBRARY = libraryOf({ en: buildLexicon(ENGLISH, 'en'), de: buildLexicon(GERMAN, 'de'), fr: buildLexicon(FRENCH, 'fr'), es: buildLexicon(SPANISH, 'es') }, {});
 let library: Library = SMALL_LIBRARY;
-let keysUnderPage = false;
 function start(settings: Settings): void {
   text = '';
   calls = [];
@@ -86,7 +83,6 @@ function start(settings: Settings): void {
       paste: () => { calls.push('read clipboard'); },
       vibrate: (strength) => { felt.push(strength); },
       click: (sound) => { heard.push(sound); },
-      showsKeysUnderPage: keysUnderPage,
     },
     EN,
     settings,
@@ -131,10 +127,46 @@ function hold(label: string): void {
   advance(400);
 }
 
+function shownRows(): Row[] {
+  return view.page?.sections.flatMap(({ rows }) => rows) ?? [];
+}
+
+/** Every row of the open page, from all of its tabs. */
+function allRows(): Row[] {
+  const { tabs } = view.page ?? {};
+  if (tabs === undefined) return shownRows();
+  const rows = tabs.names.flatMap((_name, tab) => {
+    controller.choose('tab', tab);
+    return shownRows();
+  });
+  controller.choose('tab', tabs.chosen);
+  return rows;
+}
+
+/** Looks through the tabs of the page until one has the row. */
 function row(title: string): Row {
-  const found = view.page?.sections.flatMap(({ rows }) => rows).find((candidate) => candidate.title === title);
-  assert.ok(found, `no row ${title}`);
-  return found;
+  const { tabs } = view.page ?? {};
+  for (let tab = 0; ; tab++) {
+    const found = shownRows().find((candidate) => candidate.title === title);
+    if (found !== undefined) return found;
+    assert.ok(tabs !== undefined && tab < tabs.names.length, `no row ${title}`);
+    controller.choose('tab', tab);
+  }
+}
+
+function openTab(name: string): void {
+  controller.choose('tab', view.page?.tabs?.names.indexOf(name) ?? -1);
+}
+
+function tiles(): Tile[] {
+  return view.page?.sections.flatMap((section) => section.tiles ?? []) ?? [];
+}
+
+/** Taps the picture of a theme on the open page. */
+function pickTheme(title: string): void {
+  const tile = tiles().find((candidate) => candidate.title === title);
+  assert.ok(tile, `no theme ${title}`);
+  controller.choose(tile.id, 0);
 }
 
 function choose(title: string, option?: string): void {
@@ -498,6 +530,7 @@ test('the search key looks for emoji, and an empty place between the keys does n
 });
 
 test('the user chooses among three sets of icons', () => {
+  start({ ...defaultSettings(), action: 'agent' });
   const icons = (): string[] => ['shift', 'back', 'action'].map((kind) => view.faces[view.layout.keys.findIndex((key) => key.kind === kind)].icon);
   tap('a');
   assert.deepEqual(icons(), ['shift', 'backspace', 'agent']);
@@ -573,6 +606,7 @@ test('one finger of a fast pair may swipe while the other taps', () => {
 });
 
 test('the agent and talk keys say that they are not connected', () => {
+  start({ ...defaultSettings(), action: 'agent' });
   tap('action');
   assert.match(view.notice, /agent is not connected/);
   hold('space');
@@ -677,7 +711,8 @@ test('a second finger that swipes up beside a resting one types both', () => {
   assert.deepEqual(calls, ['enter']);
 });
 
-test('settings ignore touches on the keys below them and hide suggestions', () => {
+test('settings in the place of the keys ignore touches and hide suggestions', () => {
+  startOn({ width: 780, height: 360, halfFolded: false });
   tap(...'hwllo');
   hold('layer');
   controller.up(0);
@@ -723,13 +758,14 @@ test('the theme changes at once and is saved', () => {
   hold('layer');
   controller.up(0);
   choose('Theme');
-  tap('Classic', 'Keys');
+  openTab('Classic');
+  pickTheme('Keys');
   assert.equal(saved.theme, 'keys');
   assert.notDeepEqual(view.palette, flat);
   const light = view.palette;
   controller.setSystemDark(true);
   assert.notDeepEqual(view.palette, light);
-  tap('Done');
+  choose('Done');
   hold('layer');
   controller.up(0);
   choose('Light or dark', 'light');
@@ -745,23 +781,29 @@ function openSetting(title: string): void {
   choose(title);
 }
 
-test('each box in the theme picker shows its own colours', () => {
+test('a picture of a theme has the colours that its keys get, and the chosen one is marked', () => {
   openSetting('Theme');
-  const colors = view.faces.filter((face) => face.label !== 'Done').map((face) => `${face.ink} ${face.color}`);
-  assert.ok(new Set(colors).size >= 10, String(new Set(colors).size));
+  openTab('Deep');
+  assert.ok(!tiles().some(({ isChosen }) => isChosen));
+  for (const { title } of tiles()) {
+    pickTheme(title);
+    const [picture] = tiles().filter(({ isChosen }) => isChosen);
+    const { board, key, special, ink } = view.palette;
+    assert.deepEqual([picture.title, picture.board, picture.key, picture.special, picture.ink], [title, board, key, special, ink]);
+  }
 });
 
-test('the boxes of the Accent group in the theme picker are filled with a different colour each', () => {
+test('the pictures follow the phone to the dark mode', () => {
   openSetting('Theme');
-  const fills = view.faces.filter((_, i) => view.layout.keys[i].kind === 'theme').map(({ color }) => color);
-  assert.equal(new Set(fills).size, fills.length, fills.join(' '));
-  assert.equal(fills[view.layout.keys.findIndex(({ label }) => label === 'Teal')], '#0B7285');
+  const [light] = tiles();
+  controller.setSystemDark(true);
+  assert.notDeepEqual(tiles()[0].board, light.board);
 });
 
 test('another tap on my colour or another photo keeps the key layout', () => {
   start({ ...defaultSettings(), theme: 'color', keyLayout: 'pill' });
   openSetting('Theme');
-  tap('My colour');
+  pickTheme('My colour');
   assert.deepEqual([saved.hue, saved.keyLayout], [210, 'pill']);
   controller.photoChosen('file://one.jpg');
   assert.equal(saved.keyLayout, 'theme');
@@ -772,47 +814,40 @@ test('another tap on my colour or another photo keeps the key layout', () => {
 
 test('the theme picker opens at the group of the theme and reaches every theme in two taps', () => {
   openSetting('Theme');
-  const labels = (): string[] => view.layout.keys.map(({ label }) => label);
-  const groups = ['Accent', ...view.layout.keys.filter(({ kind }) => kind === 'group').map(({ label }) => label)];
-  assert.ok(labels().includes('Teal'));
-  assert.ok(!labels().includes('Accent'));
-  const themes = groups.flatMap((group) => {
-    if (!labels().includes('Teal')) tap('Accent');
-    if (group !== 'Accent') tap(group);
-    return view.layout.keys.filter(({ kind }) => kind === 'theme').map(({ label }) => label);
+  assert.ok(tiles().some(({ title }) => title === 'Teal'));
+  const names = view.page?.tabs?.names ?? [];
+  const themes = names.flatMap((name) => {
+    openTab(name);
+    return tiles().map(({ title }) => title);
   });
   assert.deepEqual(themes.sort(), THEME_NAMES.map(themeLabel).sort());
   assert.equal(saved.theme, 'teal');
 });
 
-test('the boxes of the theme picker stay high enough to tap', () => {
-  openSetting('Theme');
-  for (const group of ['Classic', 'Deep']) {
-    tap(group);
-    assert.ok(view.boardHeight / view.layout.rows >= 40, group);
-  }
-});
-
 test('the key layout changes the keys and keeps the colours; a chosen theme brings its own', () => {
   const hasKeys = (): boolean => view.faces[view.layout.keys.findIndex(({ label }) => label === 'q')].color !== '';
-  assert.equal(hasKeys(), false);
+  assert.equal(hasKeys(), true);
   const { board, ink } = view.palette;
   openSetting('Key layout');
+  choose('Key layout', 'flat');
+  assert.equal(hasKeys(), false);
   choose('Key layout', 'pill');
   choose('Done');
   assert.ok(hasKeys());
   assert.deepEqual([view.palette.board, view.palette.ink, view.palette.radius], [board, ink, 19]);
   openSetting('Theme');
-  tap('Deep', 'Storm', 'Done');
+  openTab('Deep');
+  pickTheme('Storm');
+  choose('Done');
   assert.deepEqual([saved.theme, saved.keyLayout, view.palette.radius], ['storm', 'theme', 3]);
 });
 
 test('my colour changes with every further tap', () => {
   openSetting('Theme');
-  tap('Classic');
+  openTab('Classic');
   const seen = new Set<string>();
   for (let i = 0; i < 12; i++) {
-    tap('My colour');
+    pickTheme('My colour');
     seen.add(view.palette.board[0]);
   }
   assert.equal(seen.size, 12);
@@ -821,14 +856,16 @@ test('my colour changes with every further tap', () => {
 
 test('my photo asks for a picture first, then keeps it', () => {
   openSetting('Theme');
-  tap('Classic', 'My photo');
+  openTab('Classic');
+  pickTheme('My photo');
   assert.deepEqual(calls, ['photo']);
   assert.equal(saved.theme, 'teal');
   controller.photoChosen('file://me.jpg');
   assert.deepEqual([saved.theme, view.photo, view.palette.backdrop], ['photo', 'file://me.jpg', 'photo']);
-  tap('Flat', 'My photo');
+  pickTheme('Flat');
+  pickTheme('My photo');
   assert.deepEqual([calls.length, saved.theme], [1, 'photo']);
-  tap('My photo');
+  pickTheme('My photo');
   assert.equal(calls.length, 2);
 });
 
@@ -883,7 +920,8 @@ test('a pop-up shows the pressed letter above the finger, inside the screen', ()
   controller.down(1, x, y, clock);
   assert.equal(view.popUp?.label, 'Q');
   assert.equal(view.popUp?.left, 0);
-  assert.equal(view.popUp?.top, -view.stripHeight);
+  assert.equal(view.popUp?.top, -44);
+  assert.ok(view.stripHeight >= 44);
   controller.up(1);
   assert.equal(view.popUp, null);
   start({ ...defaultSettings(), popUps: false });
@@ -936,7 +974,7 @@ test('a swipe length from an older version becomes the normal one', () => {
 test('every option of every setting can be chosen and is shown', () => {
   hold('layer');
   controller.up(0);
-  const rows = view.page?.sections.flatMap((section) => section.rows).filter(({ options }) => options.length > 0) ?? [];
+  const rows = allRows().filter(({ options }) => options.length > 0);
   assert.ok(rows.length > 20);
   for (const { id, title, options } of rows) {
     for (const option of options) {
@@ -948,7 +986,7 @@ test('every option of every setting can be chosen and is shown', () => {
 });
 
 test('without the bottom row the action button is in the bar and leads everywhere', () => {
-  start({ ...defaultSettings(), bottomRow: false });
+  start({ ...defaultSettings(), bottomRow: false, action: 'agent' });
   const at: [number, number] = [PHONE.width - 10, -10];
   assert.equal(view.action?.face.icon, 'agent');
   press(0, at);
@@ -1110,12 +1148,13 @@ test('words are counted per day for a month', () => {
   assert.deepEqual(saved.days, [...days.slice(8), { day: '2026-12-08', words: 2 }]);
   hold('layer');
   controller.up(0);
+  openTab('Statistics');
   assert.deepEqual(view.page?.sections[0].bars.map(({ label, value }) => `${label} ${value}`), ['We 0', 'Th 0', 'Fr 0', 'Sa 0', 'Su 0', 'Mo 0', 'Tu 2']);
 });
 
 test('settings from an older version keep their values and get the new ones', () => {
   const old = parseSettings('{"theme":"sunset","numberRow":true}');
-  assert.deepEqual(old, { ...defaultSettings(), theme: 'sunset', numberRow: true, keyLayout: 'theme', hasChosenLanguage: true });
+  assert.deepEqual(old, { ...defaultSettings(), theme: 'sunset', numberRow: true, hasChosenLanguage: true, hasSwiped: true });
   assert.deepEqual(parseSettings(JSON.stringify(old)), old);
   assert.equal(parseSettings('{"theme":"sunset","revises":"letter"}').theme, 'sunset');
   const letters = { en: 'dvorak', de: 'qwertz' };
@@ -1143,7 +1182,7 @@ test('a stored choice that this version does not know becomes the usual one, and
     assert.deepEqual(felt, ['light'], field);
     hold('layer');
     controller.up(0);
-    const choices = view.page?.sections.flatMap(({ rows }) => rows).filter(({ kind }) => kind === 'choice') ?? [];
+    const choices = allRows().filter(({ kind }) => kind === 'choice');
     assert.ok(choices.length > 10);
     for (const { title, value, options } of choices) assert.ok(options.includes(value), `${field}: ${title} is ${value}`);
   }
@@ -1186,7 +1225,7 @@ test('a language is turned on with a layout, and the shift key goes through thos
   choose('Français', 'AZERTY');
   assert.deepEqual(saved.letters, { en: 'qwerty', de: 'qwertz', fr: 'azerty' });
   choose('Done');
-  assert.match(view.page!.sections[2].rows[0].value, /^English, Deutsch, Français$/);
+  assert.match(row('Languages').value, /^English, Deutsch, Français$/);
   choose('Done');
   const seen = [1, 2, 3].map(() => {
     swipe('shift', 0, -30);
@@ -1673,8 +1712,9 @@ test('swiping right on the layer key goes to the symbols and back', () => {
   assert.ok(spots('q').length > 0);
 });
 
-test('pages and boxes have no action button, also without a bottom row', () => {
+test('pages and boxes in the place of the keys have no action button, also without a bottom row', () => {
   start({ ...defaultSettings(), bottomRow: false });
+  controller.setScreen({ width: PHONE.width, height: 330, halfFolded: false });
   controller.down(0, PHONE.width - 10, -10, clock);
   advance(500);
   controller.up(0);
@@ -2577,7 +2617,7 @@ test('a corrected word that is brought back can be added with a tap', () => {
 });
 
 for (const layer of ['settings', 'languages'] as const) test(`the ${layer} stand above the keys, which show a changed setting at once`, () => {
-  startWithKeysUnderPage(PHONE);
+  startOn(PHONE);
   controller.open('letters');
   const { layout, boardHeight, faces } = view;
   controller.open(layer);
@@ -2592,7 +2632,7 @@ for (const layer of ['settings', 'languages'] as const) test(`the ${layer} stand
 });
 
 test('on a short screen the keys below the settings get lower, also with one more row', () => {
-  startWithKeysUnderPage({ width: 421, height: 616, halfFolded: false });
+  startOn({ width: 421, height: 616, halfFolded: false });
   const { boardHeight } = view;
   controller.open('settings');
   assert.ok(view.boardHeight < boardHeight);
@@ -2602,7 +2642,7 @@ test('on a short screen the keys below the settings get lower, also with one mor
 });
 
 test('every key height looks different below the settings, also on a short screen', () => {
-  startWithKeysUnderPage({ width: 421, height: 616, halfFolded: false });
+  startOn({ width: 421, height: 616, halfFolded: false });
   controller.open('settings');
   const heights = ['tiny', 'small', 'normal', 'large', 'huge'].map((name) => {
     choose('Key height', name);
@@ -2614,30 +2654,27 @@ test('every key height looks different below the settings, also on a short scree
 });
 
 test('the settings above the keys keep their least height on every screen', () => {
-  startWithKeysUnderPage({ width: 421, height: 671, halfFolded: false });
+  startOn({ width: 421, height: 671, halfFolded: false });
   controller.open('settings');
   choose('Number row', 'on');
   choose('Key height', 'huge');
   assert.equal(view.pageHeight, 180);
 });
 
-test('settings cover the keys on a screen without room, in other pages, and in a shell that does not ask for it', () => {
-  startWithKeysUnderPage({ width: 780, height: 360, halfFolded: false });
+test('settings cover the keys on a screen without room, and in other pages', () => {
+  startOn({ width: 780, height: 360, halfFolded: false });
   controller.open('settings');
   assert.deepEqual([view.pageHeight, view.layout.keys], [0, []]);
-  startWithKeysUnderPage(PHONE);
+  startOn(PHONE);
   for (const layer of ['statistics', 'words', 'letters'] as const) {
     controller.open(layer);
     assert.equal(view.pageHeight, 0);
   }
-  start(defaultSettings());
-  controller.open('settings');
-  assert.deepEqual([view.pageHeight, view.layout.keys], [0, []]);
 });
 
 for (const layer of ['settings', 'languages'] as const) {
   test(`the keys below the ${layer} write, correct and delete, and the page stays open`, () => {
-    startWithKeysUnderPage(PHONE);
+    startOn(PHONE);
     controller.open(layer);
     const { page } = view;
     tap(...'hwllo');
@@ -2654,9 +2691,7 @@ for (const layer of ['settings', 'languages'] as const) {
 }
 
 test('below the settings a pressed letter pops up, a held one gives its other letter, and shortcuts work', () => {
-  keysUnderPage = true;
   start({ ...defaultSettings(), language: 'de', letters: { de: 'qwertz' } });
-  keysUnderPage = false;
   controller.open('settings');
   press(0, place('a'));
   assert.equal(view.popUp?.label, 'A');
@@ -2669,7 +2704,7 @@ test('below the settings a pressed letter pops up, a held one gives its other le
 });
 
 test('a tap on the bar below the settings writes the suggestion', () => {
-  startWithKeysUnderPage(PHONE);
+  startOn(PHONE);
   controller.open('settings');
   tap(...'hwllo');
   controller.tapBar(view.options.words.indexOf('Hello'));
@@ -2677,14 +2712,14 @@ test('a tap on the bar below the settings writes the suggestion', () => {
 });
 
 test('the 123 key below the settings opens the symbols in one tap', () => {
-  startWithKeysUnderPage(PHONE);
+  startOn(PHONE);
   controller.open('settings');
   tap('layer');
   assert.deepEqual([view.page, view.layout.keys.some(({ label }) => label === '7')], [null, true]);
 });
 
 test('a finger that is down while a setting changes the size of the keys writes nothing', () => {
-  startWithKeysUnderPage(PHONE);
+  startOn(PHONE);
   controller.open('settings');
   press(0, place('g'));
   choose('Number row', 'on');
@@ -2713,7 +2748,7 @@ test('a swipe up on backspace takes effect before the finger lifts', () => {
 });
 
 test('a swipe on a digit changes nothing, also below the settings', () => {
-  startWithKeysUnderPage(PHONE);
+  startOn(PHONE);
   controller.open('settings');
   choose('Number row', 'on');
   swipe('5', 60, 0);
@@ -2721,7 +2756,7 @@ test('a swipe on a digit changes nothing, also below the settings', () => {
 });
 
 test('a finger that stays down after a swipe left below the settings deletes more words', () => {
-  startWithKeysUnderPage(PHONE);
+  startOn(PHONE);
   controller.open('settings');
   type('one', 'two', 'three');
   const [x, y] = place('l');
@@ -2743,9 +2778,7 @@ test('a swipe left on the 123 key deletes no words, however long the finger stay
 });
 
 test('a held letter uses its shortcut below the settings when the user wants that', () => {
-  keysUnderPage = true;
   start({ ...defaultSettings(), holdsShortcut: true });
-  keysUnderPage = false;
   controller.open('settings');
   hold('a');
   controller.up(0);
@@ -2754,9 +2787,7 @@ test('a held letter uses its shortcut below the settings when the user wants tha
 
 for (const [name, dy] of [['held', 0], ['swiped up and held', -40]] as const) {
   test(`a letter that is ${name} while the action key opens the settings leaves nothing behind`, () => {
-    keysUnderPage = true;
     start({ ...defaultSettings(), language: 'de', letters: { de: 'qwertz' }, action: 'settings' });
-    keysUnderPage = false;
     const [x, y] = place('a');
     press(0, [x, y]);
     if (dy !== 0) controller.move(0, x, y + dy);
@@ -2773,9 +2804,7 @@ for (const [name, dy] of [['held', 0], ['swiped up and held', -40]] as const) {
 }
 
 test('a swipe to the next language below the settings leaves them open', () => {
-  keysUnderPage = true;
   start(withGerman());
-  keysUnderPage = false;
   controller.open('settings');
   swipe('shift', 0, -40);
   assert.deepEqual([saved.language, view.page?.title], ['de', 'Settings']);
@@ -2784,7 +2813,7 @@ test('a swipe to the next language below the settings leaves them open', () => {
 });
 
 test('settings of the bar show at once below the settings', () => {
-  startWithKeysUnderPage(PHONE);
+  startOn(PHONE);
   type('hwllo');
   controller.open('settings');
   assert.deepEqual(view.options.words.slice(0, 2), ['Hwllo', 'Hello']);
@@ -2794,9 +2823,7 @@ test('settings of the bar show at once below the settings', () => {
 });
 
 test('a finger that was on a letter when the settings opened above the keys writes nothing', () => {
-  keysUnderPage = true;
   start({ ...defaultSettings(), action: 'settings' });
-  keysUnderPage = false;
   press(0, place('action'));
   advance(5);
   press(1, place('g'));
@@ -2808,7 +2835,7 @@ test('a finger that was on a letter when the settings opened above the keys writ
 });
 
 test('no key looks pressed after a held key opened the settings', () => {
-  startWithKeysUnderPage(PHONE);
+  startOn(PHONE);
   hold('layer');
   controller.up(0);
   assert.equal(view.pressed, null);
@@ -2853,9 +2880,7 @@ test('the name of a correction leaves when the text behind it changes', () => {
 });
 
 for (const opener of ['action', 'layer']) test(`a full stop that is held while ${opener} opens the settings is not written`, () => {
-  keysUnderPage = true;
   start({ ...defaultSettings(), periodKey: true, action: 'settings' });
-  keysUnderPage = false;
   tap(...'the');
   press(0, place('period'));
   advance(400);

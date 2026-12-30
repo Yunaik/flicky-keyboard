@@ -4,6 +4,7 @@ export const NL: Texts = {
   start: { title: 'Je taal', hint: 'In welke taal wil je typen? Meer talen vind je in de instellingen: houd 123 vast.' },
   settingsTitle: 'Instellingen',
   statisticsTitle: 'Statistieken',
+  lesson: 'Typ slordig, veeg naar rechts',
   offOn: ['uit', 'aan'],
   settings: {
     icons: { title: 'Pictogrammen', hint: 'De plaatjes op shift, backspace en de agentknop.', options: ['ronde lijn', 'twee tinten', 'pijlen'] },
@@ -83,7 +84,7 @@ export const NL: Texts = {
     wordsNeedAccess: 'Geen correctie: sta volledige toegang toe', wordsOffline: 'Geen correctie: geen verbinding',
     wordsNotFound: 'Geen correctie: woorden niet op de server', wordsMissing: 'Geen correctie: download mislukt', wordsDamaged: 'Geen correctie: download beschadigd',
   },
-  keys: { all: 'alles', cut: 'knip', copy: 'kopie', paste: 'plak', undo: 'terug', holdToTalk: 'houd vast om te praten', done: 'Klaar', pasteButton: 'Plakken' },
+  keys: { all: 'alles', cut: 'knip', copy: 'kopie', paste: 'plak', undo: 'terug', done: 'Klaar', pasteButton: 'Plakken' },
   labels: {
     done: 'Klaar', search: 'Zoek emoji (Engels)', backToEmoji: 'Terug naar alle emoji', remove: 'Wissen', forget: 'Dit woord vergeten',
     needsAccess: 'Geluid en trillen hebben volledige toegang nodig: Instellingen, Apps, Flicky, Toetsenborden.',

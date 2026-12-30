@@ -18,7 +18,7 @@ export type NoticeName = 'theme' | 'nextColour' | 'nextPhoto' | 'clips' | 'talk'
   | 'backTo' | 'added' | 'forgot' | 'correctionOn' | 'correctionOff' | 'noPhoto' | 'needsAccess' | 'cannotSelect' | 'selectFirst' | 'emptyClipboard'
   | 'pasteDenied' | 'pasteFailed' | 'pasteTooLate' | 'photoFailed' | 'fetching' | 'wordsReady' | 'pinned' | 'writePhrase' | FetchProblem;
 
-export type KeyLabel = 'all' | 'cut' | 'copy' | 'paste' | 'undo' | 'holdToTalk' | 'done' | 'pasteButton';
+export type KeyLabel = 'all' | 'cut' | 'copy' | 'paste' | 'undo' | 'done' | 'pasteButton';
 
 export interface SettingText {
   title: string;
@@ -46,6 +46,8 @@ export interface Texts {
   start: { title: string; hint: string };
   settingsTitle: string;
   statisticsTitle: string;
+  /** Explains the first swipe in the bar. */
+  lesson: string;
   offOn: string[];
   settings: Record<SettingName, SettingText>;
   sections: Record<SectionName, string>;

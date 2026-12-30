@@ -4,6 +4,7 @@ export const PT: Texts = {
   start: { title: 'Seu idioma', hint: 'Em que idioma você quer digitar? Há mais nos ajustes: segure 123.' },
   settingsTitle: 'Ajustes',
   statisticsTitle: 'Estatísticas',
+  lesson: 'Digite sem mirar, deslize para a direita',
   offOn: ['não', 'sim'],
   settings: {
     icons: { title: 'Ícones', hint: 'As imagens nas teclas de maiúsculas, apagar e agente.', options: ['linha arredondada', 'dois tons', 'setas'] },
@@ -83,7 +84,7 @@ export const PT: Texts = {
     wordsNeedAccess: 'Sem correção: permita o acesso total', wordsOffline: 'Sem correção: sem conexão',
     wordsNotFound: 'Sem correção: palavras fora do servidor', wordsMissing: 'Sem correção: falha no download', wordsDamaged: 'Sem correção: download danificado',
   },
-  keys: { all: 'tudo', cut: 'cortar', copy: 'copiar', paste: 'colar', undo: 'desf.', holdToTalk: 'segure para falar', done: 'OK', pasteButton: 'Colar' },
+  keys: { all: 'tudo', cut: 'cortar', copy: 'copiar', paste: 'colar', undo: 'desf.', done: 'OK', pasteButton: 'Colar' },
   labels: {
     done: 'OK', search: 'Buscar emojis (em inglês)', backToEmoji: 'Voltar a todos os emojis', remove: 'Apagar', forget: 'Esquecer esta palavra',
     needsAccess: 'Som e vibração precisam de acesso total: Ajustes, Apps, Flicky, Teclados.',

@@ -429,7 +429,7 @@ test('settings are chosen on a page', () => {
   assert.equal(JSON.parse(phone.kept.settings).bottomRow, false);
   phone.keyboard.choose('done', 0);
   assert.equal(phone.view.page, null);
-  assert.equal(phone.view.action?.face.icon, 'agent');
+  assert.equal(phone.view.action?.face.label, 'Enter');
 });
 
 test('the emoji groups start with the last used ones and show the skin tone', () => {
@@ -583,6 +583,7 @@ test('a message that is sent from its middle, or left for another field, is not 
 test('the feedback row is only text on iPhone, and New shortcut leads back to the keys', () => {
   const phone = new FakePhone();
   phone.keyboard.choose('settings', 0);
+  phone.keyboard.choose('tab', phone.view.page?.tabs?.names.indexOf('Words') ?? -1);
   const rows = phone.view.page?.sections.flatMap((section) => section.rows) ?? [];
   assert.equal(rows.find(({ title }) => title === 'Feedback')?.kind, 'info');
   phone.keyboard.choose('shortcut', 0);

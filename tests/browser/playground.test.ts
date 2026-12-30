@@ -74,13 +74,76 @@ test('touches write corrected text into the page', async () => {
   assert.equal(await phone.text(), 'Hello ');
 });
 
+test('the bar shows the swipe of each word, and the word of the last swipe is marked', async () => {
+  const shows = (start: string): Promise<void> => phone.until(`[...document.querySelector('#strip').children].map(({ textContent }) => textContent).join(' | ').startsWith('${start}')`);
+  await shows('Type roughly, swipe right →');
+  await phone.tap(...'hwllo');
+  await shows('↑ Hwllo | Hello →');
+  await phone.swipe('g', [40, 0]);
+  await phone.swipe('g', [0, -40]);
+  await phone.until("document.querySelector('#strip .chosen')?.textContent === 'Hwllo'");
+});
+
+/** The computed colours of the shapes behind the words of the bar. */
+const fills = (): Promise<string> => phone.evaluate("[...document.querySelectorAll('#strip span')].map((word) => getComputedStyle(word).backgroundImage).join('; ')");
+
+test('the word that a swipe goes to fills from the side of the finger', async () => {
+  await phone.tap(...'hwllo');
+  await phone.until("document.querySelector('#strip .chosen')?.textContent === 'Hello →'");
+  assert.match(await fills(), /^none; linear-gradient\(to right, .* 0%, rgb\(11, 114, 133\) .*0%\); none$/);
+  await phone.lean('g', [18, 0], async () => {
+    await phone.until("/42\\.\\d+%|57\\.\\d+%/.test(getComputedStyle(document.querySelector('#strip .chosen')).backgroundImage)");
+  });
+  await phone.lean('g', [-18, 0], async () => {
+    await phone.until("document.querySelector('#strip').textContent === '← Delete: Hwllo'");
+    assert.match(await fills(), /^linear-gradient\(to left/);
+  });
+  assert.equal(await phone.text(), 'Hwllo');
+});
+
+test('the page of settings stands above the keys, covers them on a low screen and starts each tab at its top', async () => {
+  const above = (): Promise<boolean> => phone.evaluate("(({ bottom }, keys) => !keys.hidden && bottom <= keys.getBoundingClientRect().top)(document.querySelector('#panel').getBoundingClientRect(), document.querySelector('#keys'))");
+  await phone.hold('layer');
+  await phone.until("document.querySelector('.chip[aria-pressed=true]')?.textContent === 'Look'");
+  assert.equal(await above(), true);
+  assert.equal(await phone.evaluate("document.querySelector('#panel header b')"), null);
+  await phone.evaluate("document.querySelector('#panel .scroll').scrollTop = 200");
+  await phone.choose('Darker middle row');
+  await phone.until(`document.querySelector('[data-line="Darker middle row: off"]') !== null`);
+  assert.ok(await phone.evaluate<number>("document.querySelector('#panel .scroll').scrollTop") > 100);
+  await phone.openTab('Statistics');
+  await phone.until("document.querySelector('.chip[aria-pressed=true]')?.textContent === 'Statistics'");
+  assert.equal(await phone.evaluate("document.querySelector('#panel .scroll').scrollTop"), 0);
+  await phone.choose('All statistics');
+  await phone.until("document.querySelector('#panel header b')?.textContent === 'Statistics'");
+  await phone.press('.done');
+  await phone.resize(780, 360);
+  await phone.until("document.querySelector('#keys').hidden && !document.querySelector('#panel').hidden");
+});
+
+test('the picture of a theme has the colours of its keys, and its letters where it has no keys', async () => {
+  const colours = (theme: string): Promise<string[]> => phone.evaluate(`[...document.querySelectorAll('[data-row="${theme}"] .picture > span')].map((row) => [...row.children].map((cap) => {
+    const { backgroundColor, backgroundImage } = getComputedStyle(cap);
+    return backgroundImage === 'none' ? backgroundColor : 'letter';
+  }).join(' '))`);
+  await phone.hold('layer');
+  await phone.choose('Theme');
+  await phone.until(`document.querySelector('[data-row="Teal"][aria-pressed=true]') !== null`);
+  const [white, tint, accent] = ['rgb(255, 255, 255)', 'rgb(207, 233, 237)', 'rgb(11, 114, 133)'];
+  assert.deepEqual(await colours('Teal'), [Array(10).fill(white).join(' '), Array(9).fill(white).join(' '), [tint, ...Array(7).fill(white), tint].join(' '), [tint, white, accent].join(' ')]);
+  assert.deepEqual((await colours('Blue ink'))[3], 'letter letter rgb(10, 79, 176)');
+  assert.equal(await phone.evaluate("document.querySelectorAll('.theme[aria-pressed=true]').length"), 1);
+});
+
 test('a chosen theme and a taught word are still there after a reload', async () => {
   await phone.tap(...'zorgblat');
   await phone.swipe('g', [0, -40]);
   await phone.tapWord('Zorgblat');
   await phone.hold('layer');
   await phone.choose('Theme');
-  await phone.tap('Classic', 'Cobalt', 'Done');
+  await phone.openTab('Classic');
+  await phone.choose('Cobalt');
+  await phone.press('.done');
   await phone.load();
   await phone.tap(...'zorgblst');
   await phone.swipe('g', [40, 0]);
@@ -137,12 +200,17 @@ test('the settings have an icon in each row and tiles for the options with pictu
   await phone.hold('layer');
   await phone.until("document.querySelector('#panel .pictures') !== null");
   const count = (what: string): Promise<number> => phone.evaluate(`document.querySelectorAll(${JSON.stringify(what)}).length`);
-  assert.equal(await count('.tile'), await count('.tile .icon'));
-  assert.ok(await count('.tile') > 20);
-  assert.ok(await count('#panel .row') > await count('.tile'), 'the statistics have no icon');
-  assert.equal(await count('.pictures .option'), await count('.pictures .option .icon'));
-  assert.equal(await count('.pictures .option'), 13);
-  assert.equal(await count('.options .icon'), 0);
+  for (const [tab, pictures] of [['Look', 3], ['Keys', 10], ['Touch', 0], ['Typing', 0], ['Words', 0]] as const) {
+    await phone.openTab(tab);
+    await phone.until(`document.querySelector('.chip[aria-pressed=true]').dataset.tab === '${tab}'`);
+    assert.ok(await count('#panel .row') > 0, tab);
+    assert.deepEqual([await count('.tile'), await count('.tile .icon')], [await count('#panel .row'), await count('#panel .row')], tab);
+    assert.deepEqual([await count('.pictures .option'), await count('.pictures .option .icon')], [pictures, pictures], tab);
+    assert.equal(await count('.options .icon'), 0, tab);
+  }
+  await phone.openTab('Statistics');
+  await phone.until("document.querySelector('.chart') !== null");
+  assert.equal(await count('.tile'), 0);
 });
 
 test('backspace opens and closes the emoji in one place, and nothing moves', async () => {
@@ -214,6 +282,7 @@ test('statistics are still there after a reload', async () => {
   await phone.tap(...'plan', 'space');
   await phone.load();
   await phone.hold('layer');
+  await phone.openTab('Statistics');
   await phone.until(`document.querySelector('[data-line="Today: 1"]') !== null`);
 });
 
@@ -223,6 +292,7 @@ test('a tab that changed nothing leaves the settings of another tab alone when i
   await phone.load();
   const other = await phone.another();
   await other.hold('layer');
+  await other.openTab('Keys');
   await other.choose('Number row');
   await other.close();
   const newer = await storage();
@@ -236,6 +306,7 @@ test('a tab that changed nothing leaves the settings of another tab alone when i
 
 test('a tab that already stored its change leaves newer settings alone', async () => {
   await phone.hold('layer');
+  await phone.openTab('Keys');
   await phone.choose('Number row');
   await phone.evaluate("localStorage.setItem('flicky.settings', '{}')");
   await phone.load();
@@ -252,6 +323,7 @@ test('a large photo is stored, and later settings still work', async () => {
   })()`);
   assert.deepEqual((await photoSeen()).slice(0, 2), [1600, 933]);
   await phone.hold('layer');
+  await phone.openTab('Keys');
   await phone.choose('Number row');
   await phone.press('.done');
   await phone.tap('7');

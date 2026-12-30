@@ -1,7 +1,7 @@
 import type { Language, Letters } from './languages';
 import { LANGUAGES } from './languages';
 
-export type KeyKind = 'letter' | 'shift' | 'page' | 'back' | 'layer' | 'space' | 'action' | 'setting' | 'theme' | 'group' | 'clip' | 'paste'
+export type KeyKind = 'letter' | 'shift' | 'page' | 'back' | 'layer' | 'space' | 'action' | 'setting' | 'clip' | 'paste'
   | 'digit' | 'extra' | 'period' | 'character' | 'emojiGroup' | 'search';
 
 /** A key rectangle; one unit is a letter key wide in x and a row high in y. */
@@ -212,7 +212,7 @@ export function moreSymbolLayout(shape: Shape): Layout {
   return board(MORE_SYMBOLS, shape, symbolSwitches(shape, { kind: 'page', label: DIGITS_LABEL }), { kind: 'extra', labels: '' });
 }
 
-/** Equal boxes in rows, for themes, clips and characters. */
+/** Equal boxes in rows, for clips and characters. */
 export function gridLayout(columns: number, boxes: { kind: KeyKind; label: string }[]): Layout {
   const keys: Key[] = boxes.map(({ kind, label }, i) => ({ kind, label, x: i % columns, y: Math.floor(i / columns), w: 1 }));
   return { columns, rows: Math.ceil(boxes.length / columns), keys };
