@@ -304,8 +304,7 @@ test('a sweep deletes the right number of words when its finger lifts a little e
     phone.sweep('l', words, drift);
     return phone.text;
   };
-  assert.equal(lift(1, 80), 'Good morning dear people ');
-  for (const drift of [-80, 80]) assert.deepEqual([2, 3, 4].map((words) => lift(words, drift)), ['Good morning dear ', 'Good morning ', 'Good '], String(drift));
+  for (const drift of [-80, 80]) assert.deepEqual([1, 2, 3, 4].map((words) => lift(words, drift)), ['Good morning dear people ', 'Good morning dear ', 'Good morning ', 'Good '], String(drift));
 });
 
 test('every function checks a result and has its own name', () => {
