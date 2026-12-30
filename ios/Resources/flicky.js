@@ -216,12 +216,12 @@ const LANGUAGES                                  = {
   nl: { ...PLAIN, name: 'Nederlands', letters: 'qwerty', dictionary: 'nl', pairs: 'nl', heldLetters: { e: 'é', i: 'ï', o: 'ó', u: 'ü' }, extras: 'éèëêïóöü' },
   fr: { ...PLAIN, name: 'Français', letters: 'azerty', dictionary: 'fr', pairs: 'fr', heldLetters: { e: 'é', a: 'à', u: 'ù', c: 'ç', i: 'î', o: 'ô' }, extras: 'éèêëàâçùûîïôœ' },
   it: { ...PLAIN, name: 'Italiano', letters: 'qwerty', dictionary: 'it', pairs: 'it', heldLetters: { a: 'à', e: 'è', i: 'ì', o: 'ò', u: 'ù' }, extras: 'àèéìòù' },
-  es: { ...PLAIN, name: 'Español', letters: 'qwerty', dictionary: 'es', pairs: 'es', heldLetters: { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú', n: 'ñ' }, extras: 'áéíóúüñ¿¡' },
+  es: { ...PLAIN, name: 'Español', letters: 'spanish', dictionary: 'es', pairs: 'es', heldLetters: { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú', n: 'ñ' }, extras: 'áéíóúüñ¿¡' },
   pt: { ...PLAIN, name: 'Português', letters: 'qwerty', dictionary: 'pt', pairs: 'pt', heldLetters: { a: 'ã', e: 'é', i: 'í', o: 'õ', u: 'ú', c: 'ç' }, extras: 'áàâãçéêíóôõú' },
   tr: { ...PLAIN, name: 'Türkçe', letters: 'turkish', dictionary: 'tr', pairs: 'tr', heldLetters: { a: 'â', c: 'ç', g: 'ğ', i: 'ı', o: 'ö', s: 'ş', u: 'ü' }, extras: '', hasDotlessI: true },
   zh: { ...PLAIN, name: '中文 (拼音)', dictionary: 'zh', converts: 'pinyin', capitalizes: false },
   en_GB: { ...PLAIN, name: 'English (UK)', dictionary: 'en_GB', pairs: 'en' },
-  es_419: { ...PLAIN, name: 'Español (Latinoamérica)', dictionary: 'es', pairs: 'es', letters: 'qwerty', heldLetters: { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú', n: 'ñ' }, extras: 'áéíóúüñ¿¡' },
+  es_419: { ...PLAIN, name: 'Español (Latinoamérica)', dictionary: 'es', pairs: 'es', letters: 'spanish', heldLetters: { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú', n: 'ñ' }, extras: 'áéíóúüñ¿¡' },
   pt_PT: { ...PLAIN, name: 'Português (Portugal)', dictionary: 'pt_PT', pairs: 'pt', heldLetters: { a: 'ã', e: 'é', i: 'í', o: 'õ', u: 'ú', c: 'ç' }, extras: 'áàâãçéêíóôõú' },
   pl: { ...PLAIN, name: 'Polski', dictionary: 'pl', pairs: 'pl', heldLetters: { a: 'ą', c: 'ć', e: 'ę', l: 'ł', n: 'ń', o: 'ó', s: 'ś', x: 'ź', z: 'ż' }, extras: 'ąćęłńóśźż' },
   ru: { ...PLAIN, name: 'Русский', letters: 'russian', dictionary: 'ru', pairs: 'ru', heldLetters: { е: 'ё', ь: 'ъ' } },
@@ -387,7 +387,7 @@ const { LANGUAGES } = part1;
 /** A key rectangle; one unit is a letter key wide in x and a row high in y. */
 /** The letters of one script. */
 /** The orders of Latin letters that the user can choose from. */
-const ARRANGEMENTS                = ['qwerty', 'qwertz', 'azerty', 'dvorak', 'colemak', 'turkish'];
+const ARRANGEMENTS                = ['qwerty', 'qwertz', 'azerty', 'dvorak', 'colemak', 'turkish', 'spanish'];
 /** columns is 0 for one block of keys, or the width of the whole board when it is split. */
 /** The left and right half of each row; a letter at the inner end of both halves is on both when split. */
 const LETTERS                              = {
@@ -396,6 +396,7 @@ const LETTERS                              = {
   azerty: [['azert', 'yuiop'], ['qsdfg', 'ghjklm'], ['wxcv', 'vbn']],
   dvorak: [['pyf', 'gcrl'], ['aoeui', 'dhtns'], ['qjkx', 'bmwvz']],
   colemak: [['qwfpg', 'jluy'], ['arstd', 'dhneio'], ['zxcv', 'vbkm']],
+  spanish: [['qwert', 'yuiop'], ['asdfg', 'ghjklñ'], ['zxcv', 'vbnm']],
   turkish: [['qwert', 'yuıopğü'], ['asdfg', 'ghjklşi'], ['zxcv', 'vbnmöç']],
   russian: [['йцукен', 'гшщзх'], ['фывап', 'ролджэ'], ['ячсм', 'итьбю']],
   kazakh: [['әіңғ', 'үұқөһ'], ['йцукен', 'гшщзх'], ['фывап', 'ролджэ'], ['ячсм', 'итьбю']],
