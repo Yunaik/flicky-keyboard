@@ -13,7 +13,7 @@ import { findEmoji } from '../entry/src/main/ets/engine/emojiSearch';
 import type { Memory } from '../entry/src/main/ets/engine/session';
 import { PLAIN_FIELD, Session, TEXT_FIELD } from '../entry/src/main/ets/engine/session';
 import type { ActionName, Screen, Settings } from '../entry/src/main/ets/engine/settings';
-import { defaultSettings, parseSettings } from '../entry/src/main/ets/engine/settings';
+import { defaultSettings, feelOf, parseSettings } from '../entry/src/main/ets/engine/settings';
 import { EN } from '../entry/src/main/ets/engine/texts/en';
 import { THEME_NAMES, themeLabel } from '../entry/src/main/ets/engine/theme';
 import { LIBRARY } from './full';
@@ -3136,4 +3136,29 @@ test('the search takes digits, and a swipe up on shift changes the language of i
   tap('1', 's', 't');
   assert.deepEqual([view.search?.text, view.options.words.includes('🥇'), text], ['1st', true, '']);
   assert.equal(saved.language, 'en');
+});
+
+test('the settings tell a keyboard without an app where to send feedback', () => {
+  hold('123');
+  const feedback = allRows().find(({ title }) => title === 'Feedback');
+  assert.equal(feedback?.kind, 'info');
+});
+
+test('the panel of a full clipboard takes at most its share of a low screen', () => {
+  start({ ...defaultSettings(), clips: Array.from({ length: 12 }, (_, i) => `copied text ${i}`) });
+  const low = { ...PHONE, height: 560 };
+  controller.setScreen(low);
+  controller.choose('clips', 0);
+  assert.equal(Math.round(view.stripHeight + view.boardHeight), Math.round(low.height * 0.58));
+});
+
+test('a finger that starts to move up shows its word at once', () => {
+  const shares: number[] = [];
+  const reader = new GestureReader(() => () => {}, () => true, (gesture) => { if (gesture.type === 'lean') shares.push(gesture.share); });
+  reader.setFeel({ ...feelOf(defaultSettings()), swipeDistance: 28 });
+  reader.down(1, { x: 100, y: 100 }, 0);
+  reader.move(1, { x: 100, y: 97 });
+  assert.deepEqual(shares, []);
+  reader.move(1, { x: 100, y: 95 });
+  assert.deepEqual(shares, [0]);
 });

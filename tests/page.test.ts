@@ -4,10 +4,11 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { IconSet } from '../entry/src/main/ets/engine/icons';
 import type { Page, Row } from '../entry/src/main/ets/engine/page';
-import { changed, settingsPage, settingsTab, statisticsPage, wordsPage } from '../entry/src/main/ets/engine/page';
+import { changed, settingsPage, settingsTab, statisticsPage, themesPage, wordsPage } from '../entry/src/main/ets/engine/page';
 import type { Settings } from '../entry/src/main/ets/engine/settings';
 import { ACTION_NAMES, defaultSettings, parseSettings } from '../entry/src/main/ets/engine/settings';
 import { EN } from '../entry/src/main/ets/engine/texts/en';
+import { paletteFor, THEME_GROUPS } from '../entry/src/main/ets/engine/theme';
 
 const MONDAY = new Date(2026, 11, 28, 14, 5);
 
@@ -102,4 +103,15 @@ test('the tabs show every setting once, and the statistics last', () => {
   assert.deepEqual(settingsTab(page, 0, EN).sections.map(({ title }) => title), ['']);
   assert.deepEqual(settingsTab(page, 4, EN).sections.map(({ title }) => title), ['Your words and texts', 'Emoji', 'Experimental']);
   assert.ok(shown[0].includes('themes') && shown[5].includes('statistics'));
+});
+
+test('the picture of each theme has the colour of its action key, or of its letters without one', () => {
+  const pages = THEME_GROUPS.map((_, chosen) => themesPage(defaultSettings(), chosen, false, EN));
+  const tiles = pages.flatMap(({ sections }) => sections.flatMap((section) => section.tiles ?? []));
+  const accents = THEME_GROUPS.flatMap(({ names }) => names).map((theme) => {
+    const { agent, agentInk } = paletteFor({ ...defaultSettings(), theme, keyLayout: 'theme' }, false);
+    return agent || agentInk;
+  });
+  assert.deepEqual(tiles.map(({ accent }) => accent), accents);
+  assert.ok(accents.every((accent) => accent !== ''));
 });
