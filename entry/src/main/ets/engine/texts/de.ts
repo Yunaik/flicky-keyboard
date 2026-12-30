@@ -31,7 +31,7 @@ export const DE: Texts = {
     holdTime: { title: 'Haltedauer', hint: 'Wie lange ein Finger liegt, bis es als Halten zählt. Mit „lang“ dauert es auch länger, bis Wischen nach links weitere Wörter löscht.', options: ['kurz', 'normal', 'lang'] },
     deleteSpeed: { title: 'Löschtempo', hint: 'Wie schnell Wörter verschwinden, solange ein Wischen nach links liegen bleibt. Normal und schnell werden schneller, langsam bleibt gleich.', options: ['langsam', 'normal', 'schnell'] },
     holdsShortcut: { title: 'Halten für Kürzel', hint: 'Einen Buchstaben halten schreibt sein Kürzel, wie Wischen nach unten.', options: [] },
-    corrects: { title: 'Autokorrektur', hint: 'Korrigiert ein Wort, wenn du es beendest. Wische nach oben für dein eigenes Wort und nach unten für den nächsten Vorschlag. Lösche bis zu einem Wort zurück, um seine Vorschläge wieder zu sehen. Tippe in der Leiste auf dein Wort, um es ins Wörterbuch aufzunehmen.', options: [] },
+    corrects: { title: 'Autokorrektur', hint: 'Korrigiert ein Wort, wenn du es beendest. Wische nach oben für dein eigenes Wort und nach unten für den nächsten Vorschlag. Lösche bis zu einem Wort zurück, um seine Vorschläge wieder zu sehen. Wische auf deinem Wort noch einmal nach oben oder tippe es in der Leiste an, um es ins Wörterbuch aufzunehmen.', options: [] },
     capitalizes: { title: 'Automatisch groß', hint: 'Am Satzanfang.', options: [] },
     learnsWords: { title: 'Wörter lernen', hint: 'Nimmt ein Wort ins Wörterbuch auf, wenn du es zweimal behalten hast.', options: [] },
     readsPrevious: { title: 'Wort davor beachten', hint: 'Verbessert genauer, weil das vorige Wort mitzählt.', options: [] },

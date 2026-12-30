@@ -183,7 +183,7 @@ class SetupActivity : Activity() {
         val GESTURES = listOf(
             "Swipe right: correct the word and add a space. Again: a full stop. The space bar does the same.",
             "Swipe left: delete a word. Stay down for more words, go back to bring them back.",
-            "Swipe down or up: the next or previous suggestion, also your own word. Tap your own word in the bar to add it to your dictionary, and again to forget it.",
+            "Swipe down or up: the next or previous suggestion, also your own word. Swipe up again on your own word, or tap it in the bar, to add it to your dictionary. Tap it once more to forget it.",
             "Hold a letter and slide: move the cursor. In German, hold A, O, U or S for ä, ö, ü or ß.",
             "Backspace: swipe up for Enter, left for emoji, down to hide. Hold it to see your shortcuts.",
             "Shortcuts: swipe down on A for select all, X to cut, C to copy, V to paste.",

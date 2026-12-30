@@ -12,7 +12,7 @@ export const EN: GuideTexts = {
   steps: {
     correct: { title: 'Type roughly, swipe right', body: 'Tap near the letters. A swipe to the right writes the word you meant and adds a space.' },
     others: { title: 'Another word? Swipe down', body: 'Each swipe down puts the next suggestion in its place.' },
-    back: { title: 'Keep your own word', body: 'Swipe up after a correction to get your word back. Tap it above the keys to add it to your dictionary.' },
+    back: { title: 'Keep your own word', body: 'Swipe up after a correction to get your word back. Swipe up again, or tap it above the keys, to add it to your dictionary.' },
     delete: { title: 'Swipe left to delete', body: 'A short swipe deletes one word. Keep your finger down to delete more.' },
     emoji: { title: 'Emoji are on backspace', body: 'Swipe left on backspace to open them. Swipe up there for a new line.' },
     settings: { title: 'Hold 123 for the settings', body: 'You find languages, themes, key size, sound and your statistics there.' },
@@ -60,7 +60,7 @@ export const EN: GuideTexts = {
       lines: [
         { sign: '→', title: 'Correct and add a space', body: 'Swipe right again for a full stop. The space bar does the same.' },
         { sign: '←', title: 'Delete a word', body: 'Stay down for more words. Slide back to restore them.' },
-        { sign: '↑', title: 'Previous suggestion', body: 'After a correction this is your own word. Tap it above the keys to add it to the dictionary, and again to forget it. Swipe up and hold to repeat the letter.' },
+        { sign: '↑', title: 'Previous suggestion', body: 'After a correction this is your own word. Swipe up again, or tap it above the keys, to add it to the dictionary. Tap it once more to forget it. Swipe up and hold to repeat the letter.' },
         { sign: '↓', title: 'Next suggestion', body: 'Some letters do more: X cuts, C copies, V pastes, Z undoes, and A selects all on HarmonyOS. L and H write emoji.' },
         { sign: '⟷', title: 'Move the cursor', body: 'Hold a letter, then slide sideways.' },
         { sign: 'é', title: 'Accents', body: 'Hold a letter and let go: ä in German, é in French.' },

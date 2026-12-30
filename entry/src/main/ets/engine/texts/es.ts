@@ -31,7 +31,7 @@ export const ES: Texts = {
     holdTime: { title: 'Tiempo de pulsación', hint: 'Cuánto se queda el dedo hasta que cuenta como mantener. Con «largo» también tarda más en borrar otras palabras al deslizar a la izquierda.', options: ['corto', 'normal', 'largo'] },
     deleteSpeed: { title: 'Velocidad de borrado', hint: 'Lo rápido que desaparecen las palabras mientras el dedo sigue puesto tras deslizar a la izquierda. Normal y rápida aceleran, lenta mantiene el ritmo.', options: ['lenta', 'normal', 'rápida'] },
     holdsShortcut: { title: 'Mantener para el atajo', hint: 'Mantener una letra escribe su atajo, igual que deslizar hacia abajo.', options: [] },
-    corrects: { title: 'Autocorrección', hint: 'Corrige una palabra al terminarla. Desliza hacia arriba para recuperar tu palabra y hacia abajo para la siguiente sugerencia. Borra hasta llegar a una palabra para volver a ver sus sugerencias. Toca tu palabra en la barra para añadirla al diccionario.', options: [] },
+    corrects: { title: 'Autocorrección', hint: 'Corrige una palabra al terminarla. Desliza hacia arriba para recuperar tu palabra y hacia abajo para la siguiente sugerencia. Borra hasta llegar a una palabra para volver a ver sus sugerencias. Desliza otra vez hacia arriba sobre tu palabra, o tócala en la barra, para añadirla al diccionario.', options: [] },
     capitalizes: { title: 'Mayúsculas automáticas', hint: 'Al principio de una frase.', options: [] },
     learnsWords: { title: 'Aprender palabras', hint: 'Añade una palabra al diccionario cuando la has mantenido dos veces.', options: [] },
     readsPrevious: { title: 'Usar la palabra anterior', hint: 'Corrige mejor al mirar la palabra anterior.', options: [] },

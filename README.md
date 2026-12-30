@@ -88,6 +88,7 @@ These things stay in the app's storage on the phone:
 | Stored | Remove it |
 | --- | --- |
 | The words in your dictionary | Hold `123`, Dictionary, tap the word; or tap the word in the top bar again while it is there |
+| How often you kept a word that the keyboard did not know, as a number made from its letters, only while Learn words is on; at most 1,000 words. Someone with the stored file could test which words are in it | Hold `123`, turn off Learn words |
 | Texts you inserted with the Paste button | Swipe up on `123`, swipe left on a text |
 | Average distance and number of touches per key, without text | Hold `123`, turn off Learn my touch |
 | Pairs of words that you wrote one after the other, as numbers made from their letters, only while Next words is on; at most 1,000. Someone with the stored file could test which pairs are in it | Hold `123`, turn off Next words |

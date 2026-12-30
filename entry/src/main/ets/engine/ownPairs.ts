@@ -1,4 +1,4 @@
-/** The hash of two words that the user wrote one after the other, and how often. */
+/** The hash of two words that the user wrote one after the other, or of one word that the user kept, and how often. */
 export type OwnPair = [hash: number, times: number];
 
 const MOST_PAIRS = 1000;
@@ -33,8 +33,13 @@ export function withoutPair(pairs: OwnPair[], hash: number): OwnPair[] {
   return lowered.filter(([, times]) => times > 0);
 }
 
-/** Counts a pair and puts it last; the pair that was written the longest time ago leaves a full list. */
+/** Counts a pair and puts it last. */
 export function withPair(pairs: OwnPair[], hash: number): OwnPair[] {
-  const times = Math.min(MOST_TIMES, timesOf(pairs, hash) + 1);
-  return [...pairs.filter(([other]) => other !== hash), [hash, times] as OwnPair].slice(-MOST_PAIRS);
+  return withTimes(pairs, hash, timesOf(pairs, hash) + 1);
+}
+
+/** Sets a count and puts it last; a count of 0 leaves the list, and so does the oldest one of a full list. */
+export function withTimes(pairs: OwnPair[], hash: number, times: number): OwnPair[] {
+  const others = pairs.filter(([other]) => other !== hash);
+  return times === 0 ? others : [...others, [hash, Math.min(MOST_TIMES, times)] as OwnPair].slice(-MOST_PAIRS);
 }

@@ -1587,6 +1587,48 @@ test('a tap on the own word in the bar adds it to the dictionary, and another ta
   assert.deepEqual([text, view.notice], ['Zorg zorg ', 'Forgot from dictionary: zorg']);
 });
 
+test('a swipe up on the own word adds it to the dictionary, and further ones leave it there', () => {
+  type('hwllo');
+  swipe('g', 0, UP);
+  assert.deepEqual([text, session.learnedWords()], ['Hwllo ', []]);
+  for (const notice of ['Added to dictionary: hwllo', '']) {
+    swipe('g', 0, UP);
+    assert.deepEqual([text, view.notice, session.learnedWords()], ['Hwllo ', notice, ['hwllo']]);
+  }
+  tapWritten();
+  assert.deepEqual([view.notice, session.learnedWords()], ['Forgot from dictionary: hwllo', []]);
+});
+
+test('a second swipe up adds the word that the first one finished, also without a bar', () => {
+  start({ ...defaultSettings(), bar: 'off' });
+  tap(...'zorg');
+  swipe('g', 0, UP);
+  assert.deepEqual([text, session.learnedWords()], ['Zorg ', []]);
+  swipe('g', 0, UP);
+  assert.deepEqual([text, view.notice, session.learnedWords()], ['Zorg ', 'Added to dictionary: zorg', ['zorg']]);
+});
+
+test('a kept word with digits, which may be a secret, leaves no count', () => {
+  for (const [word, counts] of [['zorg', 1], ['zorg7', 0]] as const) {
+    start({ ...defaultSettings(), numberRow: true });
+    tap(...word);
+    swipe('g', 0, UP);
+    controller.save();
+    assert.equal(saved.ownUses.length, counts, word);
+  }
+});
+
+test('a swipe up adds no word that is known, and nothing in a private field', () => {
+  type('hello');
+  swipe('g', 0, UP);
+  assert.deepEqual([text, view.notice, session.learnedWords()], ['Hello ', '', []]);
+  session.start('', PLAIN_FIELD);
+  controller.open('letters');
+  tap(...'zorg');
+  for (let i = 0; i < 3; i++) swipe('g', 0, UP);
+  assert.deepEqual(session.learnedWords(), []);
+});
+
 test('the dictionary notice goes away by itself and leaves a newer notice alone', () => {
   type('zorg');
   tapWritten();
@@ -1950,7 +1992,8 @@ test('swipes up go to the own word at the left of the bar and swipes down to the
     });
     assert.deepEqual(seen, order.map((word) => `The ${word} `));
   }
-  assert.deepEqual(session.learnedWords(), []);
+  // The second swipe up added it.
+  assert.deepEqual(session.learnedWords(), ['hwllo']);
 });
 
 test('a tap on a suggestion that is no own word, or on a right word, leaves the dictionary alone', () => {

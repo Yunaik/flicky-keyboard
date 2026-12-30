@@ -1030,7 +1030,7 @@ function stopsOf(phrase        , text        )         {
 return { isPhrase, canCount, hasPhrase, withPhrase, stopsOf };
 })();
 const part14 = (() => {
-/** The hash of two words that the user wrote one after the other, and how often. */
+/** The hash of two words that the user wrote one after the other, or of one word that the user kept, and how often. */
 const MOST_PAIRS = 1000;
 const MOST_TIMES = 255;
 /** The 32-bit FNV-1a hash of core/src/pairs.rs. */
@@ -1057,12 +1057,16 @@ function withoutPair(pairs           , hash        )            {
   const lowered = pairs.map(([other, times])          => [other, other === hash ? times - 1 : times]);
   return lowered.filter(([, times]) => times > 0);
 }
-/** Counts a pair and puts it last; the pair that was written the longest time ago leaves a full list. */
+/** Counts a pair and puts it last. */
 function withPair(pairs           , hash        )            {
-  const times = Math.min(MOST_TIMES, timesOf(pairs, hash) + 1);
-  return [...pairs.filter(([other]) => other !== hash), [hash, times]           ].slice(-MOST_PAIRS);
+  return withTimes(pairs, hash, timesOf(pairs, hash) + 1);
 }
-return { hashOf, timesOf, withMost, hasMost, withoutPair, withPair };
+/** Sets a count and puts it last; a count of 0 leaves the list, and so does the oldest one of a full list. */
+function withTimes(pairs           , hash        , times        )            {
+  const others = pairs.filter(([other]) => other !== hash);
+  return times === 0 ? others : [...others, [hash, Math.min(MOST_TIMES, times)]           ].slice(-MOST_PAIRS);
+}
+return { hashOf, timesOf, withMost, hasMost, withoutPair, withPair, withTimes };
 })();
 const part15 = (() => {
 const { LANGUAGES } = part1;
@@ -1424,6 +1428,7 @@ function defaultSettings()           {
     counts: { letters: 0, words: 0, corrected: 0, deletedWords: 0, shortcuts: 0, emoji: 0 },
     days: [],
     ownPairs: [],
+    ownUses: [],
     pinsPhrases: false,
     phrases: [],
     sentences: [],
@@ -2178,7 +2183,7 @@ const { COMPOSERS, finishedKana, katakana, withoutLastJamo } = part19;
 const { lastGrapheme } = part3;
 const { filesOf, LANGUAGES, USUAL_LETTERS } = part1;
 const { letterLayout } = part15;
-const { hashOf, timesOf, withoutPair, withPair } = part14;
+const { hashOf, timesOf, withoutPair, withPair, withTimes } = part14;
 const { SENTENCE_START, WordBook } = part20;
 const { isBetween, ownFirst, untouched, chosenWord } = part21;
 /** A change at the cursor: remove UTF-16 units before it, then insert text. */
@@ -2288,7 +2293,7 @@ class Session {
                    memory        ;
                    learned             ;
   /** How often a word was kept, by useKey, because the start of a sentence gives it a capital. */
-                   uses = new Map                ();
+          uses            = [];
   /** Own words, as they are spelled, that only their uses brought into the dictionary. */
                    learnedByUse = new Set        ();
           book          ;
@@ -2499,9 +2504,19 @@ class Session {
   }
   setHabits({ corrects, capitalizes, learnsWords, readsPrevious, suggestsNext }        )       {
     if (suggestsNext !== this.habits.suggestsNext) this.lastUnpaired = this.lastId;
+    if (!learnsWords && this.habits.learnsWords) this.uses = [];
+    // Words that were written while words were not learned never count.
+    if (learnsWords && !this.habits.learnsWords) this.written.forEach(({ id }) => this.kept.add(id));
     this.habits = { corrects, capitalizes, learnsWords, readsPrevious, suggestsNext };
     this.ready = null;
     if (!suggestsNext) this.forgetPairs();
+  }
+  /** How often the user kept each word, the newest last. */
+  ownUses()            {
+    return this.uses;
+  }
+  knowUses(uses           )       {
+    this.uses = uses;
   }
   /** The pairs of words that the user wrote, the newest last. */
   ownPairs()            {
@@ -2547,7 +2562,7 @@ class Session {
   }
   /** Characters come from a table that learns no words. */
           isLearning()          {
-    return !this.hasCharacters && this.isCorrecting();
+    return this.habits.learnsWords && !this.hasCharacters && this.isCorrecting();
   }
   isUpper()          {
     return this.shift === 'on' || this.shift === 'lock' || (this.shift === 'auto' && this.startsSentence());
@@ -2671,11 +2686,22 @@ class Session {
   }
   /** Moves a finished word that stayed as typed into or out of the dictionary. */
   teach()                          {
+    const word = this.ownAtCursor();
+    return word === null ? null : this.toggle(word);
+  }
+  /** Moves a finished word that stayed as typed into the dictionary; one that is there stays. Without the words of the language every word would look new. */
+  addWritten()                          {
+    if (!this.knowsWords()) return null;
+    const word = this.ownAtCursor();
+    return word === null || this.isTaught(word.choice.typed) ? null : this.toggle(word);
+  }
+  /** The finished word before the cursor if it stayed as typed. */
+          ownAtCursor()                 {
     const word = this.mark === null ? this.wordAtCursor() : null;
     if (word === null || this.hasCharacters) return null;
     const { words, index, typed } = word.choice;
     const isOwn = words[index] === typed || (lower(words[index], this.language) === lower(typed, this.language) && this.isTaught(typed));
-    return isOwn ? this.toggle(word) : null;
+    return isOwn ? word : null;
   }
   /** The finished word that the bar shows and swipes up and down change, or null. */
   finished()                {
@@ -2699,8 +2725,8 @@ class Session {
     const taught = this.spellOwn(typed);
     if (taught !== null) {
       this.forget(taught);
-      // A word in the text that is not counted yet counts once more when it is accepted.
-      this.setUses(typed, this.kept.has(id) ? 0 : -1);
+      // This use of the word is not counted, so that it is learned only after two more.
+      this.kept.add(id);
       return { word: taught, isAdded: false };
     }
     if (!this.needsTeaching(typed, best) || !this.learn(typed, isAutoCapital)) return null;
@@ -2936,22 +2962,26 @@ class Session {
   }
   /** Counts the words that are finished; a word that a later swipe changes is counted again only if it was not kept yet. */
           countWritten()       {
-    for (const word of this.written) {
-      if (!word.isOpen) continue;
-      this.count(word.id, word.choice);
-      this.countPair(word);
-    }
+    this.countUses();
+    this.written.filter(({ isOpen }) => isOpen).forEach((word) => this.countPair(word));
     this.written = this.written.map((word) => (word.isOpen ? { ...word, isOpen: false } : word));
+  }
+  /** Counts the finished words that were kept; a later swipe can still take the last one back. */
+  countUses()       {
+    this.written.filter(({ isOpen }) => isOpen).forEach(({ id, choice }) => this.count(id, choice));
   }
   /** A word that is kept as typed often enough is learned. */
           count(id        , choice        )       {
     const word = chosenWord(choice);
-    if (!this.isLearning() || word !== choice.typed || this.kept.has(id)) return;
-    if (!this.needsTeaching(word, choice.best) || this.isAccentChoice(word, choice.best)) return;
+    if (!this.isLearning() || word !== choice.typed || this.kept.has(id) || !this.isCounted(word, choice.best)) return;
     this.kept.add(id);
     const uses = this.usesOf(word) + 1;
     this.setUses(word, uses);
-    if (uses >= USES_BEFORE_LEARNING && this.habits.learnsWords && this.learn(word, choice.isAutoCapital)) this.learnedByUse.add(this.learnedWords()[0]);
+    if (uses >= USES_BEFORE_LEARNING && this.learn(word, choice.isAutoCapital)) this.learnedByUse.add(this.learnedWords()[0]);
+  }
+  /** True for a word that its uses can teach; one with digits may be a secret. */
+          isCounted(word        , best        )          {
+    return !word.split('').some(isDigit) && this.needsTeaching(word, best) && !this.isAccentChoice(word, best);
   }
   /** Takes back one use, and the learning that needed it. */
           uncount(word        )       {
@@ -2975,11 +3005,10 @@ class Session {
     return LANGUAGES[this.language].extras !== '' && withoutAccents(word) === withoutAccents(best);
   }
           usesOf(word        )         {
-    const uses = this.uses.get(useKey(word));
-    return uses === undefined ? 0 : uses;
+    return timesOf(this.uses, hashOf(useKey(word)));
   }
           setUses(word        , uses        )       {
-    this.uses.set(useKey(word), uses);
+    this.uses = withTimes(this.uses, hashOf(useKey(word)), uses);
   }
   /** The words learned from the user, newest first. */
   learnedWords()           {
@@ -2987,7 +3016,7 @@ class Session {
   }
   forget(word        )       {
     this.learned.delete(word);
-    this.uses.delete(useKey(word));
+    this.setUses(word, 0);
     this.book.forget(word);
     this.ready = null;
     this.memory.learned([...this.learned]);
@@ -3466,6 +3495,7 @@ class Controller {
     this.draw = draw;
     session.setLanguage(this.settings.language);
     session.knowPairs(this.settings.ownPairs);
+    session.knowUses(this.settings.ownUses);
     this.shape = panelShape(settings, this.screen);
     this.layout = letterLayout(session.currentLanguage(), this.shape);
     const canRaise = (at       )          => this.showsLetters() && this.keyUnder(at).kind === 'letter';
@@ -3659,7 +3689,8 @@ class Controller {
   }
   /** Stores the statistics; the shell calls this when the keyboard closes. */
   save()       {
-    this.settings = { ...this.settings, days: recentDays(this.settings.days, this.host.now()), ownPairs: this.session.ownPairs() };
+    this.session.countUses();
+    this.settings = { ...this.settings, days: recentDays(this.settings.days, this.host.now()), ownPairs: this.session.ownPairs(), ownUses: this.keptUses(this.settings) };
     this.host.save(this.settings);
   }
   refresh()       {
@@ -3961,9 +3992,14 @@ class Controller {
           isWide()          {
     return this.screen.width >= WIDE;
   }
+  /** Nothing about words is stored while they are not learned. */
+          keptUses({ learnsWords }          )            {
+    return learnsWords ? this.session.ownUses() : [];
+  }
           changeSettings(settings          )       {
     const added = chosenLanguages(settings.letters).filter((language) => this.settings.letters[language] === undefined);
-    this.settings = { ...withChosenLanguage(settings), ownPairs: settings.suggestsNext ? this.session.ownPairs() : [] };
+    const ownPairs = settings.suggestsNext ? this.session.ownPairs() : [];
+    this.settings = { ...withChosenLanguage(settings), ownPairs, ownUses: this.keptUses(settings) };
     this.host.save(this.settings);
     this.rebuild();
     added.forEach((language) => this.askAgain(language));
@@ -4381,7 +4417,7 @@ class Controller {
         this.deleteWord();
         return;
       case 'up':
-        this.writeWord(() => this.session.cycle(-1));
+        this.swipeBackToWord();
         return;
       case 'down':
         if (this.session.hasUnconverted()) {
@@ -4422,8 +4458,16 @@ class Controller {
       this.refresh();
     }, CORRECTION_MILLISECONDS);
   }
+  /** Goes back one suggestion; on the own word, where none is left, it adds that word to the dictionary. */
+          swipeBackToWord()       {
+    const before = this.session.finished();
+    this.writeWord(() => this.session.cycle(-1));
+    if (before !== null && this.session.finished() === before) this.tellChange(this.session.addWritten());
+  }
           teachWord()       {
-    const change = this.session.teach();
+    this.tellChange(this.session.teach());
+  }
+          tellChange(change                         )       {
     if (change !== null) this.flash(filled(change.isAdded ? this.texts.notices.added : this.texts.notices.forgot, change.word), FLASH_MILLISECONDS);
   }
           useShortcut(shortcut                      )       {
@@ -4563,7 +4607,7 @@ const DE        = {
     holdTime: { title: 'Haltedauer', hint: 'Wie lange ein Finger liegt, bis es als Halten zählt. Mit „lang“ dauert es auch länger, bis Wischen nach links weitere Wörter löscht.', options: ['kurz', 'normal', 'lang'] },
     deleteSpeed: { title: 'Löschtempo', hint: 'Wie schnell Wörter verschwinden, solange ein Wischen nach links liegen bleibt. Normal und schnell werden schneller, langsam bleibt gleich.', options: ['langsam', 'normal', 'schnell'] },
     holdsShortcut: { title: 'Halten für Kürzel', hint: 'Einen Buchstaben halten schreibt sein Kürzel, wie Wischen nach unten.', options: [] },
-    corrects: { title: 'Autokorrektur', hint: 'Korrigiert ein Wort, wenn du es beendest. Wische nach oben für dein eigenes Wort und nach unten für den nächsten Vorschlag. Lösche bis zu einem Wort zurück, um seine Vorschläge wieder zu sehen. Tippe in der Leiste auf dein Wort, um es ins Wörterbuch aufzunehmen.', options: [] },
+    corrects: { title: 'Autokorrektur', hint: 'Korrigiert ein Wort, wenn du es beendest. Wische nach oben für dein eigenes Wort und nach unten für den nächsten Vorschlag. Lösche bis zu einem Wort zurück, um seine Vorschläge wieder zu sehen. Wische auf deinem Wort noch einmal nach oben oder tippe es in der Leiste an, um es ins Wörterbuch aufzunehmen.', options: [] },
     capitalizes: { title: 'Automatisch groß', hint: 'Am Satzanfang.', options: [] },
     learnsWords: { title: 'Wörter lernen', hint: 'Nimmt ein Wort ins Wörterbuch auf, wenn du es zweimal behalten hast.', options: [] },
     readsPrevious: { title: 'Wort davor beachten', hint: 'Verbessert genauer, weil das vorige Wort mitzählt.', options: [] },
@@ -4655,7 +4699,7 @@ const EN        = {
     holdTime: { title: 'Hold time', hint: 'How long a finger rests until it counts as held. Longer also waits longer before a swipe left deletes more words.', options: ['short', 'normal', 'long'] },
     deleteSpeed: { title: 'Delete speed', hint: 'How fast words go while a swipe left stays down. Normal and fast speed up; slow keeps one pace.', options: ['slow', 'normal', 'fast'] },
     holdsShortcut: { title: 'Hold for shortcut', hint: 'Holding a letter writes its shortcut, like a swipe down.', options: [] },
-    corrects: { title: 'Autocorrect', hint: 'Repairs a word when you finish it. Swipe up for your own word and down for the next suggestion. Delete back to a word to see its suggestions again. Tap your own word in the bar to add it to the dictionary.', options: [] },
+    corrects: { title: 'Autocorrect', hint: 'Repairs a word when you finish it. Swipe up for your own word and down for the next suggestion. Delete back to a word to see its suggestions again. Swipe up again on your own word, or tap it in the bar, to add it to the dictionary.', options: [] },
     capitalizes: { title: 'Automatic capitals', hint: 'At the start of a sentence.', options: [] },
     learnsWords: { title: 'Learn words', hint: 'Adds a word to your dictionary once you kept it twice.', options: [] },
     readsPrevious: { title: 'Use the word before', hint: 'Corrects better by looking at the previous word.', options: [] },
@@ -4747,7 +4791,7 @@ const ES        = {
     holdTime: { title: 'Tiempo de pulsación', hint: 'Cuánto se queda el dedo hasta que cuenta como mantener. Con «largo» también tarda más en borrar otras palabras al deslizar a la izquierda.', options: ['corto', 'normal', 'largo'] },
     deleteSpeed: { title: 'Velocidad de borrado', hint: 'Lo rápido que desaparecen las palabras mientras el dedo sigue puesto tras deslizar a la izquierda. Normal y rápida aceleran, lenta mantiene el ritmo.', options: ['lenta', 'normal', 'rápida'] },
     holdsShortcut: { title: 'Mantener para el atajo', hint: 'Mantener una letra escribe su atajo, igual que deslizar hacia abajo.', options: [] },
-    corrects: { title: 'Autocorrección', hint: 'Corrige una palabra al terminarla. Desliza hacia arriba para recuperar tu palabra y hacia abajo para la siguiente sugerencia. Borra hasta llegar a una palabra para volver a ver sus sugerencias. Toca tu palabra en la barra para añadirla al diccionario.', options: [] },
+    corrects: { title: 'Autocorrección', hint: 'Corrige una palabra al terminarla. Desliza hacia arriba para recuperar tu palabra y hacia abajo para la siguiente sugerencia. Borra hasta llegar a una palabra para volver a ver sus sugerencias. Desliza otra vez hacia arriba sobre tu palabra, o tócala en la barra, para añadirla al diccionario.', options: [] },
     capitalizes: { title: 'Mayúsculas automáticas', hint: 'Al principio de una frase.', options: [] },
     learnsWords: { title: 'Aprender palabras', hint: 'Añade una palabra al diccionario cuando la has mantenido dos veces.', options: [] },
     readsPrevious: { title: 'Usar la palabra anterior', hint: 'Corrige mejor al mirar la palabra anterior.', options: [] },
@@ -4839,7 +4883,7 @@ const FR        = {
     holdTime: { title: 'Durée de maintien', hint: 'Le temps à partir duquel un appui compte comme maintenu. « Longue » retarde aussi la suppression d’autres mots en glissant à gauche.', options: ['courte', 'normale', 'longue'] },
     deleteSpeed: { title: 'Vitesse d’effacement', hint: 'La vitesse à laquelle les mots s’effacent tant que le doigt reste posé après un glissement à gauche. Normale et rapide accélèrent, lente garde le même rythme.', options: ['lente', 'normale', 'rapide'] },
     holdsShortcut: { title: 'Maintenir pour le raccourci', hint: 'Maintenir une lettre écrit son raccourci, comme glisser vers le bas.', options: [] },
-    corrects: { title: 'Correction automatique', hint: 'Corrige un mot quand vous le terminez. Glissez vers le haut pour votre propre mot et vers le bas pour la suggestion suivante. Effacez jusqu’à un mot pour revoir ses suggestions. Touchez votre mot dans la barre pour l’ajouter au dictionnaire.', options: [] },
+    corrects: { title: 'Correction automatique', hint: 'Corrige un mot quand vous le terminez. Glissez vers le haut pour votre propre mot et vers le bas pour la suggestion suivante. Effacez jusqu’à un mot pour revoir ses suggestions. Glissez encore vers le haut sur votre mot, ou touchez-le dans la barre, pour l’ajouter au dictionnaire.', options: [] },
     capitalizes: { title: 'Majuscules automatiques', hint: 'Au début d’une phrase.', options: [] },
     learnsWords: { title: 'Apprendre des mots', hint: 'Ajoute un mot au dictionnaire quand vous l’avez gardé deux fois.', options: [] },
     readsPrevious: { title: 'Tenir compte du mot d’avant', hint: 'Corrige mieux en regardant le mot précédent.', options: [] },
@@ -4931,7 +4975,7 @@ const IT        = {
     holdTime: { title: 'Durata della pressione', hint: 'Quanto resta fermo il dito prima che conti come pressione. Con «lunga» aspetta di più anche prima di cancellare altre parole scorrendo a sinistra.', options: ['breve', 'normale', 'lunga'] },
     deleteSpeed: { title: 'Velocità di cancellazione', hint: 'Quanto in fretta spariscono le parole mentre il dito resta giù dopo uno scorrimento a sinistra. Normale e veloce accelerano, lenta tiene lo stesso passo.', options: ['lenta', 'normale', 'veloce'] },
     holdsShortcut: { title: 'Tieni premuto per la scorciatoia', hint: 'Tenere premuta una lettera scrive la sua scorciatoia, come scorrere in basso.', options: [] },
-    corrects: { title: 'Correzione automatica', hint: 'Corregge una parola quando la finisci. Scorri in alto per la tua parola e in basso per il suggerimento successivo. Cancella fino a una parola per rivedere i suoi suggerimenti. Tocca la tua parola nella barra per aggiungerla al dizionario.', options: [] },
+    corrects: { title: 'Correzione automatica', hint: 'Corregge una parola quando la finisci. Scorri in alto per la tua parola e in basso per il suggerimento successivo. Cancella fino a una parola per rivedere i suoi suggerimenti. Scorri di nuovo in alto sulla tua parola, o toccala nella barra, per aggiungerla al dizionario.', options: [] },
     capitalizes: { title: 'Maiuscole automatiche', hint: 'All’inizio di una frase.', options: [] },
     learnsWords: { title: 'Impara parole', hint: 'Aggiunge una parola al dizionario quando l’hai tenuta due volte.', options: [] },
     readsPrevious: { title: 'Usa la parola prima', hint: 'Corregge meglio guardando la parola precedente.', options: [] },
@@ -5023,7 +5067,7 @@ const NL        = {
     holdTime: { title: 'Vasthoudtijd', hint: 'Hoe lang een vinger rust voordat het als vasthouden telt. Met ‘lang’ duurt het ook langer voordat een veeg naar links meer woorden wist.', options: ['kort', 'normaal', 'lang'] },
     deleteSpeed: { title: 'Wissnelheid', hint: 'Hoe snel woorden verdwijnen zolang een veeg naar links blijft liggen. Normaal en snel versnellen, langzaam houdt één tempo.', options: ['langzaam', 'normaal', 'snel'] },
     holdsShortcut: { title: 'Vasthouden voor sneltekst', hint: 'Een letter vasthouden schrijft de sneltekst, net als omlaag vegen.', options: [] },
-    corrects: { title: 'Autocorrectie', hint: 'Verbetert een woord als je het afmaakt. Veeg omhoog voor je eigen woord en omlaag voor de volgende suggestie. Wis terug tot een woord om de suggesties ervan weer te zien. Tik in de balk op je eigen woord om het aan het woordenboek toe te voegen.', options: [] },
+    corrects: { title: 'Autocorrectie', hint: 'Verbetert een woord als je het afmaakt. Veeg omhoog voor je eigen woord en omlaag voor de volgende suggestie. Wis terug tot een woord om de suggesties ervan weer te zien. Veeg nog eens omhoog op je eigen woord, of tik het in de balk aan, om het aan het woordenboek toe te voegen.', options: [] },
     capitalizes: { title: 'Automatische hoofdletters', hint: 'Aan het begin van een zin.', options: [] },
     learnsWords: { title: 'Woorden leren', hint: 'Voegt een woord toe aan je woordenboek als je het twee keer hebt behouden.', options: [] },
     readsPrevious: { title: 'Vorig woord gebruiken', hint: 'Verbetert beter door naar het vorige woord te kijken.', options: [] },
@@ -5115,7 +5159,7 @@ const PT        = {
     holdTime: { title: 'Tempo de toque longo', hint: 'Quanto o dedo fica parado até contar como toque longo. Com “longo”, também demora mais para apagar outras palavras ao deslizar para a esquerda.', options: ['curto', 'normal', 'longo'] },
     deleteSpeed: { title: 'Velocidade ao apagar', hint: 'A rapidez com que as palavras somem enquanto o dedo fica parado depois de deslizar para a esquerda. Normal e rápida aceleram, lenta mantém o ritmo.', options: ['lenta', 'normal', 'rápida'] },
     holdsShortcut: { title: 'Segurar para o atalho', hint: 'Segurar uma letra escreve o atalho dela, como deslizar para baixo.', options: [] },
-    corrects: { title: 'Correção automática', hint: 'Corrige uma palavra quando você a termina. Deslize para cima para voltar à sua palavra e para baixo para a próxima sugestão. Apague até chegar a uma palavra para ver as sugestões dela de novo. Toque na sua palavra na barra para adicioná-la ao dicionário.', options: [] },
+    corrects: { title: 'Correção automática', hint: 'Corrige uma palavra quando você a termina. Deslize para cima para voltar à sua palavra e para baixo para a próxima sugestão. Apague até chegar a uma palavra para ver as sugestões dela de novo. Deslize de novo para cima na sua palavra, ou toque nela na barra, para adicioná-la ao dicionário.', options: [] },
     capitalizes: { title: 'Maiúsculas automáticas', hint: 'No começo de uma frase.', options: [] },
     learnsWords: { title: 'Aprender palavras', hint: 'Adiciona uma palavra ao dicionário quando você a manteve duas vezes.', options: [] },
     readsPrevious: { title: 'Usar a palavra anterior', hint: 'Corrige melhor ao olhar a palavra anterior.', options: [] },

@@ -12,7 +12,7 @@ export const NL: GuideTexts = {
   steps: {
     correct: { title: 'Typ slordig, veeg naar rechts', body: 'Tik in de buurt van de letters. Een veeg naar rechts schrijft het woord dat je bedoelde, met een spatie.' },
     others: { title: 'Ander woord? Veeg omlaag', body: 'Elke veeg omlaag zet de volgende suggestie neer.' },
-    back: { title: 'Houd je eigen woord', body: 'Veeg na een correctie omhoog om je woord terug te krijgen. Tik het boven de toetsen aan om het aan je woordenboek toe te voegen.' },
+    back: { title: 'Houd je eigen woord', body: 'Veeg na een correctie omhoog om je woord terug te krijgen. Veeg nog eens omhoog, of tik het boven de toetsen aan, om het aan je woordenboek toe te voegen.' },
     delete: { title: 'Veeg naar links om te wissen', body: 'Een korte veeg wist één woord. Laat je vinger liggen om meer te wissen.' },
     emoji: { title: 'Emoji zitten op de wistoets', body: 'Veeg op de wistoets naar links om ze te openen. Omhoog begint daar een nieuwe regel.' },
     settings: { title: 'Houd 123 vast voor de instellingen', body: 'Daar vind je talen, thema’s, toetsgrootte, geluid en je statistieken.' },
@@ -60,7 +60,7 @@ export const NL: GuideTexts = {
       lines: [
         { sign: '→', title: 'Verbeteren met een spatie', body: 'Nog eens naar rechts zet een punt. De spatiebalk doet hetzelfde.' },
         { sign: '←', title: 'Woord wissen', body: 'Blijf liggen voor meer woorden. Schuif terug om ze te herstellen.' },
-        { sign: '↑', title: 'Vorige suggestie', body: 'Na een correctie is dit je eigen woord. Tik het boven de toetsen aan om het toe te voegen aan het woordenboek, en nog eens om het te vergeten. Veeg omhoog en houd vast om de letter te herhalen.' },
+        { sign: '↑', title: 'Vorige suggestie', body: 'Na een correctie is dit je eigen woord. Veeg nog eens omhoog, of tik het boven de toetsen aan, om het toe te voegen aan het woordenboek. Tik het opnieuw aan om het te vergeten. Veeg omhoog en houd vast om de letter te herhalen.' },
         { sign: '↓', title: 'Volgende suggestie', body: 'Sommige letters doen meer: X knipt, C kopieert, V plakt, Z maakt ongedaan, en A selecteert alles op HarmonyOS. L en H schrijven emoji.' },
         { sign: '⟷', title: 'Cursor verplaatsen', body: 'Houd een letter vast en schuif opzij.' },
         { sign: 'é', title: 'Accenten', body: 'Houd een letter vast en laat los: é, ï, ó en ü.' },

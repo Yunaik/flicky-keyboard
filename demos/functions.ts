@@ -176,7 +176,7 @@ export const DEMOS: Demo[] = [
     steps: [...word('good'), ...word('morning'), swipe('g', 'left'), text('Good '), swipe('z', 'down'), text('Good morning ')],
   },
   {
-    id: 'learn', group: TYPING, title: 'Add a word to the dictionary', how: 'Tap your own word in the top bar, or keep it twice',
+    id: 'learn', group: TYPING, title: 'Add a word to the dictionary', how: 'Swipe up on your own word, tap it in the top bar, or keep it twice',
     steps: [
       type('zorgblat'), swipe('g', 'up'), { do: 'bar', nth: 0 }, expect({ notice: 'Added to dictionary: zorgblat' }), text('Zorgblat '), ...word('zorgblst'),
       text('Zorgblat zorgblat '),

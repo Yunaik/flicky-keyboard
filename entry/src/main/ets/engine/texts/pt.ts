@@ -31,7 +31,7 @@ export const PT: Texts = {
     holdTime: { title: 'Tempo de toque longo', hint: 'Quanto o dedo fica parado até contar como toque longo. Com “longo”, também demora mais para apagar outras palavras ao deslizar para a esquerda.', options: ['curto', 'normal', 'longo'] },
     deleteSpeed: { title: 'Velocidade ao apagar', hint: 'A rapidez com que as palavras somem enquanto o dedo fica parado depois de deslizar para a esquerda. Normal e rápida aceleram, lenta mantém o ritmo.', options: ['lenta', 'normal', 'rápida'] },
     holdsShortcut: { title: 'Segurar para o atalho', hint: 'Segurar uma letra escreve o atalho dela, como deslizar para baixo.', options: [] },
-    corrects: { title: 'Correção automática', hint: 'Corrige uma palavra quando você a termina. Deslize para cima para voltar à sua palavra e para baixo para a próxima sugestão. Apague até chegar a uma palavra para ver as sugestões dela de novo. Toque na sua palavra na barra para adicioná-la ao dicionário.', options: [] },
+    corrects: { title: 'Correção automática', hint: 'Corrige uma palavra quando você a termina. Deslize para cima para voltar à sua palavra e para baixo para a próxima sugestão. Apague até chegar a uma palavra para ver as sugestões dela de novo. Deslize de novo para cima na sua palavra, ou toque nela na barra, para adicioná-la ao dicionário.', options: [] },
     capitalizes: { title: 'Maiúsculas automáticas', hint: 'No começo de uma frase.', options: [] },
     learnsWords: { title: 'Aprender palavras', hint: 'Adiciona uma palavra ao dicionário quando você a manteve duas vezes.', options: [] },
     readsPrevious: { title: 'Usar a palavra anterior', hint: 'Corrige melhor ao olhar a palavra anterior.', options: [] },

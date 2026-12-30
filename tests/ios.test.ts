@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import type { View } from '../entry/src/main/ets/engine/controller';
 import { isBundled } from '../entry/src/main/ets/engine/downloads';
+import { hashOf } from '../entry/src/main/ets/engine/ownPairs';
 import { defaultSettings } from '../entry/src/main/ets/engine/settings';
 import type { Keyboard, Phone } from '../bridge/bridge';
 import { wholeContext } from '../bridge/bridge';
@@ -98,6 +99,110 @@ class FakePhone {
 
 test('the script for iOS is built from the current code', () => {
   assert.equal(readFileSync(SCRIPT, 'utf8'), bundle(BRIDGE, 'flicky'), 'run npm run ios');
+});
+
+/** Keeps a word in a keyboard that starts with what an earlier one stored, and closes it. */
+function keepOnce(word: string, { settings = '', learned = '' }: Record<string, string>): Record<string, string> {
+  const phone = new FakePhone(settings, learned);
+  phone.type(word);
+  phone.touch('g', 0, -45);
+  phone.keyboard.stop();
+  return { settings, learned, ...phone.kept };
+}
+
+test('a word that is kept once in each of two starts of the keyboard is learned', () => {
+  const first = keepOnce('zorgblat', {});
+  assert.equal(first.learned, '');
+  assert.equal(first.settings.toLowerCase().includes('zorgblat'), false);
+  assert.equal(keepOnce('zorgblat', first).learned, '["zorgblat"]');
+  assert.equal(keepOnce('flimsoid', first).learned, '');
+});
+
+test('stopping twice counts a word once', () => {
+  const phone = new FakePhone();
+  phone.type('zorgblat');
+  phone.touch('g', 0, -45);
+  phone.keyboard.stop();
+  phone.keyboard.stop();
+  assert.equal(phone.kept.learned, undefined);
+});
+
+test('settings without counts of kept words still work', () => {
+  const old = keepOnce('zorgblat', { settings: '{"letters":{"en":"qwerty"},"language":"en"}' });
+  assert.equal(keepOnce('zorgblat', old).learned, '["zorgblat"]');
+});
+
+test('turning off Learn words deletes the counts of kept words', () => {
+  const first = keepOnce('zorgblat', {});
+  assert.equal(JSON.parse(first.settings).ownUses.length, 1);
+  const phone = new FakePhone(first.settings);
+  phone.keyboard.choose('learnsWords', 0);
+  assert.deepEqual([JSON.parse(phone.kept.settings).learnsWords, JSON.parse(phone.kept.settings).ownUses], [false, []]);
+  phone.keyboard.choose('learnsWords', 1);
+  assert.deepEqual([JSON.parse(phone.kept.settings).learnsWords, JSON.parse(phone.kept.settings).ownUses], [true, []]);
+  phone.keyboard.choose('learnsWords', 0);
+  phone.type('zorgblat');
+  phone.touch('g', 0, -45);
+  phone.keyboard.stop();
+  assert.deepEqual(JSON.parse(phone.kept.settings).ownUses, []);
+});
+
+test('words that are kept while Learn words is off leave no count when it is turned on', () => {
+  const phone = new FakePhone('{"learnsWords":false}');
+  for (let i = 0; i < 2; i++) {
+    phone.type('zorgblat');
+    phone.touch('g', 0, -45);
+  }
+  phone.type('a');
+  phone.keyboard.choose('learnsWords', 1);
+  assert.deepEqual([JSON.parse(phone.kept.settings).learnsWords, JSON.parse(phone.kept.settings).ownUses], [true, []]);
+});
+
+test('the word before Learn words is turned on leaves no count, and the next one does', () => {
+  const phone = new FakePhone('{"learnsWords":false}');
+  phone.type('zorgblat');
+  phone.touch('g', 0, -45);
+  phone.keyboard.choose('learnsWords', 1);
+  phone.keyboard.stop();
+  assert.deepEqual(JSON.parse(phone.kept.settings).ownUses, []);
+  phone.keyboard.choose('done', 0);
+  phone.type('flimsoid');
+  phone.touch('g', 0, -45);
+  phone.keyboard.stop();
+  assert.deepEqual(JSON.parse(phone.kept.settings).ownUses, [[hashOf('flimsoid'), 1]]);
+});
+
+test('a kept word counts also when another setting changes before the next word', () => {
+  const phone = new FakePhone();
+  phone.type('zorgblat');
+  phone.touch('g', 0, -45);
+  phone.keyboard.choose('popUps', 0);
+  phone.keyboard.stop();
+  assert.deepEqual(JSON.parse(phone.kept.settings).ownUses, [[hashOf('zorgblat'), 1]]);
+});
+
+for (const end of [[], ['a', 'back'], ['back']]) test(`a word that is forgotten with a tap and then ${JSON.stringify(end)} is learned when it is kept twice more`, () => {
+  const phone = new FakePhone();
+  phone.type('zorgblat');
+  for (let i = 0; i < 2; i++) phone.touch('g', 0, -45);
+  assert.equal(phone.kept.learned, '["zorgblat"]');
+  if (end.length === 2) end.forEach((key) => phone.touch(key));
+  phone.runTimers();
+  phone.keyboard.tapBar(phone.view.options.index);
+  if (end.length === 1) phone.touch('g', -60);
+  phone.keyboard.stop();
+  assert.deepEqual([phone.kept.learned, JSON.parse(phone.kept.settings).ownUses], ['[]', []]);
+  assert.equal(keepOnce('zorgblat', keepOnce('zorgblat', phone.kept)).learned, '["zorgblat"]');
+});
+
+test('swipes up add nothing while the keyboard has no words to know a word by', () => {
+  const german = '{"letters":{"de":"qwertz"},"language":"de"}';
+  for (const [has, learned] of [[isBundled, undefined], [() => true, '["hxllq"]']] as const) {
+    const phone = new FakePhone(german, '', 'de', has);
+    phone.type('hxllq');
+    for (let i = 0; i < 2; i++) phone.touch('g', 0, -45);
+    assert.equal(phone.kept.learned, learned);
+  }
 });
 
 test('undo takes back the last 50 edits', () => {
