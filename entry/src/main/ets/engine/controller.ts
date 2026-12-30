@@ -14,7 +14,7 @@ import { kept } from './kept';
 import { canCount, hasPhrase, isPhrase, stopsOf, withPhrase } from './phrases';
 import { hashOf, hasMost, timesOf, withMost, withPair } from './ownPairs';
 import type { Key, KeyKind, Layout, Point } from './layout';
-import { aimedKey, centerOf, gridLayout, keyAt, letterLayout, symbolLayout } from './layout';
+import { aimedKey, centerOf, gridLayout, keyAt, letterLayout, moreSymbolLayout, symbolLayout } from './layout';
 import type { Page } from './page';
 import {
   ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_PHRASES, PIN_TEXT, phraseOf, phrasesPage, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, SEARCH_EMOJI, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
@@ -69,7 +69,7 @@ export type Click = 'letter' | 'delete' | 'other';
 /** The keys on which a swipe to the left goes on deleting. */
 const SWEPT: Key['kind'][] = ['letter', 'space', 'extra'];
 
-export type Layer = 'letters' | 'symbols' | 'emoji' | 'settings' | 'themes' | 'clips' | 'words' | 'phrases' | 'statistics' | 'languages' | 'characters' | 'start';
+export type Layer = 'letters' | 'symbols' | 'moreSymbols' | 'emoji' | 'settings' | 'themes' | 'clips' | 'words' | 'phrases' | 'statistics' | 'languages' | 'characters' | 'start';
 
 /** What the emoji panel shows besides the groups of emoji. */
 export interface EmojiPanel {
@@ -157,8 +157,10 @@ const MARKS = ['.', ',', '?', '!', ':', ';', '-', '…'];
 const POP_UP_HEIGHT = 44;
 const POP_UP_WIDTH = 44;
 const MOST_BAR_SHORTCUTS = 6;
-/** The layers that write into the text field. */
-const TYPING_LAYERS: Layer[] = ['letters', 'symbols'];
+/** The layers that write into the text field, in the order of swipes to the right on shift. */
+const TYPING_LAYERS: Layer[] = ['letters', 'symbols', 'moreSymbols'];
+/** The keys that change what the other keys write. */
+const TURNS_KEYS: KeyKind[] = ['layer', 'page'];
 const NEEDS_KEY: Gesture['type'][] = ['press', 'tap', 'swipe', 'hold'];
 const ENDS_PRESS: Gesture['type'][] = ['swipe', 'twoFingers', 'release'];
 /** The gestures that mean the key aimed at; the others mean the key under the finger. */
@@ -276,6 +278,7 @@ export class Controller {
   private readonly layouts: Record<Layer, () => Layout> = {
     letters: () => letterLayout(this.session.currentLanguage(), this.shape),
     symbols: () => symbolLayout(this.session.currentLanguage(), this.shape),
+    moreSymbols: () => moreSymbolLayout(this.shape),
     emoji: () => EMPTY,
     settings: () => this.keysUnderPage(),
     themes: () => this.themeBoxes(),
@@ -303,6 +306,7 @@ export class Controller {
     letter: (key, at) => this.tapLetter(key, at),
     back: () => this.host.edit(this.session.backspace()),
     shift: () => this.session.tapShift(),
+    page: () => this.turnSymbols(),
     space: () => this.writeWord(() => this.session.swipeRight()),
     layer: () => this.show(this.showsLetters() ? 'symbols' : 'letters'),
     action: () => this.actions[this.settings.action](),
@@ -342,11 +346,13 @@ export class Controller {
     extra: (key, direction) => this.swipeKeys(key, direction),
     back: (_key, direction) => this.swipeBack(direction),
     shift: (_key, direction) => this.swipeShift(direction),
+    page: (_key, direction) => this.swipeShift(direction),
     layer: (_key, direction) => this.swipeLayer(direction),
     action: (_key, direction) => { if (direction === 'up') this.show('clips'); },
   };
   private readonly holds: Partial<Record<KeyKind, () => void>> = {
     shift: () => this.toggleCorrection(),
+    page: () => this.toggleCorrection(),
     back: () => { this.isPeeking = this.showsLetters(); },
     space: () => { this.notice = this.texts.notices.talk; },
     layer: () => this.show('settings'),
@@ -1087,7 +1093,7 @@ export class Controller {
   private chooseKeyByTap(key: Key, at: Point, text: string): void {
     if (key.kind === 'letter' && this.showsLetters()) this.assign(key.label, text);
     if (key.kind === 'back') this.assigning = null;
-    if (key.kind === 'layer' || (key.kind === 'action' && KEEPS_TEXT.includes(this.settings.action))) this.taps[key.kind](key, at);
+    if (TURNS_KEYS.includes(key.kind) || (key.kind === 'action' && KEEPS_TEXT.includes(this.settings.action))) this.taps[key.kind](key, at);
   }
 
   /** Letters go into the bar and not into the text: a word for the dictionary or what to look for. */
@@ -1118,7 +1124,7 @@ export class Controller {
   }
 
   private spellSwipe(key: Key, direction: Direction): void {
-    if (key.kind === 'shift') this.swipe(key, direction);
+    if (key.kind === 'shift' || key.kind === 'page') this.swipe(key, direction);
     else if (key.kind === 'letter' || key.kind === 'space') this.endSpelling(direction !== 'left');
   }
 
@@ -1144,11 +1150,11 @@ export class Controller {
       case 'back':
         this.spellBack(word);
         return;
-      case 'layer':
-        this.show(this.showsLetters() ? 'symbols' : 'letters');
-        return;
       case 'space':
         this.endSpelling(true);
+        return;
+      default:
+        if (TURNS_KEYS.includes(key.kind)) this.taps[key.kind](key, centerOf(key));
     }
   }
 
@@ -1362,7 +1368,7 @@ export class Controller {
   }
 
   private tapLetter(key: Key, at: Point): void {
-    if (this.layer === 'symbols') {
+    if (!this.showsLetters()) {
       this.host.edit(this.session.typeSymbol(key.label));
       return;
     }
@@ -1519,7 +1525,19 @@ export class Controller {
 
   private swipeLayer(direction: Direction): void {
     if (direction === 'up') this.show('clips');
-    if (direction === 'right') this.show(this.layer === 'symbols' ? 'letters' : 'symbols');
+    if (!this.settings.bottomRow && (direction === 'left' || direction === 'right')) this.turnLayer(direction);
+    else if (direction === 'right') this.show(this.showsLetters() ? 'symbols' : 'letters');
+  }
+
+  /** Goes through the letters and both pages of symbols. */
+  private turnLayer(direction: 'left' | 'right'): void {
+    const at = this.showsLetters() ? 0 : TYPING_LAYERS.indexOf(this.layer);
+    const step = direction === 'right' ? 1 : TYPING_LAYERS.length - 1;
+    this.show(TYPING_LAYERS[(at + step) % TYPING_LAYERS.length]);
+  }
+
+  private turnSymbols(): void {
+    this.show(this.layer === 'symbols' ? 'moreSymbols' : 'symbols');
   }
 
   private swipeBack(direction: Direction): void {
@@ -1547,7 +1565,7 @@ export class Controller {
         this.host.switchKeyboard();
         return;
       default:
-        this.show(this.layer === 'symbols' ? 'letters' : 'symbols');
+        this.turnLayer(direction);
     }
   }
 

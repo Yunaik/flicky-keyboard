@@ -69,7 +69,7 @@ export const IT: GuideTexts = {
     {
       title: 'Sugli altri tasti',
       lines: [
-        { sign: '⇧', title: 'Maiusc', body: 'Destra: simboli. Alto: lingua successiva. Basso: tastiera successiva. Tieni premuto: correzione sì o no.' },
+        { sign: '⇧', title: 'Maiusc', body: 'Destra: simboli, ancora per altri. Alto: lingua successiva. Basso: tastiera successiva. Tieni premuto: correzione sì o no.' },
         { sign: '⌫', title: 'Cancella', body: 'Sinistra: emoji. Alto: a capo. Basso: nascondi la tastiera. Tieni premuto: vedi le scorciatoie.' },
         { sign: '123', title: 'Numeri', body: 'Tieni premuto: impostazioni. Alto: testi incollati.' },
       ],

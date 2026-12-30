@@ -69,7 +69,7 @@ export const PT: GuideTexts = {
     {
       title: 'Nas outras teclas',
       lines: [
-        { sign: '⇧', title: 'Shift', body: 'Direita: símbolos. Cima: próximo idioma. Baixo: próximo teclado. Segurar: correção sim ou não.' },
+        { sign: '⇧', title: 'Shift', body: 'Direita: símbolos, de novo para mais. Cima: próximo idioma. Baixo: próximo teclado. Segurar: correção sim ou não.' },
         { sign: '⌫', title: 'Apagar', body: 'Esquerda: emojis. Cima: nova linha. Baixo: ocultar o teclado. Segurar: ver seus atalhos.' },
         { sign: '123', title: 'Números', body: 'Segurar: ajustes. Cima: textos colados.' },
       ],

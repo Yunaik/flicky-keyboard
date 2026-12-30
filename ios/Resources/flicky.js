@@ -770,7 +770,7 @@ const ACTION_LABELS                                               = {
   agent: () => 'agent', enter: () => '↵', emoji: () => '☺\uFE0E', symbols: (scene) => (scene.hasLetters ? '123' : 'ABC'), undo: () => '↶',
   language: (scene) => scene.language.toUpperCase(), clipboard: ({ texts }) => texts.keys.paste, dictionary: () => 'Aa', settings: () => '⚙\uFE0E', hide: () => '⌄',
 };
-const SPECIAL            = ['shift', 'back', 'layer'];
+const SPECIAL            = ['shift', 'page', 'back', 'layer'];
 const BOXES            = ['theme', 'group', 'setting'];
 const PANEL_KINDS            = [...BOXES, 'clip', 'paste', 'character'];
 /** How much of the letter colour fills a box in themes without key shapes. */
@@ -1097,9 +1097,11 @@ const LETTERS                              = {
   korean: [['ㅂㅈㄷㄱㅅ', 'ㅛㅕㅑㅐㅔ'], ['ㅁㄴㅇㄹㅎ', 'ㅗㅓㅏㅣ'], ['ㅋㅌㅊㅍ', 'ㅠㅜㅡ']],
 };
 const SYMBOLS         = [['12345', '67890'], ['-/:;(', ')€&@"'], ['.,?!', "'+#"]];
+const MORE_SYMBOLS         = [['[]{}%', '^*=<>'], ['_\\|~`', '$£¥§°'], ['•…–—', '×÷±']];
 /** The least width of shift and backspace beside the last row of one block. */
 const LEAST_SIDE = 1.25;
 const LETTERS_LABEL = 'ABC';
+const DIGITS_LABEL = '123';
 const DIGITS = '1234567890';
 function widest(rows          )         {
   return Math.max(...rows.map((row) => row.length));
@@ -1122,19 +1124,21 @@ function withTopRow(layout        , { kind, labels }        , parts             
   });
   return { ...layout, rows: layout.rows + 1, keys: [...top, ...layout.keys.map((key) => ({ ...key, y: key.y + 1 }))] };
 }
-/** Symbols need no shift; without a bottom row its place leads back to the letters. */
-function leftCorner({ bottomRow }       , layerLabel        )                                   {
-  return layerLabel === LETTERS_LABEL && !bottomRow ? { kind: 'layer', label: layerLabel } : { kind: 'shift', label: 'shift' };
+/** The keys that change what the others write: beside the last letters and beside the space bar. */
+const SHIFT                     = { kind: 'shift', label: 'shift' };
+/** Without a bottom row the corner leads back to the letters. */
+function symbolSwitches({ bottomRow }       , corner                    )           {
+  return { corner: bottomRow ? corner : { kind: 'layer', label: LETTERS_LABEL }, layer: LETTERS_LABEL };
 }
-function oneBlock(halves        , shape       , layerLabel        , top        )         {
+function oneBlock(halves        , shape       , switches          , top        )         {
   const rows = halves.map(joined);
   const last = rows.length - 1;
   const columns = Math.max(widest(rows), rows[last].length + 2 * LEAST_SIDE);
   const side = (columns - rows[last].length) / 2;
   const keys = rows.flatMap((row, y) => lettersIn(row, (columns - row.length) / 2, y));
-  keys.push({ ...leftCorner(shape, layerLabel), x: 0, y: last, w: side });
+  keys.push({ ...switches.corner, x: 0, y: last, w: side });
   keys.push({ kind: 'back', label: 'back', x: columns - side, y: last, w: side });
-  if (shape.bottomRow) keys.push(...bottomKeys(columns, last + 1, layerLabel, shape.periodKey));
+  if (shape.bottomRow) keys.push(...bottomKeys(columns, last + 1, switches.layer, shape.periodKey));
   const layout = { columns, rows: rows.length + (shape.bottomRow ? 1 : 0), keys };
   return withTopRow(layout, top, [{ x: 0, width: columns }]);
 }
@@ -1150,7 +1154,7 @@ function bottomKeys(columns        , y        , layerLabel        , hasPeriod   
     { kind: 'action', label: 'action', x: columns - 2, y, w: 2 },
   ];
 }
-function twoHalves(halves        , shape       , layerLabel        , top        )         {
+function twoHalves(halves        , shape       , switches          , top        )         {
   const last = halves.length - 1;
   const [lastLeft, lastRight] = halves[last];
   const leftWidth = Math.max(widest(halves.map(([left]) => left)), lastLeft.length + 1);
@@ -1162,9 +1166,9 @@ function twoHalves(halves        , shape       , layerLabel        , top        
     ...lettersIn(left, leftWidth - left.length, y), ...lettersIn(right, rightX, y),
   ]);
   const backX = rightX + lastRight.length;
-  keys.push({ ...leftCorner(shape, layerLabel), x: 0, y: last, w: leftWidth - lastLeft.length });
+  keys.push({ ...switches.corner, x: 0, y: last, w: leftWidth - lastLeft.length });
   keys.push({ kind: 'back', label: 'back', x: backX, y: last, w: columns - backX });
-  if (shape.bottomRow) keys.push(...splitBottomKeys(columns, last + 1, leftWidth, rightWidth, layerLabel, shape.periodKey));
+  if (shape.bottomRow) keys.push(...splitBottomKeys(columns, last + 1, leftWidth, rightWidth, switches.layer, shape.periodKey));
   const layout = { columns, rows: halves.length + (shape.bottomRow ? 1 : 0), keys };
   return withTopRow(layout, top, [{ x: 0, width: leftWidth }, { x: rightX, width: rightWidth }]);
 }
@@ -1178,8 +1182,8 @@ function splitBottomKeys(
     { kind: 'action', label: 'action', x: columns - 2, y, w: 2 },
   ];
 }
-function board(halves        , shape       , layerLabel        , top        )         {
-  return shape.columns > 0 ? twoHalves(halves, shape, layerLabel, top) : oneBlock(halves, shape, layerLabel, top);
+function board(halves        , shape       , switches          , top        )         {
+  return shape.columns > 0 ? twoHalves(halves, shape, switches, top) : oneBlock(halves, shape, switches, top);
 }
 /** The letter orders that fit a language; other scripts have one each. */
 function arrangementsOf(language          )                {
@@ -1189,10 +1193,16 @@ function arrangementsOf(language          )                {
 function letterLayout(language          , shape       )         {
   const chosen = shape.letters[language];
   const arrangement = chosen === undefined ? LANGUAGES[language].letters : chosen;
-  return board(LETTERS[arrangement], shape, '123', { kind: 'digit', labels: shape.numberRow ? DIGITS : '' });
+  return board(LETTERS[arrangement], shape, { corner: SHIFT, layer: DIGITS_LABEL }, { kind: 'digit', labels: shape.numberRow ? DIGITS : '' });
 }
+/** Accents with capitals need shift, so that only a swipe on it leads to the second page there. */
 function symbolLayout(language          , shape       )         {
-  return board(SYMBOLS, shape, LETTERS_LABEL, { kind: 'extra', labels: LANGUAGES[language].extras });
+  const { extras } = LANGUAGES[language];
+  const corner                     = extras !== extras.toUpperCase() ? SHIFT : { kind: 'page', label: '#+=' };
+  return board(SYMBOLS, shape, symbolSwitches(shape, corner), { kind: 'extra', labels: extras });
+}
+function moreSymbolLayout(shape       )         {
+  return board(MORE_SYMBOLS, shape, symbolSwitches(shape, { kind: 'page', label: DIGITS_LABEL }), { kind: 'extra', labels: '' });
 }
 /** Equal boxes in rows, for themes, clips and characters. */
 function gridLayout(columns        , boxes                                    )         {
@@ -1261,7 +1271,7 @@ function letterKeyAt(layout        , point       , next                     )   
   }
   return winner;
 }
-return { ARRANGEMENTS, arrangementsOf, letterLayout, symbolLayout, gridLayout, centerOf, keyAt, aimedKey, letterKeyAt };
+return { ARRANGEMENTS, arrangementsOf, letterLayout, symbolLayout, moreSymbolLayout, gridLayout, centerOf, keyAt, aimedKey, letterKeyAt };
 })();
 const part16 = (() => {
 /** Written by scripts/build-emoji.ts from Unicode's emoji-test.txt. */
@@ -2191,7 +2201,7 @@ const WHOLE_BOARD        = {
   columns: 0, bottomRow: false, numberRow: false, periodKey: false, letters: USUAL_LETTERS,
 };
 const PUNCTUATION = ['.', ',', '?', '!', ':', ';'];
-const CLOSING = '.,?!:;)';
+const CLOSING = '.,?!:;)]}';
 /** Chinese marks for the ones on the keys. */
 const WIDE_MARKS                                  = {
   ',': '，', '.': '。', '?': '？', '!': '！', ':': '：', ';': '；', '(': '（', ')': '）',
@@ -3235,7 +3245,7 @@ const { chosenLanguages, LANGUAGES } = part1;
 const { kept } = part12;
 const { canCount, hasPhrase, isPhrase, stopsOf, withPhrase } = part13;
 const { hashOf, hasMost, timesOf, withMost, withPair } = part14;
-const { aimedKey, centerOf, gridLayout, keyAt, letterLayout, symbolLayout } = part15;
+const { aimedKey, centerOf, gridLayout, keyAt, letterLayout, moreSymbolLayout, symbolLayout } = part15;
 const {
   ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_PHRASES, PIN_TEXT, phraseOf, phrasesPage, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, SEARCH_EMOJI, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
 } = part18;
@@ -3283,8 +3293,10 @@ const MARKS = ['.', ',', '?', '!', ':', ';', '-', '…'];
 const POP_UP_HEIGHT = 44;
 const POP_UP_WIDTH = 44;
 const MOST_BAR_SHORTCUTS = 6;
-/** The layers that write into the text field. */
-const TYPING_LAYERS          = ['letters', 'symbols'];
+/** The layers that write into the text field, in the order of swipes to the right on shift. */
+const TYPING_LAYERS          = ['letters', 'symbols', 'moreSymbols'];
+/** The keys that change what the other keys write. */
+const TURNS_KEYS            = ['layer', 'page'];
 const NEEDS_KEY                    = ['press', 'tap', 'swipe', 'hold'];
 const ENDS_PRESS                    = ['swipe', 'twoFingers', 'release'];
 /** The gestures that mean the key aimed at; the others mean the key under the finger. */
@@ -3393,6 +3405,7 @@ class Controller {
                    layouts                              = {
     letters: () => letterLayout(this.session.currentLanguage(), this.shape),
     symbols: () => symbolLayout(this.session.currentLanguage(), this.shape),
+    moreSymbols: () => moreSymbolLayout(this.shape),
     emoji: () => EMPTY,
     settings: () => this.keysUnderPage(),
     themes: () => this.themeBoxes(),
@@ -3420,6 +3433,7 @@ class Controller {
     letter: (key, at) => this.tapLetter(key, at),
     back: () => this.host.edit(this.session.backspace()),
     shift: () => this.session.tapShift(),
+    page: () => this.turnSymbols(),
     space: () => this.writeWord(() => this.session.swipeRight()),
     layer: () => this.show(this.showsLetters() ? 'symbols' : 'letters'),
     action: () => this.actions[this.settings.action](),
@@ -3459,11 +3473,13 @@ class Controller {
     extra: (key, direction) => this.swipeKeys(key, direction),
     back: (_key, direction) => this.swipeBack(direction),
     shift: (_key, direction) => this.swipeShift(direction),
+    page: (_key, direction) => this.swipeShift(direction),
     layer: (_key, direction) => this.swipeLayer(direction),
     action: (_key, direction) => { if (direction === 'up') this.show('clips'); },
   };
                    holds                                       = {
     shift: () => this.toggleCorrection(),
+    page: () => this.toggleCorrection(),
     back: () => { this.isPeeking = this.showsLetters(); },
     space: () => { this.notice = this.texts.notices.talk; },
     layer: () => this.show('settings'),
@@ -4112,7 +4128,7 @@ class Controller {
           chooseKeyByTap(key     , at       , text        )       {
     if (key.kind === 'letter' && this.showsLetters()) this.assign(key.label, text);
     if (key.kind === 'back') this.assigning = null;
-    if (key.kind === 'layer' || (key.kind === 'action' && KEEPS_TEXT.includes(this.settings.action))) this.taps[key.kind](key, at);
+    if (TURNS_KEYS.includes(key.kind) || (key.kind === 'action' && KEEPS_TEXT.includes(this.settings.action))) this.taps[key.kind](key, at);
   }
   /** Letters go into the bar and not into the text: a word for the dictionary or what to look for. */
           isComposing()          {
@@ -4140,7 +4156,7 @@ class Controller {
     }
   }
           spellSwipe(key     , direction           )       {
-    if (key.kind === 'shift') this.swipe(key, direction);
+    if (key.kind === 'shift' || key.kind === 'page') this.swipe(key, direction);
     else if (key.kind === 'letter' || key.kind === 'space') this.endSpelling(direction !== 'left');
   }
           spellBack(word        )       {
@@ -4164,11 +4180,11 @@ class Controller {
       case 'back':
         this.spellBack(word);
         return;
-      case 'layer':
-        this.show(this.showsLetters() ? 'symbols' : 'letters');
-        return;
       case 'space':
         this.endSpelling(true);
+        return;
+      default:
+        if (TURNS_KEYS.includes(key.kind)) this.taps[key.kind](key, centerOf(key));
     }
   }
           spellLetter(letter        )       {
@@ -4353,7 +4369,7 @@ class Controller {
     this.host.edit(this.session.type(letter, null));
   }
           tapLetter(key     , at       )       {
-    if (this.layer === 'symbols') {
+    if (!this.showsLetters()) {
       this.host.edit(this.session.typeSymbol(key.label));
       return;
     }
@@ -4491,7 +4507,17 @@ class Controller {
   }
           swipeLayer(direction           )       {
     if (direction === 'up') this.show('clips');
-    if (direction === 'right') this.show(this.layer === 'symbols' ? 'letters' : 'symbols');
+    if (!this.settings.bottomRow && (direction === 'left' || direction === 'right')) this.turnLayer(direction);
+    else if (direction === 'right') this.show(this.showsLetters() ? 'symbols' : 'letters');
+  }
+  /** Goes through the letters and both pages of symbols. */
+          turnLayer(direction                  )       {
+    const at = this.showsLetters() ? 0 : TYPING_LAYERS.indexOf(this.layer);
+    const step = direction === 'right' ? 1 : TYPING_LAYERS.length - 1;
+    this.show(TYPING_LAYERS[(at + step) % TYPING_LAYERS.length]);
+  }
+          turnSymbols()       {
+    this.show(this.layer === 'symbols' ? 'moreSymbols' : 'symbols');
   }
           swipeBack(direction           )       {
     switch (direction) {
@@ -4517,7 +4543,7 @@ class Controller {
         this.host.switchKeyboard();
         return;
       default:
-        this.show(this.layer === 'symbols' ? 'letters' : 'symbols');
+        this.turnLayer(direction);
     }
   }
   /** Where no word can be corrected, holding shift would change only the other fields and languages. */

@@ -69,7 +69,7 @@ export const ES: GuideTexts = {
     {
       title: 'En las otras teclas',
       lines: [
-        { sign: '⇧', title: 'Mayús', body: 'Derecha: símbolos. Arriba: idioma siguiente. Abajo: teclado siguiente. Mantener: corrección sí o no.' },
+        { sign: '⇧', title: 'Mayús', body: 'Derecha: símbolos, otra vez para más. Arriba: idioma siguiente. Abajo: teclado siguiente. Mantener: corrección sí o no.' },
         { sign: '⌫', title: 'Borrar', body: 'Izquierda: emojis. Arriba: línea nueva. Abajo: ocultar el teclado. Mantener: ver tus atajos.' },
         { sign: '123', title: 'Números', body: 'Mantener: ajustes. Arriba: textos pegados.' },
       ],
