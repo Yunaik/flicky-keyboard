@@ -36,14 +36,14 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 header
-                if isOn { ready } else { setUp }
-                section(texts.feedback.title) { feedback }
-                section(texts.tryIt) {
-                    TextField(texts.tryHint, text: $text, axis: .vertical).focused($isTrying).lineLimit(3...).font(.title3).padding(16)
+                VStack(spacing: 10) {
+                    allow
+                    choose
                 }
                 ForEach(texts.gestures, id: \.self) { group in
                     section(group.title) { gestures(group.lines) }
                 }
+                section(texts.feedback.title) { feedback }
                 footer
             }
             .frame(maxWidth: 560)
@@ -87,7 +87,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: "Flicky").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                Text(texts.tagline).font(.title3).foregroundStyle(.secondary)
+                Text(texts.tagline).font(.title3).foregroundStyle(Color.quiet)
             }
             Button(action: watchTour) {
                 Label(texts.watchTour, systemImage: "play.circle.fill").font(.headline)
@@ -96,37 +96,40 @@ struct HomeView: View {
         .padding(.top, 12)
     }
 
-    private var ready: some View {
-        card {
-            HStack(spacing: 14) {
-                Image(systemName: "checkmark.circle.fill").font(.title).foregroundStyle(Color.accent)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(texts.isOn).font(.headline)
-                    Text(texts.isOnHint).font(.subheadline).foregroundStyle(.secondary)
-                    Text(texts.iphone.access).font(.footnote).foregroundStyle(.secondary).padding(.top, 6)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(16)
-        }
-    }
-
-    private var setUp: some View {
-        section(texts.setUp) {
-            VStack(alignment: .leading, spacing: 16) {
-                ForEach(Array(texts.iphone.steps.enumerated()), id: \.offset) { index, step in
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text("\(index + 1)").font(.subheadline.bold()).foregroundStyle(Color.accent)
-                            .frame(width: 28, height: 28).background(Color.specialCap, in: .circle)
-                        Text(step)
-                    }
-                }
+    private var allow: some View {
+        step(1, title: isOn ? texts.isOn : texts.setUp, isDone: isOn) {
+            if !isOn {
+                ForEach(texts.iphone.steps.prefix(2), id: \.self) { Text($0) }
                 Button {
                     if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
                 } label: {
                     Text(texts.iphone.button).primaryLabel()
                 }
-                Text(texts.iphone.access).font(.footnote).foregroundStyle(.secondary)
+            }
+            Text(texts.iphone.access).font(.footnote).foregroundStyle(Color.quiet)
+        }
+    }
+
+    private var choose: some View {
+        step(2, title: texts.tryIt, isDone: false) {
+            Text(isOn ? texts.isOnHint : texts.iphone.steps.last ?? "").foregroundStyle(Color.quiet)
+            TextField(texts.tryHint, text: $text, axis: .vertical).focused($isTrying).lineLimit(3...).font(.title3).padding(14)
+                .background(Color(.systemGroupedBackground), in: .rect(cornerRadius: 14))
+        }
+    }
+
+    /// The number turns into a tick once the step is done.
+    private func step(_ number: Int, title: String, isDone: Bool, @ViewBuilder content: () -> some View) -> some View {
+        card {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 12) {
+                    Group {
+                        if isDone { Image(systemName: "checkmark") } else { Text("\(number)") }
+                    }
+                    .font(.subheadline.bold()).foregroundStyle(Color.onAccent).frame(width: 30, height: 30).background(Color.accent, in: .circle)
+                    Text(title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                }
+                content()
             }
             .padding(16)
         }
@@ -149,11 +152,11 @@ struct HomeView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(line.title).font(.headline).foregroundStyle(Color.primary)
-                    Text(line.body).font(.subheadline).foregroundStyle(Color.secondary)
+                    Text(line.body).font(.subheadline).foregroundStyle(Color.quiet)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.secondary).accessibilityHidden(true)
+                Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.quiet).accessibilityHidden(true)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
@@ -171,7 +174,7 @@ struct HomeView: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(line.title).font(.headline)
-                        Text(line.body).font(.subheadline).foregroundStyle(.secondary)
+                        Text(line.body).font(.subheadline).foregroundStyle(Color.quiet)
                     }
                     Spacer(minLength: 0)
                 }
@@ -191,7 +194,7 @@ struct HomeView: View {
             }
         }
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.quiet)
         .padding(.horizontal, 4)
     }
 

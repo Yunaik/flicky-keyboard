@@ -95,6 +95,29 @@ struct BrainTests {
         #expect(typist.field.board?.layout.keys.first?.label == "a")
     }
 
+    @Test func theBarShowsTheSwipeOfEachWordAndFillsWhileTheFingerMoves() async throws {
+        let typist = try Typist()
+        try typist.type("tje")
+        // The words are ranked after the touch.
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(typist.field.board?.bar.first?.text == "↑ Tje")
+        let point = try typist.middle("g")
+        typist.brain.down(1, point, at: 0)
+        typist.brain.move(1, CGPoint(x: point.x + 16, y: point.y))
+        #expect(typist.field.board?.bar.contains { $0.share > 0 && $0.share < 1 && !$0.fill.isEmpty } == true)
+        typist.brain.up(1)
+    }
+
+    @Test func thePagesHaveTabsAndPicturesAboveTheKeys() throws {
+        let typist = try Typist()
+        typist.brain.choose("settings", 0)
+        #expect(typist.field.board?.page?.tabs?.names.first == "Look")
+        typist.brain.choose("themes", 0)
+        let board = try #require(typist.field.board)
+        #expect(board.pageHeight > 0 && !board.layout.keys.isEmpty)
+        #expect(board.page?.sections.first?.tiles?.filter(\.isChosen).map(\.id) == ["theme teal"])
+    }
+
     @Test func correctsAWordWithTheRustEngine() throws {
         let typist = try Typist()
         try typist.type("tje")
@@ -199,10 +222,14 @@ struct BrainTests {
     @Test func settingsAreAPageAndTheActionButtonMovesToTheStrip() throws {
         let typist = try Typist()
         typist.brain.choose("settings", 0)
+        let first = try #require(typist.field.board?.page)
+        typist.brain.choose("tab", (first.tabs?.names.count ?? 0) - 1)
+        #expect(typist.field.board?.page?.sections.first?.bars.count == 7)
+        typist.brain.choose("tab", 1)
         let page = try #require(typist.field.board?.page)
-        #expect(page.sections.first?.bars.count == 7)
         #expect(page.sections.flatMap(\.rows).contains { $0.id == "bottomRow" && $0.kind == .choice && $0.value == "shown" && !$0.hint.isEmpty })
         typist.brain.choose("bottomRow", 1)
+        typist.brain.choose("action", 0)
         typist.brain.choose(page.back, 0)
         let board = try #require(typist.field.board)
         #expect(board.page == nil)

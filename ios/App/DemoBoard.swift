@@ -7,6 +7,8 @@ extension Color {
     static let specialCap = Color(light: 0xCFE9ED, dark: 0x12393F)
     static let ink = Color(light: 0x11282D, dark: 0xEFFBFD)
     static let onAccent = Color(light: 0xFFFFFF, dark: 0x0F1617)
+    /// Smaller texts, darker than the secondary colour of iOS.
+    static let quiet = Color(light: 0x4B5D61, dark: 0xB5BFC1)
 
     private init(light: UInt32, dark: UInt32) {
         self.init(uiColor: UIColor { traits in

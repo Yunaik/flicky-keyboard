@@ -6,6 +6,7 @@ import UIKit
 @objc(KeyboardViewController)
 class KeyboardViewController: UIInputViewController {
     private static let pauseBeforeReading = 0.12
+    private static let allCorners: CACornerMask = [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner]
     private let log = Logger(subsystem: "app.flicky.keyboard", category: "start")
     private var brain: Brain?
     private var pictures: [String: Picture] = [:]
@@ -17,6 +18,8 @@ class KeyboardViewController: UIInputViewController {
     private var emojiView: EmojiView?
     private lazy var boardView = BoardView(picture: { [unowned self] in picture($0) }, react: { [weak self] in self?.touched($0) })
     private lazy var height = boardView.heightAnchor.constraint(equalToConstant: 0)
+    /// Where the page above the board ends.
+    private lazy var boardTop = boardView.topAnchor.constraint(equalTo: view.topAnchor)
 
     /// Lets touches near the screen edges arrive without delay.
     override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
@@ -28,7 +31,7 @@ class KeyboardViewController: UIInputViewController {
         // iOS takes the keyboard's height from its content, but sets a required one while the keyboard moves.
         height.priority = .init(999)
         NSLayoutConstraint.activate([
-            boardView.topAnchor.constraint(equalTo: view.topAnchor), boardView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            boardTop, boardView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             boardView.leadingAnchor.constraint(equalTo: view.leadingAnchor), boardView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
         ])
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: KeyboardViewController, _) in
@@ -218,27 +221,45 @@ extension KeyboardViewController: Phone {
         boardView.board = board
         height.constant = board.height
         height.isActive = true
-        show(board.page, labels: board.labels)
+        boardTop.constant = board.pageHeight
+        show(board.page, on: board)
         show(board.emoji, below: board.stripHeight)
     }
 
-    private func show(_ shown: Page?, labels: Board.Labels) {
+    private func show(_ shown: Page?, on board: Board) {
         guard let shown else {
             page?.host.view.removeFromSuperview()
             page?.host.removeFromParent()
             page = nil
+            boardView.layer.maskedCorners = Self.allCorners
             return
         }
         if let page {
             if page.model.page != shown { page.model.page = shown }
-            return
+            if page.model.sheet != board.sheet { page.model.sheet = board.sheet }
+        } else {
+            open(shown, on: board)
         }
-        let model = PageModel(page: shown, labels: labels, needsAccess: !hasFullAccess, picture: { [unowned self] in picture($0) }) { [weak self] in self?.brain?.choose($0, $1) }
+        if let panel = page?.host.view { place(panel, for: board) }
+    }
+
+    private func open(_ shown: Page, on board: Board) {
+        let model = PageModel(page: shown, sheet: board.sheet, labels: board.labels, needsAccess: !hasFullAccess, picture: { [unowned self] in picture($0) }) { [weak self] in self?.brain?.choose($0, $1) }
         let host = UIHostingController(rootView: PageView(model: model))
         addChild(host)
         cover(with: host.view)
         host.didMove(toParent: self)
         page = (model, host)
+    }
+
+    /// A page with a height stands above the board, and both look like one panel.
+    private func place(_ panel: UIView, for board: Board) {
+        let isAbove = board.pageHeight > 0
+        let height = isAbove ? board.pageHeight : board.height
+        panel.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: height)
+        panel.autoresizingMask = .flexibleWidth
+        panel.layer.maskedCorners = isAbove ? [.layerMinXMinYCorner, .layerMaxXMinYCorner] : Self.allCorners
+        boardView.layer.maskedCorners = isAbove ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner] : Self.allCorners
     }
 
     private func show(_ panel: EmojiPanel?, below stripHeight: Double) {
