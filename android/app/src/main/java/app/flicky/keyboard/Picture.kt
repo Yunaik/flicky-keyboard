@@ -10,7 +10,7 @@ import java.io.InputStream
 
 /** The shapes of one of the app's SVG files, which use rect, circle and path with absolute M, L, H, V, Q, T, C and Z. */
 class Picture(file: InputStream) {
-    private class Shape(val path: Path, val hollow: Path, val color: Int)
+    private class Shape(val path: Path, val hollow: Path, val color: Int, val opacity: Float)
 
     private var width = 0f
     private var height = 0f
@@ -40,7 +40,7 @@ class Picture(file: InputStream) {
         }
         // The icons cut holes with a second outline.
         val hollow = Path(path).apply { fillType = Path.FillType.EVEN_ODD }
-        shapes += Shape(path, hollow, checkNotNull(colourOf(tag.getAttributeValue(null, "fill") ?: "#000000")))
+        shapes += Shape(path, hollow, checkNotNull(colourOf(tag.getAttributeValue(null, "fill") ?: "#000000")), tag.getAttributeValue(null, "fill-opacity")?.toFloat() ?: 1f)
     }
 
     /** Fills a rectangle; ink replaces the colours of the file. */
@@ -52,6 +52,7 @@ class Picture(file: InputStream) {
         canvas.scale(scale, scale)
         for (shape in shapes) {
             paint.color = ink ?: shape.color
+            paint.alpha = Math.round(paint.alpha * shape.opacity)
             canvas.drawPath(if (ink == null) shape.path else shape.hollow, paint)
         }
         canvas.restoreToCount(saved)

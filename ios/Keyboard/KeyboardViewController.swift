@@ -103,10 +103,10 @@ class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private func picture(_ name: String) -> Picture {
+    func picture(_ name: String) -> Picture {
         if let known = pictures[name] { return known }
         do {
-            let read = try Picture(contentsOf: Self.file("\(name).svg", in: resources))
+            let read = try Picture(contentsOf: Self.file("media/\(name).svg", in: resources))
             pictures[name] = read
             return read
         } catch {
@@ -219,7 +219,7 @@ extension KeyboardViewController: Phone {
         height.constant = board.height
         height.isActive = true
         show(board.page, labels: board.labels)
-        show(board.emoji, labels: board.labels)
+        show(board.emoji, below: board.stripHeight)
     }
 
     private func show(_ shown: Page?, labels: Board.Labels) {
@@ -233,7 +233,7 @@ extension KeyboardViewController: Phone {
             if page.model.page != shown { page.model.page = shown }
             return
         }
-        let model = PageModel(page: shown, labels: labels, needsAccess: !hasFullAccess) { [weak self] in self?.brain?.choose($0, $1) }
+        let model = PageModel(page: shown, labels: labels, needsAccess: !hasFullAccess, picture: { [unowned self] in picture($0) }) { [weak self] in self?.brain?.choose($0, $1) }
         let host = UIHostingController(rootView: PageView(model: model))
         addChild(host)
         cover(with: host.view)
@@ -241,23 +241,28 @@ extension KeyboardViewController: Phone {
         page = (model, host)
     }
 
-    private func show(_ panel: EmojiPanel?, labels: Board.Labels) {
-        guard panel != nil else {
+    private func show(_ panel: EmojiPanel?, below stripHeight: Double) {
+        guard let panel else {
             emojiView?.removeFromSuperview()
             emojiView = nil
             return
         }
-        guard emojiView == nil, let brain else { return }
-        let made = EmojiView(groups: brain.emojiGroups(), labels: labels) { [weak self] choice in
-            switch choice {
-            case let .emoji(emoji): self?.brain?.pickEmoji(emoji)
-            case .letters: self?.brain?.choose("done", 0)
-            case .search: self?.brain?.choose("search emoji", 0)
-            case .delete: self?.brain?.deleteBack()
+        let shown = emojiView ?? openEmoji()
+        shown?.frame = CGRect(x: panel.grid.left, y: stripHeight, width: panel.grid.width, height: panel.grid.height)
+        shown?.jump(to: panel)
+    }
+
+    private func openEmoji() -> EmojiView? {
+        guard let brain else { return nil }
+        let made = EmojiView(groups: brain.emojiGroups()) { [weak self] action in
+            switch action {
+            case let .pick(emoji): self?.brain?.pickEmoji(emoji)
+            case let .scroll(group): self?.brain?.scrolledTo(group)
             }
         }
-        cover(with: made)
+        view.addSubview(made)
         emojiView = made
+        return made
     }
 
     private func cover(with panel: UIView) {

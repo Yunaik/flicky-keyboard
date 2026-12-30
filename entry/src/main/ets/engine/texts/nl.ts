@@ -6,6 +6,7 @@ export const NL: Texts = {
   statisticsTitle: 'Statistieken',
   offOn: ['uit', 'aan'],
   settings: {
+    icons: { title: 'Pictogrammen', hint: 'De plaatjes op shift, backspace en de agentknop.', options: ['ronde lijn', 'twee tinten', 'pijlen'] },
     keyLayout: { title: 'Toetsvorm', hint: '‘Van thema’ gebruikt de vorm die bij het thema hoort.', options: ['van thema', 'vlak', 'hoekig', 'zacht', 'rond', 'pil'] },
     scheme: { title: 'Licht of donker', hint: 'Automatisch volgt je telefoon.', options: ['automatisch', 'licht', 'donker'] },
     size: { title: 'Toetshoogte', hint: 'Maakt ook het hele toetsenbord lager of hoger.', options: ['mini', 'klein', 'normaal', 'groot', 'enorm'] },
@@ -84,7 +85,7 @@ export const NL: Texts = {
   },
   keys: { all: 'alles', cut: 'knip', copy: 'kopie', paste: 'plak', undo: 'terug', holdToTalk: 'houd vast om te praten', done: 'Klaar', pasteButton: 'Plakken' },
   labels: {
-    done: 'Klaar', search: 'Zoek emoji (Engels)', backToEmoji: 'Terug naar alle emoji', letters: 'Letters', remove: 'Wissen', forget: 'Dit woord vergeten',
+    done: 'Klaar', search: 'Zoek emoji (Engels)', backToEmoji: 'Terug naar alle emoji', remove: 'Wissen', forget: 'Dit woord vergeten',
     needsAccess: 'Geluid en trillen hebben volledige toegang nodig: Instellingen, Apps, Flicky, Toetsenborden.',
     emojiGroups: ['Laatst gebruikt', 'Smileys en mensen', 'Dieren en natuur', 'Eten en drinken', 'Activiteiten', 'Reizen en plaatsen', 'Objecten', 'Symbolen', 'Vlaggen'],
   },

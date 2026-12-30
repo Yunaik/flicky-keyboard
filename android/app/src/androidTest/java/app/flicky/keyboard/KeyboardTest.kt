@@ -472,19 +472,23 @@ class KeyboardTest {
         val start = SystemClock.uptimeMillis()
         instrumentation.runOnMainSync { KeyboardService.running!!.brain.choose("emoji", 0) }
         Log.i("Flicky", "the emoji open in ${SystemClock.uptimeMillis() - start} ms")
-        instrumentation.runOnMainSync { KeyboardService.running!!.letters() }
+        instrumentation.runOnMainSync { KeyboardService.running!!.brain.choose("done", 0) }
         SystemClock.sleep(SETTLE)
         touch("back", dx = -40)
-        waitFor("the emoji") { board.hasEmoji }
+        waitFor("the emoji") { board.emoji != null }
         SystemClock.sleep(SETTLE)
         val panel = KeyboardService.running!!.panel!!
         val corner = IntArray(2).also(panel::getLocationOnScreen)
         val density = context.resources.displayMetrics.density
-        val (x, y) = Pair(corner[0] + 30 * density, corner[1] + (8 + 36 + 28 + 23) * density)
+        val (x, y) = Pair(corner[0] + 30 * density, corner[1] + (board.stripHeight + 23) * density)
         val down = SystemClock.uptimeMillis()
         send(MotionEvent.ACTION_DOWN, down, x, y)
         send(MotionEvent.ACTION_UP, down, x, y)
         waitFor("an emoji in the text") { field.text.isNotEmpty() }
+        touch("back")
+        waitFor("an empty field") { field.text.isEmpty() }
+        touch("back", dx = -40)
+        waitFor("the letters") { board.emoji == null }
     }
 
     @Test
@@ -528,7 +532,7 @@ class KeyboardTest {
         val panel = KeyboardService.running!!.panel!!
         assertEquals(panel.boardView.height + panel.paddingBottom, panel.height)
         assertTrue("${panel.height}", panel.height < context.resources.displayMetrics.heightPixels * 0.75)
-        instrumentation.runOnMainSync { KeyboardService.running!!.letters() }
+        instrumentation.runOnMainSync { KeyboardService.running!!.brain.choose("done", 0) }
         waitFor("the letters") { board.page == null }
     }
 

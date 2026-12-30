@@ -30,7 +30,7 @@ interface TouchTarget {
 @SuppressLint("ViewConstructor")
 class BoardView(context: Context, private val target: TouchTarget) : FrameLayout(context) {
     private val pictures = HashMap<String, Picture>()
-    private val picture = { name: String -> pictures.getOrPut(name) { context.assets.open("$name.svg").use(::Picture) } }
+    val picture = { name: String -> pictures.getOrPut(name) { context.assets.open("$name.svg").use(::Picture) } }
     private val keys = KeysView(context, picture)
     private val overlay = OverlayView(context, picture)
     private val density = resources.displayMetrics.density

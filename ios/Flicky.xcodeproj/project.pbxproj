@@ -12,14 +12,7 @@
 		F11C00000000000000000001 /* flicky.js in Resources */ = {isa = PBXBuildFile; fileRef = F11C00000000000000000002 /* flicky.js */; };
 		F11C00000000000000000003 /* en.dict in Resources */ = {isa = PBXBuildFile; fileRef = F11C00000000000000000004 /* en.dict */; };
 		F11C00000000000000000007 /* en.pairs in Resources */ = {isa = PBXBuildFile; fileRef = F11C00000000000000000008 /* en.pairs */; };
-		F11C0000000000000000000B /* shift.svg in Resources */ = {isa = PBXBuildFile; fileRef = F11C0000000000000000000C /* shift.svg */; };
-		F11C0000000000000000000D /* shift_on.svg in Resources */ = {isa = PBXBuildFile; fileRef = F11C0000000000000000000E /* shift_on.svg */; };
-		F11C0000000000000000000F /* shift_lock.svg in Resources */ = {isa = PBXBuildFile; fileRef = F11C00000000000000000010 /* shift_lock.svg */; };
-		F11C00000000000000000011 /* shift_exact.svg in Resources */ = {isa = PBXBuildFile; fileRef = F11C00000000000000000012 /* shift_exact.svg */; };
-		F11C00000000000000000013 /* backspace.svg in Resources */ = {isa = PBXBuildFile; fileRef = F11C00000000000000000014 /* backspace.svg */; };
-		F11C00000000000000000015 /* agent.svg in Resources */ = {isa = PBXBuildFile; fileRef = F11C00000000000000000016 /* agent.svg */; };
-		F11C00000000000000000017 /* mountains.svg in Resources */ = {isa = PBXBuildFile; fileRef = F11C00000000000000000018 /* mountains.svg */; };
-		F11C00000000000000000019 /* dunes.svg in Resources */ = {isa = PBXBuildFile; fileRef = F11C0000000000000000001A /* dunes.svg */; };
+		F11C0000000000000000000B /* media in Resources */ = {isa = PBXBuildFile; fileRef = F11C0000000000000000000C /* media */; };
 		F11C0000000000000000001B /* FlickyKeyboard.appex in Embed */ = {isa = PBXBuildFile; fileRef = F11C0000000000000000001C /* FlickyKeyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -67,14 +60,7 @@
 		F11C00000000000000000002 /* flicky.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = flicky.js; path = Resources/flicky.js; sourceTree = SOURCE_ROOT; };
 		F11C00000000000000000004 /* en.dict */ = {isa = PBXFileReference; explicitFileType = file; name = en.dict; path = ../entry/src/main/resources/rawfile/en.dict; sourceTree = SOURCE_ROOT; };
 		F11C00000000000000000008 /* en.pairs */ = {isa = PBXFileReference; explicitFileType = file; name = en.pairs; path = ../entry/src/main/resources/rawfile/en.pairs; sourceTree = SOURCE_ROOT; };
-		F11C0000000000000000000C /* shift.svg */ = {isa = PBXFileReference; lastKnownFileType = text; name = shift.svg; path = ../entry/src/main/resources/base/media/shift.svg; sourceTree = SOURCE_ROOT; };
-		F11C0000000000000000000E /* shift_on.svg */ = {isa = PBXFileReference; lastKnownFileType = text; name = shift_on.svg; path = ../entry/src/main/resources/base/media/shift_on.svg; sourceTree = SOURCE_ROOT; };
-		F11C00000000000000000010 /* shift_lock.svg */ = {isa = PBXFileReference; lastKnownFileType = text; name = shift_lock.svg; path = ../entry/src/main/resources/base/media/shift_lock.svg; sourceTree = SOURCE_ROOT; };
-		F11C00000000000000000012 /* shift_exact.svg */ = {isa = PBXFileReference; lastKnownFileType = text; name = shift_exact.svg; path = ../entry/src/main/resources/base/media/shift_exact.svg; sourceTree = SOURCE_ROOT; };
-		F11C00000000000000000014 /* backspace.svg */ = {isa = PBXFileReference; lastKnownFileType = text; name = backspace.svg; path = ../entry/src/main/resources/base/media/backspace.svg; sourceTree = SOURCE_ROOT; };
-		F11C00000000000000000016 /* agent.svg */ = {isa = PBXFileReference; lastKnownFileType = text; name = agent.svg; path = ../entry/src/main/resources/base/media/agent.svg; sourceTree = SOURCE_ROOT; };
-		F11C00000000000000000018 /* mountains.svg */ = {isa = PBXFileReference; lastKnownFileType = text; name = mountains.svg; path = ../entry/src/main/resources/base/media/mountains.svg; sourceTree = SOURCE_ROOT; };
-		F11C0000000000000000001A /* dunes.svg */ = {isa = PBXFileReference; lastKnownFileType = text; name = dunes.svg; path = ../entry/src/main/resources/base/media/dunes.svg; sourceTree = SOURCE_ROOT; };
+		F11C0000000000000000000C /* media */ = {isa = PBXFileReference; lastKnownFileType = folder; name = media; path = ../entry/src/main/resources/base/media; sourceTree = SOURCE_ROOT; };
 		F11C000000000000000000A1 /* App-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "App-Info.plist"; sourceTree = "<group>"; };
 		F11C00000000000000000021 /* Keyboard-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Keyboard-Info.plist"; sourceTree = "<group>"; };
 		F11C00000000000000000022 /* Flicky.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Flicky.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -135,14 +121,7 @@
 				F11C00000000000000000008 /* en.pairs */,
 				F11C000000000000000000A3 /* guide.json */,
 				F11C000000000000000000A5 /* licences.txt */,
-				F11C0000000000000000000C /* shift.svg */,
-				F11C0000000000000000000E /* shift_on.svg */,
-				F11C00000000000000000010 /* shift_lock.svg */,
-				F11C00000000000000000012 /* shift_exact.svg */,
-				F11C00000000000000000014 /* backspace.svg */,
-				F11C00000000000000000016 /* agent.svg */,
-				F11C00000000000000000018 /* mountains.svg */,
-				F11C0000000000000000001A /* dunes.svg */,
+				F11C0000000000000000000C /* media */,
 			);
 			name = "Shared files";
 			sourceTree = "<group>";
@@ -296,14 +275,7 @@
 				F11C00000000000000000001 /* flicky.js in Resources */,
 				F11C00000000000000000003 /* en.dict in Resources */,
 				F11C00000000000000000007 /* en.pairs in Resources */,
-				F11C0000000000000000000B /* shift.svg in Resources */,
-				F11C0000000000000000000D /* shift_on.svg in Resources */,
-				F11C0000000000000000000F /* shift_lock.svg in Resources */,
-				F11C00000000000000000011 /* shift_exact.svg in Resources */,
-				F11C00000000000000000013 /* backspace.svg in Resources */,
-				F11C00000000000000000015 /* agent.svg in Resources */,
-				F11C00000000000000000017 /* mountains.svg in Resources */,
-				F11C00000000000000000019 /* dunes.svg in Resources */,
+				F11C0000000000000000000B /* media in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -4,7 +4,7 @@ import Foundation
 /// The shapes of one of the app's SVG files, which use rect, circle and path with absolute M, L, H, V, Q, T, C and Z.
 public final class Picture: NSObject, XMLParserDelegate {
     public private(set) var size = CGSize.zero
-    public private(set) var shapes: [(path: CGPath, fill: String)] = []
+    public private(set) var shapes: [(path: CGPath, fill: String, opacity: Double)] = []
 
     public init(contentsOf file: URL) throws {
         super.init()
@@ -16,7 +16,7 @@ public final class Picture: NSObject, XMLParserDelegate {
     public func parser(_: XMLParser, didStartElement name: String, namespaceURI _: String?, qualifiedName _: String?,
                        attributes: [String: String]) {
         let number = { (key: String) in Double(attributes[key] ?? "") ?? 0 }
-        let add = { (path: CGPath) in self.shapes.append((path, attributes["fill"] ?? "#000000")) }
+        let add = { (path: CGPath) in self.shapes.append((path, attributes["fill"] ?? "#000000", Double(attributes["fill-opacity"] ?? "") ?? 1)) }
         switch name {
         case "svg": size = CGSize(width: number("width"), height: number("height"))
         case "rect": add(CGPath(rect: CGRect(x: number("x"), y: number("y"), width: number("width"), height: number("height")), transform: nil))
@@ -37,7 +37,7 @@ public final class Picture: NSObject, XMLParserDelegate {
         context.scaleBy(x: scale, y: scale)
         for shape in shapes {
             guard let fill = ink ?? colour(shape.fill) else { continue }
-            context.setFillColor(fill)
+            context.setFillColor(fill.copy(alpha: fill.alpha * shape.opacity) ?? fill)
             context.addPath(shape.path)
             // The icons cut holes with a second outline.
             context.fillPath(using: ink == nil ? .winding : .evenOdd)

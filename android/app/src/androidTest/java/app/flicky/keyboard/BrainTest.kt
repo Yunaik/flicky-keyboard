@@ -3,6 +3,7 @@ package app.flicky.keyboard
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -74,11 +75,11 @@ class BrainTest {
         brain.touch("g", dx = 60.0)
         assertEquals("The ", phone.text)
         brain.touch("back", dx = -40.0)
-        assertTrue(phone.board.hasEmoji)
+        assertNotNull(phone.board.emoji)
         assertEquals(9, brain.emojiGroups().size)
         brain.pickEmoji("👍🏽")
         assertEquals("The 👍🏽", phone.text)
-        brain.deleteBack()
+        brain.touch("back")
         assertEquals("The ", phone.text)
         brain.close()
     }

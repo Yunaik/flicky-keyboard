@@ -263,8 +263,8 @@ export const DEMOS: Demo[] = [
     steps: [swipe('back', 'down'), expect({ call: 'hide' })],
   },
   {
-    id: 'emoji', group: SIDES, title: 'Emoji', how: 'Swipe left on backspace; scroll through all emoji or tap a group',
-    steps: [...word('party'), swipe('back', 'left'), pick('🎉'), pick('🔥'), text('Party 🎉🔥'), pick('⌫'), text('Party 🎉'), pick('🦄'), text('Party 🎉🦄'), pick('ABC'), expect({ key: 'q' })],
+    id: 'emoji', group: SIDES, title: 'Emoji', how: 'Swipe left on backspace; scroll through all emoji or tap a group; swipe left on it again for the letters',
+    steps: [...word('party'), swipe('back', 'left'), pick('🎉'), pick('🔥'), text('Party 🎉🔥'), tap('back'), text('Party 🎉'), tap('2'), pick('🦄'), text('Party 🎉🦄'), swipe('back', 'left'), expect({ key: 'q' })],
   },
   {
     id: 'edit', group: SHORTCUTS, title: 'Select all, cut, copy, paste', how: 'Swipe down on A, X, C, V',
@@ -302,14 +302,14 @@ export const DEMOS: Demo[] = [
   {
     id: 'recent-emoji', group: PANELS, title: 'Last used emoji', how: 'The emoji you used last come first',
     steps: [
-      swipe('back', 'left'), pick('🦄'), pick('ABC'), swipe('back', 'left'), pick('🦄'), text('🦄🦄'),
+      swipe('back', 'left'), pick('🦄'), tap('layer'), swipe('back', 'left'), pick('🦄'), text('🦄🦄'),
     ],
   },
   {
-    id: 'emoji-search', group: PANELS, title: 'Search emoji', how: 'Tap the search field above the emoji and write an English word',
+    id: 'emoji-search', group: PANELS, title: 'Search emoji', how: 'Tap the magnifying glass beside the emoji and write an English word',
     steps: [
-      ...word('dinner'), swipe('back', 'left'), pick('🔍'), type('pizza'), expect({ notice: 'pizza' }), { do: 'bar', nth: 0 }, text('Dinner 🍕'),
-      swipe('g', 'left'), type('fire'), { do: 'bar', nth: 0 }, text('Dinner 🍕🔥'), tap('layer'), pick('ABC'), expect({ key: 'q' }),
+      ...word('dinner'), swipe('back', 'left'), tap('search'), type('pizza'), expect({ notice: 'pizza' }), { do: 'bar', nth: 0 }, text('Dinner 🍕'),
+      swipe('g', 'left'), type('fire'), { do: 'bar', nth: 0 }, text('Dinner 🍕🔥'), tap('layer'), tap('layer'), expect({ key: 'q' }),
     ],
   },
   {
@@ -416,6 +416,10 @@ export const DEMOS: Demo[] = [
   {
     id: 'action-button', group: LOOK, title: 'Action button', how: 'Hold 123, Action button: agent, enter, emoji, undo and more',
     steps: [...set('Action button: Enter'), type('hwllo'), tap('action'), text('Hello\n'), ...set('Action button: Language'), tap('action'), ...word('hallo'), text('Hello\nHallo ')],
+  },
+  {
+    id: 'icons', group: LOOK, title: 'Three sets of icons', how: 'Hold 123, Icons: rounded line, two-tone or arrows',
+    steps: [...set('Icons: two-tone'), expect({ setting: { icons: 'tone' } }), ...set('Icons: arrows'), expect({ setting: { icons: 'arrow' } }), type('hi'), swipe('back', 'left'), swipe('back', 'left'), text('Hi')],
   },
   {
     id: 'sound', group: LOOK, title: 'Sound and vibration', how: 'Hold 123, Sound or Vibration',

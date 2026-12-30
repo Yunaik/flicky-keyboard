@@ -150,13 +150,8 @@ class Phone {
 
   private pickEmoji(emoji: string): void {
     assert.ok(this.view.emoji, 'the emoji are not open');
-    if (emoji === 'ABC') this.controller.choose('done', 0);
-    else if (emoji === '🔍') this.controller.choose('search emoji', 0);
-    else if (emoji === '⌫') this.controller.deleteBack();
-    else {
-      assert.ok([...this.view.emoji.recent, ...EMOJI_GROUPS.flatMap(({ emojis }) => emojis)].includes(emoji), `no ${emoji}`);
-      this.controller.pickEmoji(emoji);
-    }
+    assert.ok([...this.view.emoji.recent, ...EMOJI_GROUPS.flatMap(({ emojis }) => emojis)].includes(emoji), `no ${emoji}`);
+    this.controller.pickEmoji(emoji);
     this.settle();
   }
 

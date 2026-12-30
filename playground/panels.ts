@@ -1,11 +1,11 @@
-import type { View } from '../entry/src/main/ets/engine/controller';
+import type { EmojiPanel, View } from '../entry/src/main/ets/engine/controller';
 import { EMOJI_GROUPS } from '../entry/src/main/ets/engine/emoji';
 import type { DayBar, Page, Row, Section } from '../entry/src/main/ets/engine/page';
 import { toned } from '../entry/src/main/ets/engine/settings';
 import type { Labels } from '../entry/src/main/ets/engine/texts/texts';
 
 type Choose = (row: string, option: number) => void;
-export interface EmojiUse { pick: (emoji: string) => void; deleteBack: () => void; close: () => void; search: () => void }
+export interface EmojiUse { pick: (emoji: string) => void; scrolledTo: (group: number) => void }
 
 const BAR_HEIGHT = 56;
 
@@ -23,9 +23,16 @@ function button(className: string, label: string, tapped: () => void, ...content
   return element;
 }
 
-function optionsOf({ id, value, options }: Row, choose: Choose): HTMLElement {
-  return made('div', 'options', ...options.map((option, i) => {
-    const element = button('option', option, () => choose(id, i), option);
+/** A picture in the colour of the text around it. */
+export function iconOf(name: string): HTMLElement {
+  const icon = made('i', 'icon');
+  icon.style.setProperty('--icon', `url("/${name}.svg")`);
+  return icon;
+}
+
+function optionsOf({ id, value, options, pictures }: Row, choose: Choose): HTMLElement {
+  return made('div', pictures.length === options.length ? 'pictures' : 'options', ...options.map((option, i) => {
+    const element = button('option', option, () => choose(id, i), ...(pictures[i] === undefined ? [] : [iconOf(pictures[i])]), option);
     element.dataset.option = option;
     element.setAttribute('aria-pressed', String(option === value));
     return element;
@@ -48,6 +55,7 @@ function rowOf(row: Row, choose: Choose): HTMLElement {
     word: () => button('row', `Forget ${title}`, () => choose(id, 0), title, made('span', 'remove', '−')),
   };
   const element = content[kind]();
+  if (row.icon !== '') element.prepend(made('span', 'tile', iconOf(row.icon)));
   if (row.hint.length > 0) element.append(made('small', '', row.hint));
   Object.assign(element.dataset, { row: title, line: value.length > 0 ? `${title}: ${value}` : title });
   return element;
@@ -72,38 +80,16 @@ function pageOf(page: Page, { done }: Labels, choose: Choose): HTMLElement[] {
   return [head, made('div', 'scroll', ...page.sections.map((section) => sectionOf(section, choose)))];
 }
 
-function emojiOf({ recent, skinTone }: NonNullable<View['emoji']>, labels: Labels, { pick, deleteBack, close, search }: EmojiUse): HTMLElement[] {
-  const groups = [{ icon: '🕘', emojis: recent }, ...EMOJI_GROUPS].map(({ icon, emojis }, at) => ({ name: labels.emojiGroups[at], icon, emojis }));
-  const sections = groups.map(({ name, emojis }) => {
-    const cells = emojis.map((emoji) => {
-      const cell = button('emoji', emoji, () => pick(emoji), toned(emoji, skinTone));
-      cell.dataset.emoji = emoji;
-      return cell;
-    });
-    return made('section', '', made('h3', '', name), made('div', 'grid', ...cells));
-  });
-  const scroll = made('div', 'scroll', ...sections);
-  const tabs = groups.map(({ name, icon }, i) => button('tab group', name, () => { scroll.scrollTop = sections[i].offsetTop - scroll.offsetTop; }, icon));
-  const letters = button('tab', labels.letters, close, 'ABC');
-  const back = button('tab', labels.remove, deleteBack, '⌫');
-  letters.dataset.emoji = 'ABC';
-  back.dataset.emoji = '⌫';
-  const find = button('find', labels.search, search, `🔍 ${labels.search}`);
-  find.dataset.emoji = '🔍';
-  return [find, scroll, made('footer', '', letters, ...tabs, back)];
-}
-
-/** Draws a page or the emoji over the keys, and keeps the scroll position while the same page changes. */
+/** Draws a page over the keys, and keeps the scroll position while the same page changes. */
 export class Panel {
   private readonly place: HTMLElement;
   private readonly choose: Choose;
-  private readonly emojiUse: EmojiUse;
   private drawn = '';
   private title = '';
   private isTouched = false;
 
-  constructor(place: HTMLElement, choose: Choose, emojiUse: EmojiUse) {
-    [this.place, this.choose, this.emojiUse] = [place, choose, emojiUse];
+  constructor(place: HTMLElement, choose: Choose) {
+    [this.place, this.choose] = [place, choose];
     // The text field keeps the focus.
     place.addEventListener('mousedown', (event) => event.preventDefault());
     place.addEventListener('pointerdown', () => { this.isTouched = true; });
@@ -114,28 +100,65 @@ export class Panel {
     }, { capture: true });
   }
 
-  /** Returns whether a panel covers the keys. */
-  draw(view: View): boolean {
-    const { page, emoji, stripHeight, boardHeight } = view;
-    const isOpen = page !== null || emoji !== null;
-    this.place.hidden = !isOpen;
+  /** Returns whether a page covers the keys. */
+  draw({ page, labels, stripHeight, boardHeight }: View): boolean {
+    this.place.hidden = page === null;
     this.place.style.height = `${stripHeight + boardHeight}px`;
-    // The last used emoji move only when the panel opens again.
-    const content = page === null ? String(isOpen) : JSON.stringify(page);
+    const content = JSON.stringify(page);
     if (content !== this.drawn) {
       this.drawn = content;
-      this.fill(view);
+      this.fill(page, labels);
     }
-    return isOpen;
+    return page !== null;
   }
 
-  private fill({ page, emoji, labels }: View): void {
+  private fill(page: Page | null, labels: Labels): void {
     const title = page === null ? '' : page.title;
     const before = this.place.querySelector('.scroll');
     const at = title === this.title && before !== null ? before.scrollTop : 0;
     this.title = title;
-    this.place.replaceChildren(...(page !== null ? pageOf(page, labels, this.choose) : emoji !== null ? emojiOf(emoji, labels, this.emojiUse) : []));
+    this.place.replaceChildren(...(page === null ? [] : pageOf(page, labels, this.choose)));
     const after = this.place.querySelector('.scroll');
     if (after !== null) after.scrollTop = at;
+  }
+}
+
+/** All emoji in one scrolling grid beside the keys of their panel. */
+export class EmojiGrid {
+  private readonly place: HTMLElement;
+  private readonly use: EmojiUse;
+  private sections: HTMLElement[] = [];
+  private jumps = 0;
+
+  constructor(place: HTMLElement, use: EmojiUse) {
+    [this.place, this.use] = [place, use];
+    place.addEventListener('mousedown', (event) => event.preventDefault());
+    place.addEventListener('scroll', () => {
+      // A phone reports places above the top while the grid bounces.
+      use.scrolledTo(Math.max(0, this.sections.findLastIndex((section) => section.offsetTop <= place.scrollTop)));
+    });
+  }
+
+  draw({ emoji, stripHeight }: View): void {
+    this.place.hidden = emoji === null;
+    if (emoji === null) {
+      this.sections = [];
+      return;
+    }
+    const { grid: { left, width, height }, group, jumps } = emoji;
+    Object.assign(this.place.style, { left: `${left}px`, top: `${stripHeight}px`, width: `${width}px`, height: `${height}px` });
+    if (this.sections.length === 0) this.fill(emoji);
+    else if (jumps !== this.jumps) this.place.scrollTop = this.sections[group].offsetTop;
+    this.jumps = jumps;
+  }
+
+  private fill({ recent, skinTone }: EmojiPanel): void {
+    this.sections = [recent, ...EMOJI_GROUPS.map(({ emojis }) => emojis)].map((emojis) => made('section', 'grid', ...emojis.map((emoji) => {
+      const cell = button('emoji', emoji, () => this.use.pick(emoji), toned(emoji, skinTone));
+      cell.dataset.emoji = emoji;
+      return cell;
+    })));
+    this.place.replaceChildren(...this.sections);
+    this.place.scrollTop = 0;
   }
 }

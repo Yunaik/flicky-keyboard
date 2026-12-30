@@ -333,6 +333,346 @@ function lastGrapheme(text        )         {
 return { graphemes, lastGrapheme };
 })();
 const part4 = (() => {
+/** The keys whose picture depends on the set that the user chose. */
+/** The pictures in resources/base/media. */
+const ICON_SETS            = ['line', 'tone', 'arrow'];
+/** The pictures of a set that differ from the rounded lines. */
+const OWN                                                  = {
+  line: {},
+  tone: { shift: 'shift_tone', shift_exact: 'shift_exact_tone', backspace: 'backspace_tone', agent: 'agent_tone' },
+  arrow: {
+    shift: 'shift_arrow', shift_on: 'shift_on_arrow', shift_lock: 'shift_lock_arrow', shift_exact: 'shift_exact_arrow', backspace: 'backspace_arrow',
+  },
+};
+function iconIn(set         , icon         )       {
+  return OWN[set][icon] ?? icon;
+}
+/** For the last used emoji and then for each group of emoji.ts. */
+const EMOJI_ICONS         = ['clock', 'smile', 'paw', 'food', 'ball', 'car', 'bulb', 'heart', 'flag'];
+const ACTION_ICONS                                             = {
+  enter: 'enter', emoji: 'smile', symbols: 'hash', undo: 'undo', language: 'globe', clipboard: 'clip', dictionary: 'book', settings: 'sliders', hide: 'hide',
+};
+function actionIcon(action            , set         )       {
+  return action === 'agent' ? iconIn(set, 'agent') : ACTION_ICONS[action];
+}
+const SETTING_ICONS                            = {
+  theme: 'palette', icons: 'shapes', keyLayout: 'keys', scheme: 'moon', size: 'height', lift: 'lift', hand: 'hand', highlightsRow: 'band', popUps: 'popup',
+  languages: 'globe', bottomRow: 'row', action: 'button', numberRow: 'hash', periodKey: 'dot', bar: 'bar', split: 'split',
+  sound: 'sound', vibration: 'vibrate', swipeReach: 'swipe', holdTime: 'timer', deleteSpeed: 'speed', holdsShortcut: 'bolt',
+  corrects: 'check', capitalizes: 'cap', learnsWords: 'learn', readsPrevious: 'read', touchZones: 'zones', learnsTouch: 'aim',
+  skinTone: 'smile', shortcut: 'plus', words: 'book', clips: 'clip', feedback: 'mail', suggestsNext: 'bulb', pinsPhrases: 'pin', phrases: 'quote',
+};
+return { ICON_SETS, iconIn, EMOJI_ICONS, actionIcon, SETTING_ICONS };
+})();
+const part5 = (() => {
+const { LANGUAGES } = part1;
+/** A key rectangle; one unit is a letter key wide in x and a row high in y. */
+/** The letters of one script. */
+/** The orders of Latin letters that the user can choose from. */
+const ARRANGEMENTS                = ['qwerty', 'qwertz', 'azerty', 'dvorak', 'colemak', 'turkish'];
+/** columns is 0 for one block of keys, or the width of the whole board when it is split. */
+/** The left and right half of each row; a letter at the inner end of both halves is on both when split. */
+const LETTERS                              = {
+  qwerty: [['qwert', 'yuiop'], ['asdfg', 'ghjkl'], ['zxcv', 'vbnm']],
+  qwertz: [['qwert', 'zuiop'], ['asdfg', 'ghjkl'], ['yxcv', 'vbnm']],
+  azerty: [['azert', 'yuiop'], ['qsdfg', 'ghjklm'], ['wxcv', 'vbn']],
+  dvorak: [['pyf', 'gcrl'], ['aoeui', 'dhtns'], ['qjkx', 'bmwvz']],
+  colemak: [['qwfpg', 'jluy'], ['arstd', 'dhneio'], ['zxcv', 'vbkm']],
+  turkish: [['qwert', 'yuıopğü'], ['asdfg', 'ghjklşi'], ['zxcv', 'vbnmöç']],
+  russian: [['йцукен', 'гшщзх'], ['фывап', 'ролджэ'], ['ячсм', 'итьбю']],
+  kazakh: [['әіңғ', 'үұқөһ'], ['йцукен', 'гшщзх'], ['фывап', 'ролджэ'], ['ячсм', 'итьбю']],
+  arabic: [['ضصثقف', 'غعهخحج'], ['شسيبل', 'اتنمكط'], ['ءؤرى', 'ةوزظد']],
+  uyghur: [['چۋېرت', 'يۇڭوپ'], ['ھسداە', 'ىقكل'], ['زشغۈ', 'بنمئ']],
+  mongolian: [['ᠴᠸᠡᠷᠲ', 'ᠶᠦᠢᠥᠫ'], ['ᠠᠰᠳᠹᠭ', 'ᠬᠵᠺᠯᠩ'], ['ᠽᠱᠣᠤ', 'ᠪᠨᠮ']],
+  tibetan: [['ཀཁགངཅ', 'ཆཇཉཏཐ'], ['དནཔཕབ', 'མཙཚཛཝ'], ['ཞཟའཡར', 'ལཤསཧཨ'], ['ིེུ', 'ོ་།']],
+  thai: [['ๅ/_ภถุ', 'ึคตจขช'], ['ๆไำพะั', 'ีรนยบล'], ['ฟหกดเ', '้่าสวง'], ['ผปแอิ', 'ืทมใฝ']],
+  lao: [['ຢຟໂຖຸູ', 'ຄຕຈຂຊໍ'], ['ົໄຳພະິ', 'ີຮນຍບລ'], ['ັຫກດເ້', '່າສວງ“'], ['ຜປແອຶ', 'ືທມໃຝ']],
+  khmer: [['១២៣៤៥៦', '៧៨៩០ឥឲ'], ['ឆឹេរតយ', 'ុិោផៀឪ'], ['ាសដថងហ', '្កលើ់ឮ'], ['ឋខចវប', 'នមំ។៊']],
+  burmese: [['ဆတနမအ', 'ပကငသစ'], ['ေျိ်ါ', '့ြုူး'], ['ဖထခလ', 'ဘညာရဟ']],
+  zhuyin: [['ㄅㄉˇˋㄓ', 'ˊ˙ㄚㄞㄢㄦ'], ['ㄆㄊㄍㄐㄔ', 'ㄗㄧㄛㄟㄣ'], ['ㄇㄋㄎㄑㄕ', 'ㄘㄨㄜㄠㄤ'], ['ㄈㄌㄏㄒㄖ', 'ㄙㄩㄝㄡㄥ']],
+  korean: [['ㅂㅈㄷㄱㅅ', 'ㅛㅕㅑㅐㅔ'], ['ㅁㄴㅇㄹㅎ', 'ㅗㅓㅏㅣ'], ['ㅋㅌㅊㅍ', 'ㅠㅜㅡ']],
+};
+const SYMBOLS         = [['12345', '67890'], ['-/:;(', ')€&@"'], ['.,?!', "'+#"]];
+const MORE_SYMBOLS         = [['[]{}%', '^*=<>'], ['_\\|~`', '$£¥§°'], ['•…–—', '×÷±']];
+/** The least width of shift and backspace beside the last row of one block. */
+const LEAST_SIDE = 1.25;
+const LETTERS_LABEL = 'ABC';
+const DIGITS_LABEL = '123';
+const DIGITS = '1234567890';
+function widest(rows          )         {
+  return Math.max(...rows.map((row) => row.length));
+}
+function lettersIn(row        , x        , y        )        {
+  return row.split('').map((label, i) => ({ kind: 'letter', label, x: x + i, y, w: 1 }));
+}
+function joined([left, right]                  )         {
+  return left.charAt(left.length - 1) === right.charAt(0) ? left + right.slice(1) : left + right;
+}
+/** The keys of a row above the others; without labels there is no such row. */
+/** Puts a row above the other rows and shares its keys between the parts of the board. */
+function withTopRow(layout        , { kind, labels }        , parts                                )         {
+  if (labels.length === 0) return layout;
+  const each = Math.ceil(labels.length / parts.length);
+  const top = labels.split('').map((label, i)      => {
+    const { x, width } = parts[Math.floor(i / each)];
+    const w = width / each;
+    return { kind, label, x: x + (i % each) * w, y: 0, w };
+  });
+  return { ...layout, rows: layout.rows + 1, keys: [...top, ...layout.keys.map((key) => ({ ...key, y: key.y + 1 }))] };
+}
+/** The keys that change what the others write: beside the last letters and beside the space bar. */
+const SHIFT                     = { kind: 'shift', label: 'shift' };
+/** Without a bottom row the corner leads back to the letters. */
+function symbolSwitches({ bottomRow }       , corner                    )           {
+  return { corner: bottomRow ? corner : { kind: 'layer', label: LETTERS_LABEL }, layer: LETTERS_LABEL };
+}
+function oneBlock(halves        , shape       , switches          , top        )         {
+  const rows = halves.map(joined);
+  const last = rows.length - 1;
+  const columns = Math.max(widest(rows), rows[last].length + 2 * LEAST_SIDE);
+  const side = (columns - rows[last].length) / 2;
+  const keys = rows.flatMap((row, y) => lettersIn(row, (columns - row.length) / 2, y));
+  keys.push({ ...switches.corner, x: 0, y: last, w: side });
+  keys.push({ kind: 'back', label: 'back', x: columns - side, y: last, w: side });
+  if (shape.bottomRow) keys.push(...bottomKeys(columns, last + 1, switches.layer, shape.periodKey));
+  const layout = { columns, rows: rows.length + (shape.bottomRow ? 1 : 0), keys };
+  return withTopRow(layout, top, [{ x: 0, width: columns }]);
+}
+/** The space bar, with the full stop key at its right end when that is on. */
+function spaceKeys(x        , y        , w        , hasPeriod         )        {
+  const space      = { kind: 'space', label: 'space', x, y, w: hasPeriod ? w - 1 : w };
+  return hasPeriod ? [space, { kind: 'period', label: '.', x: x + w - 1, y, w: 1 }] : [space];
+}
+function bottomKeys(columns        , y        , layerLabel        , hasPeriod         )        {
+  return [
+    { kind: 'layer', label: layerLabel, x: 0, y, w: 1.5 },
+    ...spaceKeys(1.5, y, columns - 3.5, hasPeriod),
+    { kind: 'action', label: 'action', x: columns - 2, y, w: 2 },
+  ];
+}
+function twoHalves(halves        , shape       , switches          , top        )         {
+  const last = halves.length - 1;
+  const [lastLeft, lastRight] = halves[last];
+  const leftWidth = Math.max(widest(halves.map(([left]) => left)), lastLeft.length + 1);
+  const rightWidth = Math.max(widest(halves.map(([, right]) => right)), lastRight.length + 1);
+  const columns = Math.max(shape.columns, leftWidth + rightWidth + 2);
+  const rightX = columns - rightWidth;
+  // Short rows sit at the inner ends, where both hands start.
+  const keys = halves.flatMap(([left, right], y) => [
+    ...lettersIn(left, leftWidth - left.length, y), ...lettersIn(right, rightX, y),
+  ]);
+  const backX = rightX + lastRight.length;
+  keys.push({ ...switches.corner, x: 0, y: last, w: leftWidth - lastLeft.length });
+  keys.push({ kind: 'back', label: 'back', x: backX, y: last, w: columns - backX });
+  if (shape.bottomRow) keys.push(...splitBottomKeys(columns, last + 1, leftWidth, rightWidth, switches.layer, shape.periodKey));
+  const layout = { columns, rows: halves.length + (shape.bottomRow ? 1 : 0), keys };
+  return withTopRow(layout, top, [{ x: 0, width: leftWidth }, { x: rightX, width: rightWidth }]);
+}
+function splitBottomKeys(
+  columns        , y        , left        , right        , layerLabel        , hasPeriod         ,
+)        {
+  return [
+    { kind: 'layer', label: layerLabel, x: 0, y, w: 1 },
+    { kind: 'space', label: 'space', x: 1, y, w: left - 1 },
+    ...spaceKeys(columns - right, y, right - 2, hasPeriod),
+    { kind: 'action', label: 'action', x: columns - 2, y, w: 2 },
+  ];
+}
+function board(halves        , shape       , switches          , top        )         {
+  return shape.columns > 0 ? twoHalves(halves, shape, switches, top) : oneBlock(halves, shape, switches, top);
+}
+/** The letter orders that fit a language; other scripts have one each. */
+function arrangementsOf(language          )                {
+  const own = LANGUAGES[language].letters;
+  return ARRANGEMENTS.includes(own) ? ARRANGEMENTS : [own];
+}
+function letterLayout(language          , shape       )         {
+  const chosen = shape.letters[language];
+  const arrangement = chosen === undefined ? LANGUAGES[language].letters : chosen;
+  return board(LETTERS[arrangement], shape, { corner: SHIFT, layer: DIGITS_LABEL }, { kind: 'digit', labels: shape.numberRow ? DIGITS : '' });
+}
+/** Backspace, and ABC in the place of 123 or shift, stay where the letters have them; a key for each group of emoji fills the row beside ABC. */
+function emojiLayout(letters        , groups        )         {
+  const placeOf = (wanted         )                  => letters.keys.find(({ kind }) => kind === wanted);
+  const [back, under, shift] = [placeOf('back')       , placeOf('layer'), placeOf('shift')       ];
+  const { x, y, w } = under ?? shift;
+  const end = under === undefined ? back.x : letters.columns;
+  const width = (end - x - w) / groups;
+  const tabs = Array.from({ length: groups }, (_, i)      => ({ kind: 'emojiGroup', label: String(i), x: x + w + i * width, y, w: width }));
+  return {
+    ...letters,
+    keys: [back, { kind: 'layer', label: LETTERS_LABEL, x, y, w }, { kind: 'search', label: 'search', x: back.x, y: 0, w: back.w }, ...tabs],
+  };
+}
+/** Accents with capitals need shift, so that only a swipe on it leads to the second page there. */
+function symbolLayout(language          , shape       )         {
+  const { extras } = LANGUAGES[language];
+  const corner                     = extras !== extras.toUpperCase() ? SHIFT : { kind: 'page', label: '#+=' };
+  return board(SYMBOLS, shape, symbolSwitches(shape, corner), { kind: 'extra', labels: extras });
+}
+function moreSymbolLayout(shape       )         {
+  return board(MORE_SYMBOLS, shape, symbolSwitches(shape, { kind: 'page', label: DIGITS_LABEL }), { kind: 'extra', labels: '' });
+}
+/** Equal boxes in rows, for themes, clips and characters. */
+function gridLayout(columns        , boxes                                    )         {
+  const keys        = boxes.map(({ kind, label }, i) => ({ kind, label, x: i % columns, y: Math.floor(i / columns), w: 1 }));
+  return { columns, rows: Math.ceil(boxes.length / columns), keys };
+}
+function centerOf(key     )        {
+  return { x: key.x + key.w / 2, y: key.y + 0.5 };
+}
+function squaredGap(key     , point       )         {
+  const dx = Math.max(key.x - point.x, 0, point.x - key.x - key.w);
+  const dy = Math.max(key.y - point.y, 0, point.y - key.y - 1);
+  return dx * dx + dy * dy;
+}
+/** The key under a point; points in margins belong to the nearest key. */
+function keyAt(layout        , point       )      {
+  let nearest = layout.keys[0];
+  for (const key of layout.keys) {
+    if (squaredGap(key, point) < squaredGap(nearest, point)) nearest = key;
+  }
+  return nearest;
+}
+const SURE_RADIUS = 0.35;
+const PREDICTION_PULL = 0.16;
+/** Frequencies are logarithmic; a letter this much rarer than the likeliest one gets no larger zone. */
+const PREDICTION_RANGE = 60;
+/** How far beyond its own border a key still wins, when it fits the word and the key under the finger does not. */
+const OVERSHOOT = 0.3;
+function keysNear(layout        , point       , fits                       )        {
+  return layout.keys.filter((key) => fits(key) && squaredGap(key, point) < OVERSHOOT ** 2);
+}
+/** The space bar when a tap just missed it: after a complete word, on a letter that cannot continue it. */
+function missedSpace(layout        , point       , next                     , hit     )                  {
+  return next.has(hit.label) ? undefined : keysNear(layout, point, ({ kind }) => kind === 'space')[0];
+}
+/** Near its border, a likely letter wins over each of these keys. */
+const YIELDING            = ['shift', 'back', 'space', 'layer', 'action'];
+/**
+ * The key for a tap while a word is typed. Near a border, the likelier next letter gets the larger zone, also against
+ * shift, backspace, the space bar, 123 and the action key. After a complete word the space bar has the larger zone.
+ */
+function aimedKey(layout        , point       , next                     , isFinished         )      {
+  const hit = keyAt(layout, point);
+  if (hit.kind === 'letter') return (isFinished ? missedSpace(layout, point, next, hit) : undefined) ?? letterKeyAt(layout, point, next);
+  if (!YIELDING.includes(hit.kind) || (hit.kind === 'space' && isFinished)) return hit;
+  const letters = keysNear(layout, point, ({ kind, label }) => kind === 'letter' && next.has(label));
+  return letters.length === 0 ? hit : letterKeyAt({ ...layout, keys: letters }, point, next);
+}
+/** The letter key for a tap; near a border, the likelier next letter gets the larger zone. */
+function letterKeyAt(layout        , point       , next                     )      {
+  const distance = (key     )         => {
+    const center = centerOf(key);
+    return (center.x - point.x) ** 2 + (center.y - point.y) ** 2;
+  };
+  const hit = keyAt(layout, point);
+  if (hit.kind !== 'letter' || distance(hit) < SURE_RADIUS ** 2) return hit;
+  const likeliest = Math.max(0, ...next.values());
+  const pull = (key     )         => {
+    const likelihood = next.get(key.label);
+    if (likelihood === undefined) return 0;
+    return PREDICTION_PULL * Math.max(0, 1 - (likeliest - likelihood) / PREDICTION_RANGE);
+  };
+  let winner = hit;
+  for (const key of layout.keys) {
+    if (key.kind === 'letter' && distance(key) - pull(key) < distance(winner) - pull(winner)) winner = key;
+  }
+  return winner;
+}
+return { ARRANGEMENTS, arrangementsOf, letterLayout, emojiLayout, symbolLayout, moreSymbolLayout, gridLayout, centerOf, keyAt, aimedKey, letterKeyAt };
+})();
+const part6 = (() => {
+/** Written by scripts/build-emoji.ts from Unicode's emoji-test.txt. */
+const EMOJI_GROUPS               = [
+  {
+    name: 'Smileys & People',
+    emojis: '😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 🫠 😉 😊 😇 🥰 😍 🤩 😘 😗 ☺️ 😚 😙 🥲 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🫢 🫣 🤫 🤔 🫡 🤐 🤨 😐 😑 😶 🫥 😶‍🌫️ 😏 😒 🙄 😬 😮‍💨 🤥 🫨 🙂‍↔️ 🙂‍↕️ 😌 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 😵‍💫 🤯 🤠 🥳 🥸 😎 🤓 🧐 😕 🫤 😟 🙁 ☹️ 😮 😯 😲 😳 🥺 🥹 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 ☠️ 💩 🤡 👹 👺 👻 👽 👾 🤖 😺 😸 😹 😻 😼 😽 🙀 😿 😾 🙈 🙉 🙊 💌 💘 💝 💖 💗 💓 💞 💕 💟 ❣️ 💔 ❤️‍🔥 ❤️‍🩹 ❤️ 🩷 🧡 💛 💚 💙 🩵 💜 🤎 🖤 🩶 🤍 💋 💯 💢 💥 💫 💦 💨 🕳️ 💬 👁️‍🗨️ 🗨️ 🗯️ 💭 💤 👋 🤚 🖐️ ✋ 🖖 🫱 🫲 🫳 🫴 🫷 🫸 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 🫵 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦾 🦿 🦵 🦶 👂 🦻 👃 🧠 🫀 🫁 🦷 🦴 👀 👁️ 👅 👄 🫦 👶 🧒 👦 👧 🧑 👱 👨 🧔 🧔‍♂️ 🧔‍♀️ 👨‍🦰 👨‍🦱 👨‍🦳 👨‍🦲 👩 👩‍🦰 🧑‍🦰 👩‍🦱 🧑‍🦱 👩‍🦳 🧑‍🦳 👩‍🦲 🧑‍🦲 👱‍♀️ 👱‍♂️ 🧓 👴 👵 🙍 🙍‍♂️ 🙍‍♀️ 🙎 🙎‍♂️ 🙎‍♀️ 🙅 🙅‍♂️ 🙅‍♀️ 🙆 🙆‍♂️ 🙆‍♀️ 💁 💁‍♂️ 💁‍♀️ 🙋 🙋‍♂️ 🙋‍♀️ 🧏 🧏‍♂️ 🧏‍♀️ 🙇 🙇‍♂️ 🙇‍♀️ 🤦 🤦‍♂️ 🤦‍♀️ 🤷 🤷‍♂️ 🤷‍♀️ 🧑‍⚕️ 👨‍⚕️ 👩‍⚕️ 🧑‍🎓 👨‍🎓 👩‍🎓 🧑‍🏫 👨‍🏫 👩‍🏫 🧑‍⚖️ 👨‍⚖️ 👩‍⚖️ 🧑‍🌾 👨‍🌾 👩‍🌾 🧑‍🍳 👨‍🍳 👩‍🍳 🧑‍🔧 👨‍🔧 👩‍🔧 🧑‍🏭 👨‍🏭 👩‍🏭 🧑‍💼 👨‍💼 👩‍💼 🧑‍🔬 👨‍🔬 👩‍🔬 🧑‍💻 👨‍💻 👩‍💻 🧑‍🎤 👨‍🎤 👩‍🎤 🧑‍🎨 👨‍🎨 👩‍🎨 🧑‍✈️ 👨‍✈️ 👩‍✈️ 🧑‍🚀 👨‍🚀 👩‍🚀 🧑‍🚒 👨‍🚒 👩‍🚒 👮 👮‍♂️ 👮‍♀️ 🕵️ 🕵️‍♂️ 🕵️‍♀️ 💂 💂‍♂️ 💂‍♀️ 🥷 👷 👷‍♂️ 👷‍♀️ 🫅 🤴 👸 👳 👳‍♂️ 👳‍♀️ 👲 🧕 🤵 🤵‍♂️ 🤵‍♀️ 👰 👰‍♂️ 👰‍♀️ 🤰 🫃 🫄 🤱 👩‍🍼 👨‍🍼 🧑‍🍼 👼 🎅 🤶 🧑‍🎄 🦸 🦸‍♂️ 🦸‍♀️ 🦹 🦹‍♂️ 🦹‍♀️ 🧙 🧙‍♂️ 🧙‍♀️ 🧚 🧚‍♂️ 🧚‍♀️ 🧛 🧛‍♂️ 🧛‍♀️ 🧜 🧜‍♂️ 🧜‍♀️ 🧝 🧝‍♂️ 🧝‍♀️ 🧞 🧞‍♂️ 🧞‍♀️ 🧟 🧟‍♂️ 🧟‍♀️ 🧌 💆 💆‍♂️ 💆‍♀️ 💇 💇‍♂️ 💇‍♀️ 🚶 🚶‍♂️ 🚶‍♀️ 🚶‍➡️ 🚶‍♀️‍➡️ 🚶‍♂️‍➡️ 🧍 🧍‍♂️ 🧍‍♀️ 🧎 🧎‍♂️ 🧎‍♀️ 🧎‍➡️ 🧎‍♀️‍➡️ 🧎‍♂️‍➡️ 🧑‍🦯 🧑‍🦯‍➡️ 👨‍🦯 👨‍🦯‍➡️ 👩‍🦯 👩‍🦯‍➡️ 🧑‍🦼 🧑‍🦼‍➡️ 👨‍🦼 👨‍🦼‍➡️ 👩‍🦼 👩‍🦼‍➡️ 🧑‍🦽 🧑‍🦽‍➡️ 👨‍🦽 👨‍🦽‍➡️ 👩‍🦽 👩‍🦽‍➡️ 🏃 🏃‍♂️ 🏃‍♀️ 🏃‍➡️ 🏃‍♀️‍➡️ 🏃‍♂️‍➡️ 💃 🕺 🕴️ 👯 👯‍♂️ 👯‍♀️ 🧖 🧖‍♂️ 🧖‍♀️ 🧗 🧗‍♂️ 🧗‍♀️ 🤺 🏇 ⛷️ 🏂 🏌️ 🏌️‍♂️ 🏌️‍♀️ 🏄 🏄‍♂️ 🏄‍♀️ 🚣 🚣‍♂️ 🚣‍♀️ 🏊 🏊‍♂️ 🏊‍♀️ ⛹️ ⛹️‍♂️ ⛹️‍♀️ 🏋️ 🏋️‍♂️ 🏋️‍♀️ 🚴 🚴‍♂️ 🚴‍♀️ 🚵 🚵‍♂️ 🚵‍♀️ 🤸 🤸‍♂️ 🤸‍♀️ 🤼 🤼‍♂️ 🤼‍♀️ 🤽 🤽‍♂️ 🤽‍♀️ 🤾 🤾‍♂️ 🤾‍♀️ 🤹 🤹‍♂️ 🤹‍♀️ 🧘 🧘‍♂️ 🧘‍♀️ 🛀 🛌 🧑‍🤝‍🧑 👭 👫 👬 💏 👩‍❤️‍💋‍👨 👨‍❤️‍💋‍👨 👩‍❤️‍💋‍👩 💑 👩‍❤️‍👨 👨‍❤️‍👨 👩‍❤️‍👩 👨‍👩‍👦 👨‍👩‍👧 👨‍👩‍👧‍👦 👨‍👩‍👦‍👦 👨‍👩‍👧‍👧 👨‍👨‍👦 👨‍👨‍👧 👨‍👨‍👧‍👦 👨‍👨‍👦‍👦 👨‍👨‍👧‍👧 👩‍👩‍👦 👩‍👩‍👧 👩‍👩‍👧‍👦 👩‍👩‍👦‍👦 👩‍👩‍👧‍👧 👨‍👦 👨‍👦‍👦 👨‍👧 👨‍👧‍👦 👨‍👧‍👧 👩‍👦 👩‍👦‍👦 👩‍👧 👩‍👧‍👦 👩‍👧‍👧 🗣️ 👤 👥 🫂 👪 🧑‍🧑‍🧒 🧑‍🧑‍🧒‍🧒 🧑‍🧒 🧑‍🧒‍🧒 👣'.split(' '),
+    names: 'grinning face smiling|grinning face with big eyes smiling|grinning face with smiling eyes|beaming face with smiling eyes|grinning squinting face smiling|grinning face with sweat smiling|rolling on the floor laughing face smiling|face with tears of joy smiling|slightly smiling face|upside down face smiling|melting face smiling|winking face smiling|smiling face with eyes|smiling face with halo|smiling face with hearts affection|smiling face with heart eyes affection|star struck face affection|face blowing a kiss affection|kissing face affection|smiling face affection|kissing face with closed eyes affection|kissing face with smiling eyes affection|smiling face with tear affection|face savoring food tongue|face with tongue|winking face with tongue|zany face tongue|squinting face with tongue|money mouth face tongue|smiling face with open hands hand|face with hand over mouth|face with open eyes and hand over mouth|face with peeking eye hand|shushing face hand|thinking face hand|saluting face hand|zipper mouth face neutral skeptical|face with raised eyebrow neutral skeptical|neutral face skeptical|expressionless face neutral skeptical|face without mouth neutral skeptical|dotted line face neutral skeptical|face in clouds neutral skeptical|smirking face neutral skeptical|unamused face neutral skeptical|face with rolling eyes neutral skeptical|grimacing face neutral skeptical|face exhaling neutral skeptical|lying face neutral skeptical|shaking face neutral skeptical|head shaking horizontally face neutral skeptical|head shaking vertically face neutral skeptical|relieved face sleepy|pensive face sleepy|sleepy face|drooling face sleepy|sleeping face sleepy|face with medical mask unwell|face with thermometer unwell|face with head bandage unwell|nauseated face unwell|face vomiting unwell|sneezing face unwell|hot face unwell|cold face unwell|woozy face unwell|face with crossed out eyes unwell|face with spiral eyes unwell|exploding head face unwell|cowboy hat face|partying face hat|disguised face hat|smiling face with sunglasses glasses|nerd face glasses|face with monocle glasses|confused face concerned|face with diagonal mouth concerned|worried face concerned|slightly frowning face concerned|frowning face concerned|face with open mouth concerned|hushed face concerned|astonished face concerned|flushed face concerned|pleading face concerned|face holding back tears concerned|frowning face with open mouth concerned|anguished face concerned|fearful face concerned|anxious face with sweat concerned|sad but relieved face concerned|crying face concerned|loudly crying face concerned|face screaming in fear concerned|confounded face concerned|persevering face concerned|disappointed face concerned|downcast face with sweat concerned|weary face concerned|tired face concerned|yawning face concerned|face with steam from nose negative|enraged face negative|angry face negative|face with symbols on mouth negative|smiling face with horns negative|angry face with horns negative|skull face negative|skull and crossbones face negative|pile of poo face costume|clown face costume|ogre face costume|goblin face costume|ghost face costume|alien face costume|alien monster face costume|robot face costume|grinning cat face|grinning cat with smiling eyes face|cat with tears of joy face|smiling cat with heart eyes face|cat with wry smile face|kissing cat face|weary cat face|crying cat face|pouting cat face|see no evil monkey face|hear no evil monkey face|speak no evil monkey face|love letter heart|heart with arrow|heart with ribbon|sparkling heart|growing heart|beating heart|revolving hearts heart|two hearts heart|heart decoration|heart exclamation|broken heart|heart on fire|mending heart|red heart|pink heart|orange heart|yellow heart|green heart|blue heart|light blue heart|purple heart|brown heart|black heart|grey heart|white heart|kiss mark emotion|hundred points emotion|anger symbol emotion|collision emotion|dizzy emotion|sweat droplets emotion|dashing away emotion|hole emotion|speech balloon emotion|eye in speech bubble emotion|left speech bubble emotion|right anger bubble emotion|thought balloon emotion|zzz emotion|waving hand fingers open|raised back of hand fingers open|hand with fingers splayed open|raised hand fingers open|vulcan salute hand fingers open|rightwards hand fingers open|leftwards hand fingers open|palm down hand fingers open|palm up hand fingers open|leftwards pushing hand fingers open|rightwards pushing hand fingers open|ok hand fingers partial|pinched fingers hand partial|pinching hand fingers partial|victory hand fingers partial|crossed fingers hand partial|hand with index finger and thumb crossed fingers partial|love you gesture hand fingers partial|sign of the horns hand fingers partial|call me hand fingers partial|backhand index pointing left hand single finger|backhand index pointing right hand single finger|backhand index pointing up hand single finger|middle finger hand single|backhand index pointing down hand single finger|index pointing up hand single finger|index pointing at the viewer hand single finger|thumbs up hand fingers closed|thumbs down hand fingers closed|raised fist hand fingers closed|oncoming fist hand fingers closed|left facing fist hand fingers closed|right facing fist hand fingers closed|clapping hands|raising hands|heart hands|open hands|palms up together hands|handshake hands|folded hands|writing hand prop|nail polish hand prop|selfie hand prop|flexed biceps body parts|mechanical arm body parts|mechanical leg body parts|leg body parts|foot body parts|ear body parts|ear with hearing aid body parts|nose body parts|brain body parts|anatomical heart body parts|lungs body parts|tooth body parts|bone body parts|eyes body parts|eye body parts|tongue body parts|mouth body parts|biting lip body parts|baby person|child person|boy person|girl person|person|person blond hair|man person|person beard|man beard person|woman beard person|man red hair person|man curly hair person|man white hair person|man bald person|woman person|woman red hair person|person red hair|woman curly hair person|person curly hair|woman white hair person|person white hair|woman bald person|person bald|woman blond hair person|man blond hair person|older person|old man person|old woman person|person frowning gesture|man frowning person gesture|woman frowning person gesture|person pouting gesture|man pouting person gesture|woman pouting person gesture|person gesturing no gesture|man gesturing no person gesture|woman gesturing no person gesture|person gesturing ok gesture|man gesturing ok person gesture|woman gesturing ok person gesture|person tipping hand gesture|man tipping hand person gesture|woman tipping hand person gesture|person raising hand gesture|man raising hand person gesture|woman raising hand person gesture|deaf person gesture|deaf man person gesture|deaf woman person gesture|person bowing gesture|man bowing person gesture|woman bowing person gesture|person facepalming gesture|man facepalming person gesture|woman facepalming person gesture|person shrugging gesture|man shrugging person gesture|woman shrugging person gesture|health worker person role|man health worker person role|woman health worker person role|student person role|man student person role|woman student person role|teacher person role|man teacher person role|woman teacher person role|judge person role|man judge person role|woman judge person role|farmer person role|man farmer person role|woman farmer person role|cook person role|man cook person role|woman cook person role|mechanic person role|man mechanic person role|woman mechanic person role|factory worker person role|man factory worker person role|woman factory worker person role|office worker person role|man office worker person role|woman office worker person role|scientist person role|man scientist person role|woman scientist person role|technologist person role|man technologist person role|woman technologist person role|singer person role|man singer person role|woman singer person role|artist person role|man artist person role|woman artist person role|pilot person role|man pilot person role|woman pilot person role|astronaut person role|man astronaut person role|woman astronaut person role|firefighter person role|man firefighter person role|woman firefighter person role|police officer person role|man police officer person role|woman police officer person role|detective person role|man detective person role|woman detective person role|guard person role|man guard person role|woman guard person role|ninja person role|construction worker person role|man construction worker person role|woman construction worker person role|person with crown role|prince person role|princess person role|person wearing turban role|man wearing turban person role|woman wearing turban person role|person with skullcap role|woman with headscarf person role|person in tuxedo role|man in tuxedo person role|woman in tuxedo person role|person with veil role|man with veil person role|woman with veil person role|pregnant woman person role|pregnant man person role|pregnant person role|breast feeding person role|woman feeding baby person role|man feeding baby person role|person feeding baby role|baby angel person fantasy|santa claus person fantasy|mrs claus person fantasy|mx claus person fantasy|superhero person fantasy|man superhero person fantasy|woman superhero person fantasy|supervillain person fantasy|man supervillain person fantasy|woman supervillain person fantasy|mage person fantasy|man mage person fantasy|woman mage person fantasy|fairy person fantasy|man fairy person fantasy|woman fairy person fantasy|vampire person fantasy|man vampire person fantasy|woman vampire person fantasy|merperson person fantasy|merman person fantasy|mermaid person fantasy|elf person fantasy|man elf person fantasy|woman elf person fantasy|genie person fantasy|man genie person fantasy|woman genie person fantasy|zombie person fantasy|man zombie person fantasy|woman zombie person fantasy|troll person fantasy|person getting massage activity|man getting massage person activity|woman getting massage person activity|person getting haircut activity|man getting haircut person activity|woman getting haircut person activity|person walking activity|man walking person activity|woman walking person activity|person walking facing right activity|woman walking facing right person activity|man walking facing right person activity|person standing activity|man standing person activity|woman standing person activity|person kneeling activity|man kneeling person activity|woman kneeling person activity|person kneeling facing right activity|woman kneeling facing right person activity|man kneeling facing right person activity|person with white cane activity|person with white cane facing right activity|man with white cane person activity|man with white cane facing right person activity|woman with white cane person activity|woman with white cane facing right person activity|person in motorized wheelchair activity|person in motorized wheelchair facing right activity|man in motorized wheelchair person activity|man in motorized wheelchair facing right person activity|woman in motorized wheelchair person activity|woman in motorized wheelchair facing right person activity|person in manual wheelchair activity|person in manual wheelchair facing right activity|man in manual wheelchair person activity|man in manual wheelchair facing right person activity|woman in manual wheelchair person activity|woman in manual wheelchair facing right person activity|person running activity|man running person activity|woman running person activity|person running facing right activity|woman running facing right person activity|man running facing right person activity|woman dancing person activity|man dancing person activity|person in suit levitating activity|people with bunny ears person activity|men with bunny ears person activity|women with bunny ears person activity|person in steamy room activity|man in steamy room person activity|woman in steamy room person activity|person climbing activity|man climbing person activity|woman climbing person activity|person fencing sport|horse racing person sport|skier person sport|snowboarder person sport|person golfing sport|man golfing person sport|woman golfing person sport|person surfing sport|man surfing person sport|woman surfing person sport|person rowing boat sport|man rowing boat person sport|woman rowing boat person sport|person swimming sport|man swimming person sport|woman swimming person sport|person bouncing ball sport|man bouncing ball person sport|woman bouncing ball person sport|person lifting weights sport|man lifting weights person sport|woman lifting weights person sport|person biking sport|man biking person sport|woman biking person sport|person mountain biking sport|man mountain biking person sport|woman mountain biking person sport|person cartwheeling sport|man cartwheeling person sport|woman cartwheeling person sport|people wrestling person sport|men wrestling person sport|women wrestling person sport|person playing water polo sport|man playing water polo person sport|woman playing water polo person sport|person playing handball sport|man playing handball person sport|woman playing handball person sport|person juggling sport|man juggling person sport|woman juggling person sport|person in lotus position resting|man in lotus position person resting|woman in lotus position person resting|person taking bath resting|person in bed resting|people holding hands family|women holding hands family|woman and man holding hands family|men holding hands family|kiss family|kiss woman man family|kiss man family|kiss woman family|couple with heart family|couple with heart woman man family|couple with heart man family|couple with heart woman family|family man woman boy|family man woman girl|family man woman girl boy|family man woman boy|family man woman girl|family man boy|family man girl|family man girl boy|family man boy|family man girl|family woman boy|family woman girl|family woman girl boy|family woman boy|family woman girl|family man boy|family man boy|family man girl|family man girl boy|family man girl|family woman boy|family woman boy|family woman girl|family woman girl boy|family woman girl|speaking head person symbol|bust in silhouette person symbol|busts in silhouette person symbol|people hugging person symbol|family person symbol|family adult child person symbol|family adult child person symbol|family adult child person symbol|family adult child person symbol|footprints person symbol'.split('|'),
+  },
+  {
+    name: 'Animals & Nature',
+    emojis: '🐵 🐒 🦍 🦧 🐶 🐕 🦮 🐕‍🦺 🐩 🐺 🦊 🦝 🐱 🐈 🐈‍⬛ 🦁 🐯 🐅 🐆 🐴 🫎 🫏 🐎 🦄 🦓 🦌 🦬 🐮 🐂 🐃 🐄 🐷 🐖 🐗 🐽 🐏 🐑 🐐 🐪 🐫 🦙 🦒 🐘 🦣 🦏 🦛 🐭 🐁 🐀 🐹 🐰 🐇 🐿️ 🦫 🦔 🦇 🐻 🐻‍❄️ 🐨 🐼 🦥 🦦 🦨 🦘 🦡 🐾 🦃 🐔 🐓 🐣 🐤 🐥 🐦 🐧 🕊️ 🦅 🦆 🦢 🦉 🦤 🪶 🦩 🦚 🦜 🪽 🐦‍⬛ 🪿 🐦‍🔥 🐸 🐊 🐢 🦎 🐍 🐲 🐉 🦕 🦖 🐳 🐋 🐬 🦭 🐟 🐠 🐡 🦈 🐙 🐚 🪸 🪼 🐌 🦋 🐛 🐜 🐝 🪲 🐞 🦗 🪳 🕷️ 🕸️ 🦂 🦟 🪰 🪱 🦠 💐 🌸 💮 🪷 🏵️ 🌹 🥀 🌺 🌻 🌼 🌷 🪻 🌱 🪴 🌲 🌳 🌴 🌵 🌾 🌿 ☘️ 🍀 🍁 🍂 🍃 🪹 🪺 🍄'.split(' '),
+    names: 'monkey face animal mammal|monkey animal mammal|gorilla animal mammal|orangutan animal mammal|dog face animal mammal|dog animal mammal|guide dog animal mammal|service dog animal mammal|poodle animal mammal|wolf animal mammal|fox animal mammal|raccoon animal mammal|cat face animal mammal|cat animal mammal|black cat animal mammal|lion animal mammal|tiger face animal mammal|tiger animal mammal|leopard animal mammal|horse face animal mammal|moose animal mammal|donkey animal mammal|horse animal mammal|unicorn animal mammal|zebra animal mammal|deer animal mammal|bison animal mammal|cow face animal mammal|ox animal mammal|water buffalo animal mammal|cow animal mammal|pig face animal mammal|pig animal mammal|boar animal mammal|pig nose animal mammal|ram animal mammal|ewe animal mammal|goat animal mammal|camel animal mammal|two hump camel animal mammal|llama animal mammal|giraffe animal mammal|elephant animal mammal|mammoth animal mammal|rhinoceros animal mammal|hippopotamus animal mammal|mouse face animal mammal|mouse animal mammal|rat animal mammal|hamster animal mammal|rabbit face animal mammal|rabbit animal mammal|chipmunk animal mammal|beaver animal mammal|hedgehog animal mammal|bat animal mammal|bear animal mammal|polar bear animal mammal|koala animal mammal|panda animal mammal|sloth animal mammal|otter animal mammal|skunk animal mammal|kangaroo animal mammal|badger animal mammal|paw prints animal mammal|turkey animal bird|chicken animal bird|rooster animal bird|hatching chick animal bird|baby chick animal bird|front facing baby chick animal bird|bird animal|penguin animal bird|dove animal bird|eagle animal bird|duck animal bird|swan animal bird|owl animal bird|dodo animal bird|feather animal bird|flamingo animal bird|peacock animal bird|parrot animal bird|wing animal bird|black bird animal|goose animal bird|phoenix animal bird|frog animal amphibian|crocodile animal reptile|turtle animal reptile|lizard animal reptile|snake animal reptile|dragon face animal reptile|dragon animal reptile|sauropod animal reptile|t rex animal reptile|spouting whale animal marine|whale animal marine|dolphin animal marine|seal animal marine|fish animal marine|tropical fish animal marine|blowfish animal marine|shark animal marine|octopus animal marine|spiral shell animal marine|coral animal marine|jellyfish animal marine|snail animal bug|butterfly animal bug|bug animal|ant animal bug|honeybee animal bug|beetle animal bug|lady beetle animal bug|cricket animal bug|cockroach animal bug|spider animal bug|spider web animal bug|scorpion animal bug|mosquito animal bug|fly animal bug|worm animal bug|microbe animal bug|bouquet plant flower|cherry blossom plant flower|white flower plant|lotus plant flower|rosette plant flower|rose plant flower|wilted flower plant|hibiscus plant flower|sunflower plant flower|blossom plant flower|tulip plant flower|hyacinth plant flower|seedling plant other|potted plant other|evergreen tree plant other|deciduous tree plant other|palm tree plant other|cactus plant other|sheaf of rice plant other|herb plant other|shamrock plant other|four leaf clover plant other|maple leaf plant other|fallen leaf plant other|leaf fluttering in wind plant other|empty nest plant other|nest with eggs plant other|mushroom plant other'.split('|'),
+  },
+  {
+    name: 'Food & Drink',
+    emojis: '🍇 🍈 🍉 🍊 🍋 🍋‍🟩 🍌 🍍 🥭 🍎 🍏 🍐 🍑 🍒 🍓 🫐 🥝 🍅 🫒 🥥 🥑 🍆 🥔 🥕 🌽 🌶️ 🫑 🥒 🥬 🥦 🧄 🧅 🥜 🫘 🌰 🫚 🫛 🍄‍🟫 🍞 🥐 🥖 🫓 🥨 🥯 🥞 🧇 🧀 🍖 🍗 🥩 🥓 🍔 🍟 🍕 🌭 🥪 🌮 🌯 🫔 🥙 🧆 🥚 🍳 🥘 🍲 🫕 🥣 🥗 🍿 🧈 🧂 🥫 🍱 🍘 🍙 🍚 🍛 🍜 🍝 🍠 🍢 🍣 🍤 🍥 🥮 🍡 🥟 🥠 🥡 🦀 🦞 🦐 🦑 🦪 🍦 🍧 🍨 🍩 🍪 🎂 🍰 🧁 🥧 🍫 🍬 🍭 🍮 🍯 🍼 🥛 ☕ 🫖 🍵 🍶 🍾 🍷 🍸 🍹 🍺 🍻 🥂 🥃 🫗 🥤 🧋 🧃 🧉 🧊 🥢 🍽️ 🍴 🥄 🔪 🫙 🏺'.split(' '),
+    names: 'grapes food fruit|melon food fruit|watermelon food fruit|tangerine food fruit|lemon food fruit|lime food fruit|banana food fruit|pineapple food fruit|mango food fruit|red apple food fruit|green apple food fruit|pear food fruit|peach food fruit|cherries food fruit|strawberry food fruit|blueberries food fruit|kiwi fruit food|tomato food fruit|olive food fruit|coconut food fruit|avocado food vegetable|eggplant food vegetable|potato food vegetable|carrot food vegetable|ear of corn food vegetable|hot pepper food vegetable|bell pepper food vegetable|cucumber food vegetable|leafy green food vegetable|broccoli food vegetable|garlic food vegetable|onion food vegetable|peanuts food vegetable|beans food vegetable|chestnut food vegetable|ginger root food vegetable|pea pod food vegetable|brown mushroom food vegetable|bread food prepared|croissant food prepared|baguette bread food prepared|flatbread food prepared|pretzel food prepared|bagel food prepared|pancakes food prepared|waffle food prepared|cheese wedge food prepared|meat on bone food prepared|poultry leg food prepared|cut of meat food prepared|bacon food prepared|hamburger food prepared|french fries food prepared|pizza food prepared|hot dog food prepared|sandwich food prepared|taco food prepared|burrito food prepared|tamale food prepared|stuffed flatbread food prepared|falafel food prepared|egg food prepared|cooking food prepared|shallow pan of food prepared|pot of food prepared|fondue food prepared|bowl with spoon food prepared|green salad food prepared|popcorn food prepared|butter food prepared|salt food prepared|canned food prepared|bento box food asian|rice cracker food asian|rice ball food asian|cooked rice food asian|curry rice food asian|steaming bowl food asian|spaghetti food asian|roasted sweet potato food asian|oden food asian|sushi food asian|fried shrimp food asian|fish cake with swirl food asian|moon cake food asian|dango food asian|dumpling food asian|fortune cookie food asian|takeout box food asian|crab food marine|lobster food marine|shrimp food marine|squid food marine|oyster food marine|soft ice cream food sweet|shaved ice food sweet|ice cream food sweet|doughnut food sweet|cookie food sweet|birthday cake food sweet|shortcake food sweet|cupcake food sweet|pie food sweet|chocolate bar food sweet|candy food sweet|lollipop food sweet|custard food sweet|honey pot food sweet|baby bottle drink|glass of milk drink|hot beverage drink|teapot drink|teacup without handle drink|sake drink|bottle with popping cork drink|wine glass drink|cocktail glass drink|tropical drink|beer mug drink|clinking beer mugs drink|clinking glasses drink|tumbler glass drink|pouring liquid drink|cup with straw drink|bubble tea drink|beverage box drink|mate drink|ice drink|chopsticks dishware|fork and knife with plate dishware|fork and knife dishware|spoon dishware|kitchen knife dishware|jar dishware|amphora dishware'.split('|'),
+  },
+  {
+    name: 'Activity',
+    emojis: '🎃 🎄 🎆 🎇 🧨 ✨ 🎈 🎉 🎊 🎋 🎍 🎎 🎏 🎐 🎑 🧧 🎀 🎁 🎗️ 🎟️ 🎫 🎖️ 🏆 🏅 🥇 🥈 🥉 ⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍 🏓 🏸 🥊 🥋 🥅 ⛳ ⛸️ 🎣 🤿 🎽 🎿 🛷 🥌 🎯 🪀 🪁 🔫 🎱 🔮 🪄 🎮 🕹️ 🎰 🎲 🧩 🧸 🪅 🪩 🪆 ♠️ ♥️ ♦️ ♣️ ♟️ 🃏 🀄 🎴 🎭 🖼️ 🎨 🧵 🪡 🧶 🪢'.split(' '),
+    names: 'jack o lantern event|christmas tree event|fireworks event|sparkler event|firecracker event|sparkles event|balloon event|party popper event|confetti ball event|tanabata tree event|pine decoration event|japanese dolls event|carp streamer event|wind chime event|moon viewing ceremony event|red envelope event|ribbon event|wrapped gift event|reminder ribbon event|admission tickets event|ticket event|military medal award|trophy award medal|sports medal award|1st place medal award|2nd place medal award|3rd place medal award|soccer ball sport|baseball sport|softball sport|basketball sport|volleyball sport|american football sport|rugby football sport|tennis sport|flying disc sport|bowling sport|cricket game sport|field hockey sport|ice hockey sport|lacrosse sport|ping pong sport|badminton sport|boxing glove sport|martial arts uniform sport|goal net sport|flag in hole sport|ice skate sport|fishing pole sport|diving mask sport|running shirt sport|skis sport|sled sport|curling stone sport|bullseye game|yo game|kite game|water pistol game|pool 8 ball game|crystal ball game|magic wand game|video game|joystick game|slot machine game|game die|puzzle piece game|teddy bear game|pinata game|mirror ball game|nesting dolls game|spade suit game|heart suit game|diamond suit game|club suit game|chess pawn game|joker game|mahjong red dragon game|flower playing cards game|performing arts crafts|framed picture arts crafts|artist palette arts crafts|thread arts crafts|sewing needle arts crafts|yarn arts crafts|knot arts crafts'.split('|'),
+  },
+  {
+    name: 'Travel & Places',
+    emojis: '🌍 🌎 🌏 🌐 🗺️ 🗾 🧭 🏔️ ⛰️ 🌋 🗻 🏕️ 🏖️ 🏜️ 🏝️ 🏞️ 🏟️ 🏛️ 🏗️ 🧱 🪨 🪵 🛖 🏘️ 🏚️ 🏠 🏡 🏢 🏣 🏤 🏥 🏦 🏨 🏩 🏪 🏫 🏬 🏭 🏯 🏰 💒 🗼 🗽 ⛪ 🕌 🛕 🕍 ⛩️ 🕋 ⛲ ⛺ 🌁 🌃 🏙️ 🌄 🌅 🌆 🌇 🌉 ♨️ 🎠 🛝 🎡 🎢 💈 🎪 🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚉 🚊 🚝 🚞 🚋 🚌 🚍 🚎 🚐 🚑 🚒 🚓 🚔 🚕 🚖 🚗 🚘 🚙 🛻 🚚 🚛 🚜 🏎️ 🏍️ 🛵 🦽 🦼 🛺 🚲 🛴 🛹 🛼 🚏 🛣️ 🛤️ 🛢️ ⛽ 🛞 🚨 🚥 🚦 🛑 🚧 ⚓ 🛟 ⛵ 🛶 🚤 🛳️ ⛴️ 🛥️ 🚢 ✈️ 🛩️ 🛫 🛬 🪂 💺 🚁 🚟 🚠 🚡 🛰️ 🚀 🛸 🛎️ 🧳 ⌛ ⏳ ⌚ ⏰ ⏱️ ⏲️ 🕰️ 🕛 🕧 🕐 🕜 🕑 🕝 🕒 🕞 🕓 🕟 🕔 🕠 🕕 🕡 🕖 🕢 🕗 🕣 🕘 🕤 🕙 🕥 🕚 🕦 🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 🌡️ ☀️ 🌝 🌞 🪐 ⭐ 🌟 🌠 🌌 ☁️ ⛅ ⛈️ 🌤️ 🌥️ 🌦️ 🌧️ 🌨️ 🌩️ 🌪️ 🌫️ 🌬️ 🌀 🌈 🌂 ☂️ ☔ ⛱️ ⚡ ❄️ ☃️ ⛄ ☄️ 🔥 💧 🌊'.split(' '),
+    names: 'globe showing europe africa place map|globe showing americas place map|globe showing asia australia place map|globe with meridians place map|world map place|map of japan place|compass place map|snow capped mountain place geographic|mountain place geographic|volcano place geographic|mount fuji place geographic|camping place geographic|beach with umbrella place geographic|desert place geographic|desert island place geographic|national park place geographic|stadium place building|classical building place|building construction place|brick place building|rock place building|wood place building|hut place building|houses place building|derelict house place building|house place building|house with garden place building|office building place|japanese post office place building|post office place building|hospital place building|bank place building|hotel place building|love hotel place building|convenience store place building|school place building|department store place building|factory place building|japanese castle place building|castle place building|wedding place building|tokyo tower place building|statue of liberty place building|church place religious|mosque place religious|hindu temple place religious|synagogue place religious|shinto shrine place religious|kaaba place religious|fountain place other|tent place other|foggy place other|night with stars place other|cityscape place other|sunrise over mountains place other|sunrise place other|cityscape at dusk place other|sunset place other|bridge at night place other|hot springs place other|carousel horse place other|playground slide place other|ferris wheel place other|roller coaster place other|barber pole place other|circus tent place other|locomotive transport ground|railway car transport ground|high speed train transport ground|bullet train transport ground|train transport ground|metro transport ground|light rail transport ground|station transport ground|tram transport ground|monorail transport ground|mountain railway transport ground|tram car transport ground|bus transport ground|oncoming bus transport ground|trolleybus transport ground|minibus transport ground|ambulance transport ground|fire engine transport ground|police car transport ground|oncoming police car transport ground|taxi transport ground|oncoming taxi transport ground|automobile transport ground|oncoming automobile transport ground|sport utility vehicle transport ground|pickup truck transport ground|delivery truck transport ground|articulated lorry transport ground|tractor transport ground|racing car transport ground|motorcycle transport ground|motor scooter transport ground|manual wheelchair transport ground|motorized wheelchair transport ground|auto rickshaw transport ground|bicycle transport ground|kick scooter transport ground|skateboard transport ground|roller skate transport ground|bus stop transport ground|motorway transport ground|railway track transport ground|oil drum transport ground|fuel pump transport ground|wheel transport ground|police car light transport ground|horizontal traffic light transport ground|vertical traffic light transport ground|stop sign transport ground|construction transport ground|anchor transport water|ring buoy transport water|sailboat transport water|canoe transport water|speedboat transport water|passenger ship transport water|ferry transport water|motor boat transport water|ship transport water|airplane transport air|small airplane transport air|airplane departure transport air|airplane arrival transport air|parachute transport air|seat transport air|helicopter transport air|suspension railway transport air|mountain cableway transport air|aerial tramway transport air|satellite transport air|rocket transport air|flying saucer transport air|bellhop bell hotel|luggage hotel|hourglass done time|hourglass not done time|watch time|alarm clock time|stopwatch time|timer clock time|mantelpiece clock time|twelve oclock time|twelve thirty time|one oclock time|one thirty time|two oclock time|two thirty time|three oclock time|three thirty time|four oclock time|four thirty time|five oclock time|five thirty time|six oclock time|six thirty time|seven oclock time|seven thirty time|eight oclock time|eight thirty time|nine oclock time|nine thirty time|ten oclock time|ten thirty time|eleven oclock time|eleven thirty time|new moon sky weather|waxing crescent moon sky weather|first quarter moon sky weather|waxing gibbous moon sky weather|full moon sky weather|waning gibbous moon sky weather|last quarter moon sky weather|waning crescent moon sky weather|crescent moon sky weather|new moon face sky weather|first quarter moon face sky weather|last quarter moon face sky weather|thermometer sky weather|sun sky weather|full moon face sky weather|sun with face sky weather|ringed planet sky weather|star sky weather|glowing star sky weather|shooting star sky weather|milky way sky weather|cloud sky weather|sun behind cloud sky weather|cloud with lightning and rain sky weather|sun behind small cloud sky weather|sun behind large cloud sky weather|sun behind rain cloud sky weather|cloud with rain sky weather|cloud with snow sky weather|cloud with lightning sky weather|tornado sky weather|fog sky weather|wind face sky weather|cyclone sky weather|rainbow sky weather|closed umbrella sky weather|umbrella sky weather|umbrella with rain drops sky weather|umbrella on ground sky weather|high voltage sky weather|snowflake sky weather|snowman sky weather|snowman without snow sky weather|comet sky weather|fire sky weather|droplet sky weather|water wave sky weather'.split('|'),
+  },
+  {
+    name: 'Objects',
+    emojis: '👓 🕶️ 🥽 🥼 🦺 👔 👕 👖 🧣 🧤 🧥 🧦 👗 👘 🥻 🩱 🩲 🩳 👙 👚 🪭 👛 👜 👝 🛍️ 🎒 🩴 👞 👟 🥾 🥿 👠 👡 🩰 👢 🪮 👑 👒 🎩 🎓 🧢 🪖 ⛑️ 📿 💄 💍 💎 🔇 🔈 🔉 🔊 📢 📣 📯 🔔 🔕 🎼 🎵 🎶 🎙️ 🎚️ 🎛️ 🎤 🎧 📻 🎷 🪗 🎸 🎹 🎺 🎻 🪕 🥁 🪘 🪇 🪈 📱 📲 ☎️ 📞 📟 📠 🔋 🪫 🔌 💻 🖥️ 🖨️ ⌨️ 🖱️ 🖲️ 💽 💾 💿 📀 🧮 🎥 🎞️ 📽️ 🎬 📺 📷 📸 📹 📼 🔍 🔎 🕯️ 💡 🔦 🏮 🪔 📔 📕 📖 📗 📘 📙 📚 📓 📒 📃 📜 📄 📰 🗞️ 📑 🔖 🏷️ 💰 🪙 💴 💵 💶 💷 💸 💳 🧾 💹 ✉️ 📧 📨 📩 📤 📥 📦 📫 📪 📬 📭 📮 🗳️ ✏️ ✒️ 🖋️ 🖊️ 🖌️ 🖍️ 📝 💼 📁 📂 🗂️ 📅 📆 🗒️ 🗓️ 📇 📈 📉 📊 📋 📌 📍 📎 🖇️ 📏 📐 ✂️ 🗃️ 🗄️ 🗑️ 🔒 🔓 🔏 🔐 🔑 🗝️ 🔨 🪓 ⛏️ ⚒️ 🛠️ 🗡️ ⚔️ 💣 🪃 🏹 🛡️ 🪚 🔧 🪛 🔩 ⚙️ 🗜️ ⚖️ 🦯 🔗 ⛓️‍💥 ⛓️ 🪝 🧰 🧲 🪜 ⚗️ 🧪 🧫 🧬 🔬 🔭 📡 💉 🩸 💊 🩹 🩼 🩺 🩻 🚪 🛗 🪞 🪟 🛏️ 🛋️ 🪑 🚽 🪠 🚿 🛁 🪤 🪒 🧴 🧷 🧹 🧺 🧻 🪣 🧼 🫧 🪥 🧽 🧯 🛒 🚬 ⚰️ 🪦 ⚱️ 🧿 🪬 🗿 🪧 🪪'.split(' '),
+    names: 'glasses clothing|sunglasses clothing|goggles clothing|lab coat clothing|safety vest clothing|necktie clothing|t shirt clothing|jeans clothing|scarf clothing|gloves clothing|coat clothing|socks clothing|dress clothing|kimono clothing|sari clothing|one piece swimsuit clothing|briefs clothing|shorts clothing|bikini clothing|womans clothes clothing|folding hand fan clothing|purse clothing|handbag clothing|clutch bag clothing|shopping bags clothing|backpack clothing|thong sandal clothing|mans shoe clothing|running shoe clothing|hiking boot clothing|flat shoe clothing|high heeled shoe clothing|womans sandal clothing|ballet shoes clothing|womans boot clothing|hair pick clothing|crown clothing|womans hat clothing|top hat clothing|graduation cap clothing|billed cap clothing|military helmet clothing|rescue workers helmet clothing|prayer beads clothing|lipstick clothing|ring clothing|gem stone clothing|muted speaker sound|speaker low volume sound|speaker medium volume sound|speaker high volume sound|loudspeaker sound|megaphone sound|postal horn sound|bell sound|bell with slash sound|musical score music|musical note music|musical notes music|studio microphone music|level slider music|control knobs music|microphone music|headphone music|radio music|saxophone musical instrument|accordion musical instrument|guitar musical instrument|musical keyboard instrument|trumpet musical instrument|violin musical instrument|banjo musical instrument|drum musical instrument|long drum musical instrument|maracas musical instrument|flute musical instrument|mobile phone|mobile phone with arrow|telephone phone|telephone receiver phone|pager phone|fax machine phone|battery computer|low battery computer|electric plug computer|laptop computer|desktop computer|printer computer|keyboard computer|computer mouse|trackball computer|computer disk|floppy disk computer|optical disk computer|dvd computer|abacus computer|movie camera light video|film frames light video|film projector light video|clapper board light video|television light video|camera light video|camera with flash light video|video camera light|videocassette light video|magnifying glass tilted left light video|magnifying glass tilted right light video|candle light video|light bulb video|flashlight light video|red paper lantern light video|diya lamp light video|notebook with decorative cover book paper|closed book paper|open book paper|green book paper|blue book paper|orange book paper|books book paper|notebook book paper|ledger book paper|page with curl book paper|scroll book paper|page facing up book paper|newspaper book paper|rolled up newspaper book paper|bookmark tabs book paper|bookmark book paper|label book paper|money bag|coin money|yen banknote money|dollar banknote money|euro banknote money|pound banknote money|money with wings|credit card money|receipt money|chart increasing with yen money|envelope mail|e mail|incoming envelope mail|envelope with arrow mail|outbox tray mail|inbox tray mail|package mail|closed mailbox with raised flag mail|closed mailbox with lowered flag mail|open mailbox with raised flag mail|open mailbox with lowered flag mail|postbox mail|ballot box with mail|pencil writing|black nib writing|fountain pen writing|pen writing|paintbrush writing|crayon writing|memo writing|briefcase office|file folder office|open file folder office|card index dividers office|calendar office|tear off calendar office|spiral notepad office|spiral calendar office|card index office|chart increasing office|chart decreasing office|bar chart office|clipboard office|pushpin office|round pushpin office|paperclip office|linked paperclips office|straight ruler office|triangular ruler office|scissors office|card file box office|file cabinet office|wastebasket office|locked lock|unlocked lock|locked with pen lock|locked with key lock|key lock|old key lock|hammer tool|axe tool|pick tool|hammer and pick tool|hammer and wrench tool|dagger tool|crossed swords tool|bomb tool|boomerang tool|bow and arrow tool|shield tool|carpentry saw tool|wrench tool|screwdriver tool|nut and bolt tool|gear tool|clamp tool|balance scale tool|white cane tool|link tool|broken chain tool|chains tool|hook tool|toolbox tool|magnet tool|ladder tool|alembic science|test tube science|petri dish science|dna science|microscope science|telescope science|satellite antenna science|syringe medical|drop of blood medical|pill medical|adhesive bandage medical|crutch medical|stethoscope medical|x ray medical|door household|elevator household|mirror household|window household|bed household|couch and lamp household|chair household|toilet household|plunger household|shower household|bathtub household|mouse trap household|razor household|lotion bottle household|safety pin household|broom household|basket household|roll of paper household|bucket household|soap household|bubbles household|toothbrush household|sponge household|fire extinguisher household|shopping cart household|cigarette other object|coffin other object|headstone other object|funeral urn other object|nazar amulet other object|hamsa other object|moai other object|placard other object|identification card other object'.split('|'),
+  },
+  {
+    name: 'Symbols',
+    emojis: '🏧 🚮 🚰 ♿ 🚹 🚺 🚻 🚼 🚾 🛂 🛃 🛄 🛅 ⚠️ 🚸 ⛔ 🚫 🚳 🚭 🚯 🚱 🚷 📵 🔞 ☢️ ☣️ ⬆️ ↗️ ➡️ ↘️ ⬇️ ↙️ ⬅️ ↖️ ↕️ ↔️ ↩️ ↪️ ⤴️ ⤵️ 🔃 🔄 🔙 🔚 🔛 🔜 🔝 🛐 ⚛️ 🕉️ ✡️ ☸️ ☯️ ✝️ ☦️ ☪️ ☮️ 🕎 🔯 🪯 ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ ⛎ 🔀 🔁 🔂 ▶️ ⏩ ⏭️ ⏯️ ◀️ ⏪ ⏮️ 🔼 ⏫ 🔽 ⏬ ⏸️ ⏹️ ⏺️ ⏏️ 🎦 🔅 🔆 📶 🛜 📳 📴 ♀️ ♂️ ⚧️ ✖️ ➕ ➖ ➗ 🟰 ♾️ ‼️ ⁉️ ❓ ❔ ❕ ❗ 〰️ 💱 💲 ⚕️ ♻️ ⚜️ 🔱 📛 🔰 ⭕ ✅ ☑️ ✔️ ❌ ❎ ➰ ➿ 〽️ ✳️ ✴️ ❇️ ©️ ®️ ™️ #️⃣ *️⃣ 0️⃣ 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣ 6️⃣ 7️⃣ 8️⃣ 9️⃣ 🔟 🔠 🔡 🔢 🔣 🔤 🅰️ 🆎 🅱️ 🆑 🆒 🆓 ℹ️ 🆔 Ⓜ️ 🆕 🆖 🅾️ 🆗 🅿️ 🆘 🆙 🆚 🈁 🈂️ 🈷️ 🈶 🈯 🉐 🈹 🈚 🈲 🉑 🈸 🈴 🈳 ㊗️ ㊙️ 🈺 🈵 🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ◼️ ◻️ ◾ ◽ ▪️ ▫️ 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔘 🔳 🔲'.split(' '),
+    names: 'atm sign transport|litter in bin sign transport|potable water transport sign|wheelchair symbol transport sign|mens room transport sign|womens room transport sign|restroom transport sign|baby symbol transport sign|water closet transport sign|passport control transport sign|customs transport sign|baggage claim transport sign|left luggage transport sign|warning|children crossing warning|no entry warning|prohibited warning|no bicycles warning|no smoking warning|no littering warning|non potable water warning|no pedestrians warning|no mobile phones warning|no one under eighteen warning|radioactive warning|biohazard warning|up arrow|up right arrow|right arrow|down right arrow|down arrow|down left arrow|left arrow|up left arrow|up down arrow|left right arrow|right arrow curving left|left arrow curving right|right arrow curving up|right arrow curving down|clockwise vertical arrows arrow|counterclockwise arrows button arrow|back arrow|end arrow|on arrow|soon arrow|top arrow|place of worship religion|atom symbol religion|om religion|star of david religion|wheel of dharma religion|yin yang religion|latin cross religion|orthodox cross religion|star and crescent religion|peace symbol religion|menorah religion|dotted six pointed star religion|khanda religion|aries zodiac|taurus zodiac|gemini zodiac|cancer zodiac|leo zodiac|virgo zodiac|libra zodiac|scorpio zodiac|sagittarius zodiac|capricorn zodiac|aquarius zodiac|pisces zodiac|ophiuchus zodiac|shuffle tracks button av symbol|repeat button av symbol|repeat single button av symbol|play button av symbol|fast forward button av symbol|next track button av symbol|play or pause button av symbol|reverse button av symbol|fast reverse button av symbol|last track button av symbol|upwards button av symbol|fast up button av symbol|downwards button av symbol|fast down button av symbol|pause button av symbol|stop button av symbol|record button av symbol|eject button av symbol|cinema av symbol|dim button av symbol|bright button av symbol|antenna bars av symbol|wireless av symbol|vibration mode av symbol|mobile phone off av symbol|female sign gender|male sign gender|transgender symbol gender|multiply math|plus math|minus math|divide math|heavy equals sign math|infinity math|double exclamation mark punctuation|exclamation question mark punctuation|red question mark punctuation|white question mark punctuation|white exclamation mark punctuation|red exclamation mark punctuation|wavy dash punctuation|currency exchange|heavy dollar sign currency|medical symbol other|recycling symbol other|fleur de lis other symbol|trident emblem other symbol|name badge other symbol|japanese symbol for beginner other|hollow red circle other symbol|check mark button other symbol|check box with other symbol|check mark other symbol|cross mark other symbol|cross mark button other symbol|curly loop other symbol|double curly loop other symbol|part alternation mark other symbol|eight spoked asterisk other symbol|eight pointed star other symbol|sparkle other symbol|copyright other symbol|registered other symbol|trade mark other symbol|keycap|keycap|keycap 0|keycap 1|keycap 2|keycap 3|keycap 4|keycap 5|keycap 6|keycap 7|keycap 8|keycap 9|keycap 10|input latin uppercase alphanum|input latin lowercase alphanum|input numbers alphanum|input symbols alphanum|input latin letters alphanum|a button blood type alphanum|ab button blood type alphanum|b button blood type alphanum|cl button alphanum|cool button alphanum|free button alphanum|information alphanum|id button alphanum|circled m alphanum|new button alphanum|ng button alphanum|o button blood type alphanum|ok button alphanum|p button alphanum|sos button alphanum|up button alphanum|vs button alphanum|japanese here button alphanum|japanese service charge button alphanum|japanese monthly amount button alphanum|japanese not free of charge button alphanum|japanese reserved button alphanum|japanese bargain button alphanum|japanese discount button alphanum|japanese free of charge button alphanum|japanese prohibited button alphanum|japanese acceptable button alphanum|japanese application button alphanum|japanese passing grade button alphanum|japanese vacancy button alphanum|japanese congratulations button alphanum|japanese secret button alphanum|japanese open for business button alphanum|japanese no vacancy button alphanum|red circle geometric|orange circle geometric|yellow circle geometric|green circle geometric|blue circle geometric|purple circle geometric|brown circle geometric|black circle geometric|white circle geometric|red square geometric|orange square geometric|yellow square geometric|green square geometric|blue square geometric|purple square geometric|brown square geometric|black large square geometric|white large square geometric|black medium square geometric|white medium square geometric|black medium small square geometric|white medium small square geometric|black small square geometric|white small square geometric|large orange diamond geometric|large blue diamond geometric|small orange diamond geometric|small blue diamond geometric|red triangle pointed up geometric|red triangle pointed down geometric|diamond with a dot geometric|radio button geometric|white square button geometric|black square button geometric'.split('|'),
+  },
+  {
+    name: 'Flags',
+    emojis: '🏁 🚩 🎌 🏴 🏳️ 🏳️‍🌈 🏳️‍⚧️ 🏴‍☠️ 🇦🇨 🇦🇩 🇦🇪 🇦🇫 🇦🇬 🇦🇮 🇦🇱 🇦🇲 🇦🇴 🇦🇶 🇦🇷 🇦🇸 🇦🇹 🇦🇺 🇦🇼 🇦🇽 🇦🇿 🇧🇦 🇧🇧 🇧🇩 🇧🇪 🇧🇫 🇧🇬 🇧🇭 🇧🇮 🇧🇯 🇧🇱 🇧🇲 🇧🇳 🇧🇴 🇧🇶 🇧🇷 🇧🇸 🇧🇹 🇧🇻 🇧🇼 🇧🇾 🇧🇿 🇨🇦 🇨🇨 🇨🇩 🇨🇫 🇨🇬 🇨🇭 🇨🇮 🇨🇰 🇨🇱 🇨🇲 🇨🇳 🇨🇴 🇨🇵 🇨🇷 🇨🇺 🇨🇻 🇨🇼 🇨🇽 🇨🇾 🇨🇿 🇩🇪 🇩🇬 🇩🇯 🇩🇰 🇩🇲 🇩🇴 🇩🇿 🇪🇦 🇪🇨 🇪🇪 🇪🇬 🇪🇭 🇪🇷 🇪🇸 🇪🇹 🇪🇺 🇫🇮 🇫🇯 🇫🇰 🇫🇲 🇫🇴 🇫🇷 🇬🇦 🇬🇧 🇬🇩 🇬🇪 🇬🇫 🇬🇬 🇬🇭 🇬🇮 🇬🇱 🇬🇲 🇬🇳 🇬🇵 🇬🇶 🇬🇷 🇬🇸 🇬🇹 🇬🇺 🇬🇼 🇬🇾 🇭🇰 🇭🇲 🇭🇳 🇭🇷 🇭🇹 🇭🇺 🇮🇨 🇮🇩 🇮🇪 🇮🇱 🇮🇲 🇮🇳 🇮🇴 🇮🇶 🇮🇷 🇮🇸 🇮🇹 🇯🇪 🇯🇲 🇯🇴 🇯🇵 🇰🇪 🇰🇬 🇰🇭 🇰🇮 🇰🇲 🇰🇳 🇰🇵 🇰🇷 🇰🇼 🇰🇾 🇰🇿 🇱🇦 🇱🇧 🇱🇨 🇱🇮 🇱🇰 🇱🇷 🇱🇸 🇱🇹 🇱🇺 🇱🇻 🇱🇾 🇲🇦 🇲🇨 🇲🇩 🇲🇪 🇲🇫 🇲🇬 🇲🇭 🇲🇰 🇲🇱 🇲🇲 🇲🇳 🇲🇴 🇲🇵 🇲🇶 🇲🇷 🇲🇸 🇲🇹 🇲🇺 🇲🇻 🇲🇼 🇲🇽 🇲🇾 🇲🇿 🇳🇦 🇳🇨 🇳🇪 🇳🇫 🇳🇬 🇳🇮 🇳🇱 🇳🇴 🇳🇵 🇳🇷 🇳🇺 🇳🇿 🇴🇲 🇵🇦 🇵🇪 🇵🇫 🇵🇬 🇵🇭 🇵🇰 🇵🇱 🇵🇲 🇵🇳 🇵🇷 🇵🇸 🇵🇹 🇵🇼 🇵🇾 🇶🇦 🇷🇪 🇷🇴 🇷🇸 🇷🇺 🇷🇼 🇸🇦 🇸🇧 🇸🇨 🇸🇩 🇸🇪 🇸🇬 🇸🇭 🇸🇮 🇸🇯 🇸🇰 🇸🇱 🇸🇲 🇸🇳 🇸🇴 🇸🇷 🇸🇸 🇸🇹 🇸🇻 🇸🇽 🇸🇾 🇸🇿 🇹🇦 🇹🇨 🇹🇩 🇹🇫 🇹🇬 🇹🇭 🇹🇯 🇹🇰 🇹🇱 🇹🇲 🇹🇳 🇹🇴 🇹🇷 🇹🇹 🇹🇻 🇹🇼 🇹🇿 🇺🇦 🇺🇬 🇺🇲 🇺🇳 🇺🇸 🇺🇾 🇺🇿 🇻🇦 🇻🇨 🇻🇪 🇻🇬 🇻🇮 🇻🇳 🇻🇺 🇼🇫 🇼🇸 🇽🇰 🇾🇪 🇾🇹 🇿🇦 🇿🇲 🇿🇼 🏴󠁧󠁢󠁥󠁮󠁧󠁿 🏴󠁧󠁢󠁳󠁣󠁴󠁿 🏴󠁧󠁢󠁷󠁬󠁳󠁿'.split(' '),
+    names: 'chequered flag|triangular flag|crossed flags flag|black flag|white flag|rainbow flag|transgender flag|pirate flag|flag ascension island country|flag andorra country|flag united arab emirates country|flag afghanistan country|flag antigua barbuda country|flag anguilla country|flag albania country|flag armenia country|flag angola country|flag antarctica country|flag argentina country|flag american samoa country|flag austria country|flag australia country|flag aruba country|flag aland islands country|flag azerbaijan country|flag bosnia herzegovina country|flag barbados country|flag bangladesh country|flag belgium country|flag burkina faso country|flag bulgaria country|flag bahrain country|flag burundi country|flag benin country|flag st barthelemy country|flag bermuda country|flag brunei country|flag bolivia country|flag caribbean netherlands country|flag brazil country|flag bahamas country|flag bhutan country|flag bouvet island country|flag botswana country|flag belarus country|flag belize country|flag canada country|flag cocos keeling islands country|flag congo kinshasa country|flag central african republic country|flag congo brazzaville country|flag switzerland country|flag cote divoire country|flag cook islands country|flag chile country|flag cameroon country|flag china country|flag colombia country|flag clipperton island country|flag costa rica country|flag cuba country|flag cape verde country|flag curacao country|flag christmas island country|flag cyprus country|flag czechia country|flag germany country|flag diego garcia country|flag djibouti country|flag denmark country|flag dominica country|flag dominican republic country|flag algeria country|flag ceuta melilla country|flag ecuador country|flag estonia country|flag egypt country|flag western sahara country|flag eritrea country|flag spain country|flag ethiopia country|flag european union country|flag finland country|flag fiji country|flag falkland islands country|flag micronesia country|flag faroe islands country|flag france country|flag gabon country|flag united kingdom country|flag grenada country|flag georgia country|flag french guiana country|flag guernsey country|flag ghana country|flag gibraltar country|flag greenland country|flag gambia country|flag guinea country|flag guadeloupe country|flag equatorial guinea country|flag greece country|flag south georgia sandwich islands country|flag guatemala country|flag guam country|flag guinea bissau country|flag guyana country|flag hong kong sar china country|flag heard mcdonald islands country|flag honduras country|flag croatia country|flag haiti country|flag hungary country|flag canary islands country|flag indonesia country|flag ireland country|flag israel country|flag isle of man country|flag india country|flag british indian ocean territory country|flag iraq country|flag iran country|flag iceland country|flag italy country|flag jersey country|flag jamaica country|flag jordan country|flag japan country|flag kenya country|flag kyrgyzstan country|flag cambodia country|flag kiribati country|flag comoros country|flag st kitts nevis country|flag north korea country|flag south korea country|flag kuwait country|flag cayman islands country|flag kazakhstan country|flag laos country|flag lebanon country|flag st lucia country|flag liechtenstein country|flag sri lanka country|flag liberia country|flag lesotho country|flag lithuania country|flag luxembourg country|flag latvia country|flag libya country|flag morocco country|flag monaco country|flag moldova country|flag montenegro country|flag st martin country|flag madagascar country|flag marshall islands country|flag north macedonia country|flag mali country|flag myanmar burma country|flag mongolia country|flag macao sar china country|flag northern mariana islands country|flag martinique country|flag mauritania country|flag montserrat country|flag malta country|flag mauritius country|flag maldives country|flag malawi country|flag mexico country|flag malaysia country|flag mozambique country|flag namibia country|flag new caledonia country|flag niger country|flag norfolk island country|flag nigeria country|flag nicaragua country|flag netherlands country|flag norway country|flag nepal country|flag nauru country|flag niue country|flag new zealand country|flag oman country|flag panama country|flag peru country|flag french polynesia country|flag papua new guinea country|flag philippines country|flag pakistan country|flag poland country|flag st pierre miquelon country|flag pitcairn islands country|flag puerto rico country|flag palestinian territories country|flag portugal country|flag palau country|flag paraguay country|flag qatar country|flag reunion country|flag romania country|flag serbia country|flag russia country|flag rwanda country|flag saudi arabia country|flag solomon islands country|flag seychelles country|flag sudan country|flag sweden country|flag singapore country|flag st helena country|flag slovenia country|flag svalbard jan mayen country|flag slovakia country|flag sierra leone country|flag san marino country|flag senegal country|flag somalia country|flag suriname country|flag south sudan country|flag sao tome principe country|flag el salvador country|flag sint maarten country|flag syria country|flag eswatini country|flag tristan da cunha country|flag turks caicos islands country|flag chad country|flag french southern territories country|flag togo country|flag thailand country|flag tajikistan country|flag tokelau country|flag timor leste country|flag turkmenistan country|flag tunisia country|flag tonga country|flag turkiye country|flag trinidad tobago country|flag tuvalu country|flag taiwan country|flag tanzania country|flag ukraine country|flag uganda country|flag us outlying islands country|flag united nations country|flag united states country|flag uruguay country|flag uzbekistan country|flag vatican city country|flag st vincent grenadines country|flag venezuela country|flag british virgin islands country|flag us virgin islands country|flag vietnam country|flag vanuatu country|flag wallis futuna country|flag samoa country|flag kosovo country|flag yemen country|flag mayotte country|flag south africa country|flag zambia country|flag zimbabwe country|flag england subdivision|flag scotland subdivision|flag wales subdivision'.split('|'),
+  },
+];
+/** The emoji that exist in all skin tones. */
+const TONED              = new Set('👋 🤚 🖐️ ✋ 🖖 🫱 🫲 🫳 🫴 🫷 🫸 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 🫵 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦵 🦶 👂 🦻 👃 👶 🧒 👦 👧 🧑 👱 👨 🧔 🧔‍♂️ 🧔‍♀️ 👨‍🦰 👨‍🦱 👨‍🦳 👨‍🦲 👩 👩‍🦰 🧑‍🦰 👩‍🦱 🧑‍🦱 👩‍🦳 🧑‍🦳 👩‍🦲 🧑‍🦲 👱‍♀️ 👱‍♂️ 🧓 👴 👵 🙍 🙍‍♂️ 🙍‍♀️ 🙎 🙎‍♂️ 🙎‍♀️ 🙅 🙅‍♂️ 🙅‍♀️ 🙆 🙆‍♂️ 🙆‍♀️ 💁 💁‍♂️ 💁‍♀️ 🙋 🙋‍♂️ 🙋‍♀️ 🧏 🧏‍♂️ 🧏‍♀️ 🙇 🙇‍♂️ 🙇‍♀️ 🤦 🤦‍♂️ 🤦‍♀️ 🤷 🤷‍♂️ 🤷‍♀️ 🧑‍⚕️ 👨‍⚕️ 👩‍⚕️ 🧑‍🎓 👨‍🎓 👩‍🎓 🧑‍🏫 👨‍🏫 👩‍🏫 🧑‍⚖️ 👨‍⚖️ 👩‍⚖️ 🧑‍🌾 👨‍🌾 👩‍🌾 🧑‍🍳 👨‍🍳 👩‍🍳 🧑‍🔧 👨‍🔧 👩‍🔧 🧑‍🏭 👨‍🏭 👩‍🏭 🧑‍💼 👨‍💼 👩‍💼 🧑‍🔬 👨‍🔬 👩‍🔬 🧑‍💻 👨‍💻 👩‍💻 🧑‍🎤 👨‍🎤 👩‍🎤 🧑‍🎨 👨‍🎨 👩‍🎨 🧑‍✈️ 👨‍✈️ 👩‍✈️ 🧑‍🚀 👨‍🚀 👩‍🚀 🧑‍🚒 👨‍🚒 👩‍🚒 👮 👮‍♂️ 👮‍♀️ 🕵️ 🕵️‍♂️ 🕵️‍♀️ 💂 💂‍♂️ 💂‍♀️ 🥷 👷 👷‍♂️ 👷‍♀️ 🫅 🤴 👸 👳 👳‍♂️ 👳‍♀️ 👲 🧕 🤵 🤵‍♂️ 🤵‍♀️ 👰 👰‍♂️ 👰‍♀️ 🤰 🫃 🫄 🤱 👩‍🍼 👨‍🍼 🧑‍🍼 👼 🎅 🤶 🧑‍🎄 🦸 🦸‍♂️ 🦸‍♀️ 🦹 🦹‍♂️ 🦹‍♀️ 🧙 🧙‍♂️ 🧙‍♀️ 🧚 🧚‍♂️ 🧚‍♀️ 🧛 🧛‍♂️ 🧛‍♀️ 🧜 🧜‍♂️ 🧜‍♀️ 🧝 🧝‍♂️ 🧝‍♀️ 💆 💆‍♂️ 💆‍♀️ 💇 💇‍♂️ 💇‍♀️ 🚶 🚶‍♂️ 🚶‍♀️ 🚶‍➡️ 🚶‍♀️‍➡️ 🚶‍♂️‍➡️ 🧍 🧍‍♂️ 🧍‍♀️ 🧎 🧎‍♂️ 🧎‍♀️ 🧎‍➡️ 🧎‍♀️‍➡️ 🧎‍♂️‍➡️ 🧑‍🦯 🧑‍🦯‍➡️ 👨‍🦯 👨‍🦯‍➡️ 👩‍🦯 👩‍🦯‍➡️ 🧑‍🦼 🧑‍🦼‍➡️ 👨‍🦼 👨‍🦼‍➡️ 👩‍🦼 👩‍🦼‍➡️ 🧑‍🦽 🧑‍🦽‍➡️ 👨‍🦽 👨‍🦽‍➡️ 👩‍🦽 👩‍🦽‍➡️ 🏃 🏃‍♂️ 🏃‍♀️ 🏃‍➡️ 🏃‍♀️‍➡️ 🏃‍♂️‍➡️ 💃 🕺 🕴️ 🧖 🧖‍♂️ 🧖‍♀️ 🧗 🧗‍♂️ 🧗‍♀️ 🏇 🏂 🏌️ 🏌️‍♂️ 🏌️‍♀️ 🏄 🏄‍♂️ 🏄‍♀️ 🚣 🚣‍♂️ 🚣‍♀️ 🏊 🏊‍♂️ 🏊‍♀️ ⛹️ ⛹️‍♂️ ⛹️‍♀️ 🏋️ 🏋️‍♂️ 🏋️‍♀️ 🚴 🚴‍♂️ 🚴‍♀️ 🚵 🚵‍♂️ 🚵‍♀️ 🤸 🤸‍♂️ 🤸‍♀️ 🤽 🤽‍♂️ 🤽‍♀️ 🤾 🤾‍♂️ 🤾‍♀️ 🤹 🤹‍♂️ 🤹‍♀️ 🧘 🧘‍♂️ 🧘‍♀️ 🛀 🛌 👭 👫 👬 💏 💑'.split(' '));
+return { EMOJI_GROUPS, TONED };
+})();
+const part7 = (() => {
+/** The mean distance between touches and what they were meant for, in key sizes, and how many touches it is from. */
+/** Where a person really touches: the aim over all keys, and what single letters add to it. No text is kept. */
+/** A touch and the letter it turned out to mean. */
+const NO_AIM      = { x: 0, y: 0, touches: 0 };
+/** Touches farther away than this were meant for another key or are accidents. */
+const FARTHEST = 0.9;
+/** After this many touches older ones slowly lose their weight, so that the model follows a new grip. */
+const MEMORY = 200;
+/** An aim from this many touches counts half. */
+const HALF_TRUST_ALL = 15;
+const HALF_TRUST_LETTER = 25;
+function noTouches()             {
+  return { all: NO_AIM, letters: {} };
+}
+function moved(aim     , x        , y        )      {
+  const touches = Math.min(MEMORY, aim.touches + 1);
+  return { x: aim.x + (x - aim.x) / touches, y: aim.y + (y - aim.y) / touches, touches };
+}
+function trusted(aim     , half        )        {
+  const trust = aim.touches / (aim.touches + half);
+  return { x: aim.x * trust, y: aim.y * trust };
+}
+/** Learns from the touches of a finished word. */
+function withTouches(model            , touches              )             {
+  return touches.reduce((current, { letter, touched, center }) => {
+    const [x, y] = [touched.x - center.x, touched.y - center.y];
+    if (Math.max(Math.abs(x), Math.abs(y)) > FARTHEST) return current;
+    const all = moved(current.all, x, y);
+    const own = moved(current.letters[letter] ?? NO_AIM, x - all.x, y - all.y);
+    return { all, letters: { ...current.letters, [letter]: own } };
+  }, model);
+}
+/** Moves a touch to where it was meant, first by the common aim and then by that of the letter it is nearest to. */
+function meantPoint(model            , touched       , letterAt                          )        {
+  const all = trusted(model.all, HALF_TRUST_ALL);
+  const point = { x: touched.x - all.x, y: touched.y - all.y };
+  const own = trusted(model.letters[letterAt(point)] ?? NO_AIM, HALF_TRUST_LETTER);
+  return { x: point.x - own.x, y: point.y - own.y };
+}
+return { noTouches, withTouches, meantPoint };
+})();
+const part8 = (() => {
 /** The least WCAG contrast of text. */
 const READABLE = 4.5;
 /** Red, green and blue from 0 to 255. */
@@ -357,8 +697,8 @@ function contrast(a        , b        )         {
 }
 return { READABLE, parts, mix, contrast };
 })();
-const part5 = (() => {
-const { contrast, mix, READABLE } = part4;
+const part9 = (() => {
+const { contrast, mix, READABLE } = part8;
 /** The board is one colour, or "top>bottom". */
 const IOS        = { gap: 3, radius: 5, depth: 1 };
 const SOFT        = { gap: 3, radius: 9, depth: 0 };
@@ -523,9 +863,9 @@ const GALLERY_GROUPS                                                      = [
 ];
 return { SOFT, ROUND, PILL, CRISP, GALLERY, GALLERY_GROUPS };
 })();
-const part6 = (() => {
-const { CRISP, GALLERY, GALLERY_GROUPS, PILL, ROUND, SOFT } = part5;
-const { contrast, mix, READABLE } = part4;
+const part10 = (() => {
+const { CRISP, GALLERY, GALLERY_GROUPS, PILL, ROUND, SOFT } = part9;
+const { contrast, mix, READABLE } = part8;
 /** A picture behind the keys; "photo" is the user's own. */
 /** The shape of the keys: the theme's own, letters without key shapes, or one of the others in the theme's colours. */
 const SCHEME_NAMES           = ['auto', 'light', 'dark'];
@@ -734,600 +1074,14 @@ function paletteFor(look      , isSystemDark         )          {
 }
 return { SCHEME_NAMES, KEY_LAYOUTS, HUE_STEP, paletteFromHue, THEME_NAMES, THEME_GROUPS, groupOf, themeLabel, themeNamed, paletteFor };
 })();
-const part7 = (() => {
-const { themeLabel } = part6;
-/** Themes have the same names everywhere, except for the two that the user fills. */
-function themeTitle(name           , { myColour, myPhoto }       )         {
-  switch (name) {
-    case 'color':
-      return myColour;
-    case 'photo':
-      return myPhoto;
-    default:
-      return themeLabel(name);
-  }
-}
-return { themeTitle };
-})();
-const part8 = (() => {
-const { shifted } = part2;
-const { graphemes } = part3;
-const { LANGUAGES } = part1;
-const { themeTitle } = part7;
-const { paletteFor, themeNamed } = part6;
-const { parts } = part4;
-/** The pictures in resources/base/media that keys show. */
-/** How one key looks; an empty colour is not drawn. */
-/** The settings that labels and colours depend on; the others can change without a new face. */
-/** What the labels and colours of the keys depend on. */
-const WIDE_SPACE = 5;
-const SHORTCUT_LABEL_LENGTH = 4;
-const CLIP_LABEL_LENGTH = 20;
-/** Follows the name of a group that a tap opens. */
-const GROUP_MARK = ' ›';
-/** The agent has a picture. */
-const ACTION_LABELS                                               = {
-  agent: () => 'agent', enter: () => '↵', emoji: () => '☺\uFE0E', symbols: (scene) => (scene.hasLetters ? '123' : 'ABC'), undo: () => '↶',
-  language: (scene) => scene.language.toUpperCase(), clipboard: ({ texts }) => texts.keys.paste, dictionary: () => 'Aa', settings: () => '⚙\uFE0E', hide: () => '⌄',
-};
-const SPECIAL            = ['shift', 'page', 'back', 'layer'];
-const BOXES            = ['theme', 'group', 'setting'];
-const PANEL_KINDS            = [...BOXES, 'clip', 'paste', 'character'];
-/** How much of the letter colour fills a box in themes without key shapes. */
-const BOX_FILL = 0.1;
-/** A text on one line, cut after so many characters. */
-function shorten(text        , length        )         {
-  const letters = graphemes(text.replace(/\s+/g, ' '));
-  return letters.length > length ? `${letters.slice(0, length - 1).join('')}…` : letters.join('');
-}
-function shortcutLabel(shortcut                      , { keys }       )         {
-  switch (shortcut?.kind) {
-    case 'action':
-      return shortcut.action === 'selectAll' ? keys.all : keys[shortcut.action];
-    case 'undo':
-      return keys.undo;
-    case 'text':
-      return shorten(shortcut.text, SHORTCUT_LABEL_LENGTH);
-    default:
-      return '·';
-  }
-}
-function letterLabel(letter        , scene       )         {
-  if (scene.showsShortcuts) return shortcutLabel(scene.settings.shortcuts[letter], scene.texts);
-  const name = scene.hasLetters ? LANGUAGES[scene.language].keyNames[letter] : undefined;
-  if (name !== undefined && !scene.isUpper) return name;
-  return scene.hasLetters && scene.isUpper ? shifted(letter, scene.language) : letter;
-}
-/** The labels that differ from the key's own. */
-const LABELS                                                               = {
-  letter: (key, scene) => letterLabel(key.label, scene),
-  extra: (key, scene) => LANGUAGES[scene.language].keyNames[key.label] ?? (scene.isUpper ? shifted(key.label, scene.language) : key.label),
-  space: (key, scene) => LANGUAGES[scene.language].name + (key.w >= WIDE_SPACE ? `  ·  ${scene.texts.keys.holdToTalk}` : ''),
-  action: (_key, scene) => ACTION_LABELS[scene.settings.action](scene),
-  character: (key) => shorten(key.label, CLIP_LABEL_LENGTH),
-  clip: (key) => shorten(key.label, CLIP_LABEL_LENGTH),
-  paste: (_key, { texts }) => texts.keys.pasteButton,
-  setting: (_key, { texts }) => texts.keys.done,
-  theme: (key, { texts }) => themeTitle(themeNamed(key.label), texts),
-  group: (key, { texts }) => texts.themeGroups[key.label             ] + GROUP_MARK,
-};
-function shiftIcon(scene       )       {
-  if (!scene.isCorrecting) return 'shift_exact';
-  if (scene.isLocked) return 'shift_lock';
-  return scene.isUpper ? 'shift_on' : 'shift';
-}
-const ICONS                                                        = {
-  shift: shiftIcon,
-  back: () => 'backspace',
-  action: ({ settings }) => (settings.action === 'agent' ? 'agent' : ''),
-};
-/** Words on a letter key, such as "paste", must fit its width. */
-function sizeOf(kind         , label        )         {
-  switch (kind) {
-    case 'action':
-      return label.length > 2 ? 14 : 20;
-    case 'letter':
-      return label.length > 2 ? 12 : 22;
-    case 'period':
-    case 'extra':
-      return 22;
-    default:
-      return BOXES.includes(kind) ? 13 : 15;
-  }
-}
-/** A see-through form of a "#RRGGBB" colour that both the browser and ArkUI read. */
-function faint(color        )         {
-  const [red, green, blue] = parts(color);
-  return `rgba(${red}, ${green}, ${blue}, ${BOX_FILL})`;
-}
-function colorsOf(kind         , palette         )                                 {
-  if (kind === 'action') return { ink: palette.agentInk, color: palette.agent };
-  if (SPECIAL.includes(kind)) return { ink: palette.specialInk, color: palette.special };
-  const isBareBox = palette.key.length === 0 && PANEL_KINDS.includes(kind);
-  return { ink: palette.ink, color: isBareBox ? faint(palette.ink) : palette.key };
-}
-/** A theme's accent, or its board when it has none, for its box in the picker. */
-function sampleOf(theme           , scene       )                                 {
-  const { ink, agent, agentInk, board } = paletteFor({ ...scene.settings, theme, keyLayout: 'theme' }, scene.isSystemDark);
-  return agent.length > 0 ? { ink: agentInk, color: agent } : { ink, color: board[0] };
-}
-/** The action button when it is in the bar and not on the board. */
-function actionFace(palette         , scene       )       {
-  const [face] = facesOf({ columns: 1, rows: 1, keys: [{ kind: 'action', label: 'action', x: 0, y: 0, w: 1 }] }, palette, scene);
-  return face;
-}
-/** One face for each key of a layout. */
-function facesOf(layout        , palette         , scene       )         {
-  return layout.keys.map((key) => {
-    const label = LABELS[key.kind]?.(key, scene) ?? key.label;
-    const colors = key.kind === 'theme' ? sampleOf(themeNamed(key.label), scene) : colorsOf(key.kind, palette);
-    return { label, icon: ICONS[key.kind]?.(scene) ?? '', size: sizeOf(key.kind, label), ...colors };
-  });
-}
-return { shorten, shortcutLabel, actionFace, facesOf };
-})();
-const part9 = (() => {
-/** The mean distance between touches and what they were meant for, in key sizes, and how many touches it is from. */
-/** Where a person really touches: the aim over all keys, and what single letters add to it. No text is kept. */
-/** A touch and the letter it turned out to mean. */
-const NO_AIM      = { x: 0, y: 0, touches: 0 };
-/** Touches farther away than this were meant for another key or are accidents. */
-const FARTHEST = 0.9;
-/** After this many touches older ones slowly lose their weight, so that the model follows a new grip. */
-const MEMORY = 200;
-/** An aim from this many touches counts half. */
-const HALF_TRUST_ALL = 15;
-const HALF_TRUST_LETTER = 25;
-function noTouches()             {
-  return { all: NO_AIM, letters: {} };
-}
-function moved(aim     , x        , y        )      {
-  const touches = Math.min(MEMORY, aim.touches + 1);
-  return { x: aim.x + (x - aim.x) / touches, y: aim.y + (y - aim.y) / touches, touches };
-}
-function trusted(aim     , half        )        {
-  const trust = aim.touches / (aim.touches + half);
-  return { x: aim.x * trust, y: aim.y * trust };
-}
-/** Learns from the touches of a finished word. */
-function withTouches(model            , touches              )             {
-  return touches.reduce((current, { letter, touched, center }) => {
-    const [x, y] = [touched.x - center.x, touched.y - center.y];
-    if (Math.max(Math.abs(x), Math.abs(y)) > FARTHEST) return current;
-    const all = moved(current.all, x, y);
-    const own = moved(current.letters[letter] ?? NO_AIM, x - all.x, y - all.y);
-    return { all, letters: { ...current.letters, [letter]: own } };
-  }, model);
-}
-/** Moves a touch to where it was meant, first by the common aim and then by that of the letter it is nearest to. */
-function meantPoint(model            , touched       , letterAt                          )        {
-  const all = trusted(model.all, HALF_TRUST_ALL);
-  const point = { x: touched.x - all.x, y: touched.y - all.y };
-  const own = trusted(model.letters[letterAt(point)] ?? NO_AIM, HALF_TRUST_LETTER);
-  return { x: point.x - own.x, y: point.y - own.y };
-}
-return { noTouches, withTouches, meantPoint };
-})();
-const part10 = (() => {
-/** Written by npm run words. */
-const WORD_FILES                                    = {
-  'ar.dict': { bytes: 267626, sha256: '67e8cf9d8b1a67e75681ad4a6bac580bdb7eb41017277393d52b56c90839ebac' },
-  'de.dict': { bytes: 5742320, sha256: 'b47d24e3acf737d10bf9dffbba75b64883f44928e46803dcc976e42cd56c0f89' },
-  'de.pairs': { bytes: 637342, sha256: '5135842b708d313fa7fafbbe4debadf306438d3c7f10b67f028a2a437fbc9bc1' },
-  'en_GB.dict': { bytes: 2963088, sha256: '46df78421a1180701786923a99c4963125a40a65d2538498b675d0e57a3bfe96' },
-  'es.dict': { bytes: 3820594, sha256: '099ca84a76ce11865a8d0f47392ffeb4c558f6229780e28a855bde2adce60bc6' },
-  'es.pairs': { bytes: 394022, sha256: '937e037b2bf418879a422fa5c200fea41b6df45c70c5740c4f542775ca40dbc6' },
-  'fil.dict': { bytes: 380108, sha256: '49aaf1d3d461fb3c7caa4b54a744d38d01351c31f66c18855102c504f1a91b10' },
-  'fr.dict': { bytes: 4701454, sha256: '8c6a6e3806fbe223dd419ad666d6b6f4894265a81700bbb3e9a1736fbdb6226a' },
-  'fr.pairs': { bytes: 588707, sha256: 'a9d773ef03d6dd0b6c6b9301585297831a8373660e79b9064879e62db407790e' },
-  'id.dict': { bytes: 151922, sha256: '1d8043a796c9e3d0e1cfa67198a007ee82cb27a8b35faa88f5a032c2487265c1' },
-  'it.dict': { bytes: 3618198, sha256: 'fd85d2d47b28a1fbdbd3f531a09e4bb6a5b0ad46dcefbde0243e86306a7c9d29' },
-  'it.pairs': { bytes: 599347, sha256: '2ea4634ab9c4970d486a1f5c15fdf6f5a6d2e8173e0d69d4b871e91961ef28dd' },
-  'ja.words': { bytes: 5637778, sha256: '58b36a38d1cdbbdf1add968578fb6a09685c39a6e72fd75c16b45c814a61da8f' },
-  'kk.dict': { bytes: 78806, sha256: '10c3540449e88482da30963f73d4158531bd307d8e7be97cac3bf485a3a45ef1' },
-  'kk_Latn.dict': { bytes: 79160, sha256: '5e9505c34ef0c38b66ef44dc5fb942e5587efef5364f467c04390124cb5b72c5' },
-  'ms.dict': { bytes: 81260, sha256: '0fd63e00f2ba09cc317655e0d8ca4f15b31ed71186b83bf59c1957729b21e787' },
-  'nl.dict': { bytes: 5016576, sha256: 'c3dca0332ceebc377d34c586d200ba454b8728d958b25eb9cef455c239f93cd7' },
-  'nl.pairs': { bytes: 162762, sha256: '50f01f7aeca4ab437f90c97dff08f5c834143c653578f6114eabe47c3275e846' },
-  'pl.dict': { bytes: 3191748, sha256: '9427c0ecb924482ea7284c149068d89e84ad3e01be0b93effb6ee147c87e72c3' },
-  'pl.pairs': { bytes: 96367, sha256: '76da758d633d0c79c4df339d57530a293a5521a06f09d28e5f4d2928a91a6828' },
-  'pt.dict': { bytes: 3207416, sha256: '92ab29b65c2e37c68ac0896ddc2e83590d18a74968786faf4c029e43a3a307f5' },
-  'pt.pairs': { bytes: 412367, sha256: '4a7ef05b05b947d50f5455c46a7f75cfc6b2baf5fc56972a9e672e4fd92c4e80' },
-  'pt_PT.dict': { bytes: 4325846, sha256: '78b595ce025da690361eb709b621fe421108b93842f47e885d378bd117b7df63' },
-  'ru.dict': { bytes: 3613832, sha256: 'd6951988583b9a7215eb2fefe2643ecf614be10e21c0e2d59e7b670c887fb368' },
-  'ru.pairs': { bytes: 765457, sha256: '2f7fbf67d024042f92b8d0f8b15100562f9be60c9f3ec8c169e496939d3a4fa2' },
-  'tr.dict': { bytes: 3187832, sha256: 'bc8443da3b6ab8d53a7b5a1157e0758d2a7b01912b2bd9d81bff9fc40646f170' },
-  'tr.pairs': { bytes: 388272, sha256: '60d997dac882d7ca0d2aeeca109d437a351f0341574fbe73189fa4c2003e6e8c' },
-  'ug.dict': { bytes: 100264, sha256: '6741f62e5fe94a78aba964c301fa31e275ab6854854099b12145bc59b062c4bd' },
-  'vi.dict': { bytes: 46482, sha256: 'fc615ee3e0ed78879359b2906eccb09803c8a1442829b82e0b974ef80b03d648' },
-  'zh.dict': { bytes: 862384, sha256: 'c67e8b85fda2252051cb6fe35f2a2d134b97bb78fbb2d98cee98bcf22daf74a3' },
-  'zh.words': { bytes: 3375290, sha256: '5706ddd333eecaa0b00fc618c591d19b5c0a803994abcde36a7ba8870a6ec768' },
-  'zh_Bopo.words': { bytes: 3081820, sha256: 'e42986ac9a55aa8dc354b57416f519838e7a381cdb45e3b9d6a14afe9e0325c9' },
-  'zh_Cang.words': { bytes: 883490, sha256: 'de51d12704e135746d0d016634a106acb9b812e356aef75b2d16f0d3e2af1059' },
-};
-return { WORD_FILES };
-})();
 const part11 = (() => {
-const { filesOf } = part1;
-const { WORD_FILES } = part10;
-/** What a downloaded file must be. */
-/** A file for the shell to fetch, check and store. */
-/** The folder `downloads` at a tag, because installed apps accept only the files that they were built with. */
-const WORDS_ADDRESS = 'https://raw.githubusercontent.com/Yunaik/flicky-keyboard/words-1/downloads/';
-/** This language works without a download. */
-const BUNDLED             = ['en'];
-function isBundled(name        )          {
-  return BUNDLED.some((language) => filesOf(language).includes(name));
-}
-/** Where a file with words is on the phone, so that a later version of the app does not read an older file. */
-function storedName(name        )         {
-  const file = WORD_FILES[name];
-  return isBundled(name) || file === undefined ? name : `${file.sha256.slice(0, 8)}-${name}`;
-}
-/** The downloads for these file names; an unknown name is a mistake in the list of files. */
-function downloadsOf(names          )             {
-  return names.map((name) => {
-    const file = WORD_FILES[name];
-    if (file === undefined) throw new Error(`${name} is not in the list of word files`);
-    return { name, stored: storedName(name), address: WORDS_ADDRESS + name, bytes: file.bytes, sha256: file.sha256 };
-  });
-}
-function megabytes(downloads            )         {
-  return `${Math.max(0.1, downloads.reduce((sum, { bytes }) => sum + bytes, 0) / 1e6).toFixed(1)} MB`;
-}
-return { isBundled, storedName, downloadsOf, megabytes };
-})();
-const part12 = (() => {
-/** Gives the last result again while the inputs are the same, so that a screen can tell by identity what changed. */
-function kept                                  (make                               )                                {
-  let last                                            = null;
-  return (...inputs) => {
-    const known = last;
-    if (known !== null && inputs.every((input, i) => input === known.inputs[i])) return known.result;
-    last = { inputs, result: make(...inputs) };
-    return last.result;
-  };
-}
-return { kept };
-})();
-const part13 = (() => {
-/** A place where a phrase can end: the word that is shown for it, and the phrase up to there. */
-const LONGEST_PHRASE = 80;
-const MOST_PHRASES = 20;
-const MOST_STOPS = 5;
-/** A phrase has at least two words on one line. */
-function isPhrase(text        )          {
-  return text.length <= LONGEST_PHRASE && /^\S+( +\S+)+$/.test(text);
-}
-/** Digits of all the scripts on the keys, and what is written in addresses. */
-const NUMBER_OR_ADDRESS =
-  /[\d@\u0660-\u0669\u06f0-\u06f9\u0e50-\u0e59\u0ed0-\u0ed9\u0f20-\u0f29\u1040-\u1049\u17e0-\u17e9\u1810-\u1819\uff10-\uff19]|\S\.\S|:\/\//;
-/** Numbers and addresses may be secrets, so they are pinned only by hand. */
-function canCount(text        )          {
-  return isPhrase(text) && !NUMBER_OR_ADDRESS.test(text);
-}
-/** True when a phrase is in the list, whatever its capitals. */
-function hasPhrase(phrases          , phrase        )          {
-  return phrases.some((other) => other.toLowerCase() === phrase.toLowerCase());
-}
-/** Puts a phrase first; the oldest one leaves a full list. */
-function withPhrase(phrases          , phrase        )           {
-  return [phrase, ...phrases.filter((other) => !hasPhrase([other], phrase))].slice(0, MOST_PHRASES);
-}
-/** True when a text has the first word of a phrase and the letters after it, whatever their capitals. */
-function begins(phrase        , text        )          {
-  return /\S\s/.test(text) && phrase.slice(0, text.length).toLowerCase() === text.toLowerCase();
-}
-/** Where a phrase can end after a text that begins it; the last place in a long list is the end of the phrase. */
-function stopsOf(phrase        , text        )         {
-  if (!begins(phrase, text)) return [];
-  const stops = [...phrase.matchAll(/\S+/g)].map(({ 0: label, index })       => ({ label, text: phrase.slice(0, index + label.length + 1) }));
-  const left = stops.filter((stop) => stop.text.trimEnd().length > text.length);
-  if (left.length <= MOST_STOPS) return left;
-  const last = left[left.length - 1];
-  return [...left.slice(0, MOST_STOPS - 1), { label: `… ${last.label}`, text: last.text }];
-}
-return { isPhrase, canCount, hasPhrase, withPhrase, stopsOf };
-})();
-const part14 = (() => {
-/** The hash of two words that the user wrote one after the other, or of one word that the user kept, and how often. */
-const MOST_PAIRS = 1000;
-const MOST_TIMES = 255;
-/** The 32-bit FNV-1a hash of core/src/pairs.rs. */
-function hashOf(text        )         {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
-  return hash >>> 0;
-}
-/** How often the user wrote a pair. */
-function timesOf(pairs           , hash        )         {
-  const known = pairs.find(([other]) => other === hash);
-  return known === undefined ? 0 : known[1];
-}
-/** Gives a hash the highest count, which never changes again by counting. */
-function withMost(pairs           , hash        )            {
-  return pairs.map(([other, times])          => [other, other === hash ? MOST_TIMES : times]);
-}
-/** True for a hash with the highest count. */
-function hasMost(pairs           , hash        )          {
-  return timesOf(pairs, hash) === MOST_TIMES;
-}
-/** Takes back one count of a pair; one without counts leaves the list. */
-function withoutPair(pairs           , hash        )            {
-  const lowered = pairs.map(([other, times])          => [other, other === hash ? times - 1 : times]);
-  return lowered.filter(([, times]) => times > 0);
-}
-/** Counts a pair and puts it last. */
-function withPair(pairs           , hash        )            {
-  return withTimes(pairs, hash, timesOf(pairs, hash) + 1);
-}
-/** Sets a count and puts it last; a count of 0 leaves the list, and so does the oldest one of a full list. */
-function withTimes(pairs           , hash        , times        )            {
-  const others = pairs.filter(([other]) => other !== hash);
-  return times === 0 ? others : [...others, [hash, Math.min(MOST_TIMES, times)]           ].slice(-MOST_PAIRS);
-}
-return { hashOf, timesOf, withMost, hasMost, withoutPair, withPair, withTimes };
-})();
-const part15 = (() => {
-const { LANGUAGES } = part1;
-/** A key rectangle; one unit is a letter key wide in x and a row high in y. */
-/** The letters of one script. */
-/** The orders of Latin letters that the user can choose from. */
-const ARRANGEMENTS                = ['qwerty', 'qwertz', 'azerty', 'dvorak', 'colemak', 'turkish'];
-/** columns is 0 for one block of keys, or the width of the whole board when it is split. */
-/** The left and right half of each row; a letter at the inner end of both halves is on both when split. */
-const LETTERS                              = {
-  qwerty: [['qwert', 'yuiop'], ['asdfg', 'ghjkl'], ['zxcv', 'vbnm']],
-  qwertz: [['qwert', 'zuiop'], ['asdfg', 'ghjkl'], ['yxcv', 'vbnm']],
-  azerty: [['azert', 'yuiop'], ['qsdfg', 'ghjklm'], ['wxcv', 'vbn']],
-  dvorak: [['pyf', 'gcrl'], ['aoeui', 'dhtns'], ['qjkx', 'bmwvz']],
-  colemak: [['qwfpg', 'jluy'], ['arstd', 'dhneio'], ['zxcv', 'vbkm']],
-  turkish: [['qwert', 'yuıopğü'], ['asdfg', 'ghjklşi'], ['zxcv', 'vbnmöç']],
-  russian: [['йцукен', 'гшщзх'], ['фывап', 'ролджэ'], ['ячсм', 'итьбю']],
-  kazakh: [['әіңғ', 'үұқөһ'], ['йцукен', 'гшщзх'], ['фывап', 'ролджэ'], ['ячсм', 'итьбю']],
-  arabic: [['ضصثقف', 'غعهخحج'], ['شسيبل', 'اتنمكط'], ['ءؤرى', 'ةوزظد']],
-  uyghur: [['چۋېرت', 'يۇڭوپ'], ['ھسداە', 'ىقكل'], ['زشغۈ', 'بنمئ']],
-  mongolian: [['ᠴᠸᠡᠷᠲ', 'ᠶᠦᠢᠥᠫ'], ['ᠠᠰᠳᠹᠭ', 'ᠬᠵᠺᠯᠩ'], ['ᠽᠱᠣᠤ', 'ᠪᠨᠮ']],
-  tibetan: [['ཀཁགངཅ', 'ཆཇཉཏཐ'], ['དནཔཕབ', 'མཙཚཛཝ'], ['ཞཟའཡར', 'ལཤསཧཨ'], ['ིེུ', 'ོ་།']],
-  thai: [['ๅ/_ภถุ', 'ึคตจขช'], ['ๆไำพะั', 'ีรนยบล'], ['ฟหกดเ', '้่าสวง'], ['ผปแอิ', 'ืทมใฝ']],
-  lao: [['ຢຟໂຖຸູ', 'ຄຕຈຂຊໍ'], ['ົໄຳພະິ', 'ີຮນຍບລ'], ['ັຫກດເ້', '່າສວງ“'], ['ຜປແອຶ', 'ືທມໃຝ']],
-  khmer: [['១២៣៤៥៦', '៧៨៩០ឥឲ'], ['ឆឹេរតយ', 'ុិោផៀឪ'], ['ាសដថងហ', '្កលើ់ឮ'], ['ឋខចវប', 'នមំ។៊']],
-  burmese: [['ဆတနမအ', 'ပကငသစ'], ['ေျိ်ါ', '့ြုူး'], ['ဖထခလ', 'ဘညာရဟ']],
-  zhuyin: [['ㄅㄉˇˋㄓ', 'ˊ˙ㄚㄞㄢㄦ'], ['ㄆㄊㄍㄐㄔ', 'ㄗㄧㄛㄟㄣ'], ['ㄇㄋㄎㄑㄕ', 'ㄘㄨㄜㄠㄤ'], ['ㄈㄌㄏㄒㄖ', 'ㄙㄩㄝㄡㄥ']],
-  korean: [['ㅂㅈㄷㄱㅅ', 'ㅛㅕㅑㅐㅔ'], ['ㅁㄴㅇㄹㅎ', 'ㅗㅓㅏㅣ'], ['ㅋㅌㅊㅍ', 'ㅠㅜㅡ']],
-};
-const SYMBOLS         = [['12345', '67890'], ['-/:;(', ')€&@"'], ['.,?!', "'+#"]];
-const MORE_SYMBOLS         = [['[]{}%', '^*=<>'], ['_\\|~`', '$£¥§°'], ['•…–—', '×÷±']];
-/** The least width of shift and backspace beside the last row of one block. */
-const LEAST_SIDE = 1.25;
-const LETTERS_LABEL = 'ABC';
-const DIGITS_LABEL = '123';
-const DIGITS = '1234567890';
-function widest(rows          )         {
-  return Math.max(...rows.map((row) => row.length));
-}
-function lettersIn(row        , x        , y        )        {
-  return row.split('').map((label, i) => ({ kind: 'letter', label, x: x + i, y, w: 1 }));
-}
-function joined([left, right]                  )         {
-  return left.charAt(left.length - 1) === right.charAt(0) ? left + right.slice(1) : left + right;
-}
-/** The keys of a row above the others; without labels there is no such row. */
-/** Puts a row above the other rows and shares its keys between the parts of the board. */
-function withTopRow(layout        , { kind, labels }        , parts                                )         {
-  if (labels.length === 0) return layout;
-  const each = Math.ceil(labels.length / parts.length);
-  const top = labels.split('').map((label, i)      => {
-    const { x, width } = parts[Math.floor(i / each)];
-    const w = width / each;
-    return { kind, label, x: x + (i % each) * w, y: 0, w };
-  });
-  return { ...layout, rows: layout.rows + 1, keys: [...top, ...layout.keys.map((key) => ({ ...key, y: key.y + 1 }))] };
-}
-/** The keys that change what the others write: beside the last letters and beside the space bar. */
-const SHIFT                     = { kind: 'shift', label: 'shift' };
-/** Without a bottom row the corner leads back to the letters. */
-function symbolSwitches({ bottomRow }       , corner                    )           {
-  return { corner: bottomRow ? corner : { kind: 'layer', label: LETTERS_LABEL }, layer: LETTERS_LABEL };
-}
-function oneBlock(halves        , shape       , switches          , top        )         {
-  const rows = halves.map(joined);
-  const last = rows.length - 1;
-  const columns = Math.max(widest(rows), rows[last].length + 2 * LEAST_SIDE);
-  const side = (columns - rows[last].length) / 2;
-  const keys = rows.flatMap((row, y) => lettersIn(row, (columns - row.length) / 2, y));
-  keys.push({ ...switches.corner, x: 0, y: last, w: side });
-  keys.push({ kind: 'back', label: 'back', x: columns - side, y: last, w: side });
-  if (shape.bottomRow) keys.push(...bottomKeys(columns, last + 1, switches.layer, shape.periodKey));
-  const layout = { columns, rows: rows.length + (shape.bottomRow ? 1 : 0), keys };
-  return withTopRow(layout, top, [{ x: 0, width: columns }]);
-}
-/** The space bar, with the full stop key at its right end when that is on. */
-function spaceKeys(x        , y        , w        , hasPeriod         )        {
-  const space      = { kind: 'space', label: 'space', x, y, w: hasPeriod ? w - 1 : w };
-  return hasPeriod ? [space, { kind: 'period', label: '.', x: x + w - 1, y, w: 1 }] : [space];
-}
-function bottomKeys(columns        , y        , layerLabel        , hasPeriod         )        {
-  return [
-    { kind: 'layer', label: layerLabel, x: 0, y, w: 1.5 },
-    ...spaceKeys(1.5, y, columns - 3.5, hasPeriod),
-    { kind: 'action', label: 'action', x: columns - 2, y, w: 2 },
-  ];
-}
-function twoHalves(halves        , shape       , switches          , top        )         {
-  const last = halves.length - 1;
-  const [lastLeft, lastRight] = halves[last];
-  const leftWidth = Math.max(widest(halves.map(([left]) => left)), lastLeft.length + 1);
-  const rightWidth = Math.max(widest(halves.map(([, right]) => right)), lastRight.length + 1);
-  const columns = Math.max(shape.columns, leftWidth + rightWidth + 2);
-  const rightX = columns - rightWidth;
-  // Short rows sit at the inner ends, where both hands start.
-  const keys = halves.flatMap(([left, right], y) => [
-    ...lettersIn(left, leftWidth - left.length, y), ...lettersIn(right, rightX, y),
-  ]);
-  const backX = rightX + lastRight.length;
-  keys.push({ ...switches.corner, x: 0, y: last, w: leftWidth - lastLeft.length });
-  keys.push({ kind: 'back', label: 'back', x: backX, y: last, w: columns - backX });
-  if (shape.bottomRow) keys.push(...splitBottomKeys(columns, last + 1, leftWidth, rightWidth, switches.layer, shape.periodKey));
-  const layout = { columns, rows: halves.length + (shape.bottomRow ? 1 : 0), keys };
-  return withTopRow(layout, top, [{ x: 0, width: leftWidth }, { x: rightX, width: rightWidth }]);
-}
-function splitBottomKeys(
-  columns        , y        , left        , right        , layerLabel        , hasPeriod         ,
-)        {
-  return [
-    { kind: 'layer', label: layerLabel, x: 0, y, w: 1 },
-    { kind: 'space', label: 'space', x: 1, y, w: left - 1 },
-    ...spaceKeys(columns - right, y, right - 2, hasPeriod),
-    { kind: 'action', label: 'action', x: columns - 2, y, w: 2 },
-  ];
-}
-function board(halves        , shape       , switches          , top        )         {
-  return shape.columns > 0 ? twoHalves(halves, shape, switches, top) : oneBlock(halves, shape, switches, top);
-}
-/** The letter orders that fit a language; other scripts have one each. */
-function arrangementsOf(language          )                {
-  const own = LANGUAGES[language].letters;
-  return ARRANGEMENTS.includes(own) ? ARRANGEMENTS : [own];
-}
-function letterLayout(language          , shape       )         {
-  const chosen = shape.letters[language];
-  const arrangement = chosen === undefined ? LANGUAGES[language].letters : chosen;
-  return board(LETTERS[arrangement], shape, { corner: SHIFT, layer: DIGITS_LABEL }, { kind: 'digit', labels: shape.numberRow ? DIGITS : '' });
-}
-/** Accents with capitals need shift, so that only a swipe on it leads to the second page there. */
-function symbolLayout(language          , shape       )         {
-  const { extras } = LANGUAGES[language];
-  const corner                     = extras !== extras.toUpperCase() ? SHIFT : { kind: 'page', label: '#+=' };
-  return board(SYMBOLS, shape, symbolSwitches(shape, corner), { kind: 'extra', labels: extras });
-}
-function moreSymbolLayout(shape       )         {
-  return board(MORE_SYMBOLS, shape, symbolSwitches(shape, { kind: 'page', label: DIGITS_LABEL }), { kind: 'extra', labels: '' });
-}
-/** Equal boxes in rows, for themes, clips and characters. */
-function gridLayout(columns        , boxes                                    )         {
-  const keys        = boxes.map(({ kind, label }, i) => ({ kind, label, x: i % columns, y: Math.floor(i / columns), w: 1 }));
-  return { columns, rows: Math.ceil(boxes.length / columns), keys };
-}
-function centerOf(key     )        {
-  return { x: key.x + key.w / 2, y: key.y + 0.5 };
-}
-function squaredGap(key     , point       )         {
-  const dx = Math.max(key.x - point.x, 0, point.x - key.x - key.w);
-  const dy = Math.max(key.y - point.y, 0, point.y - key.y - 1);
-  return dx * dx + dy * dy;
-}
-/** The key under a point; points in margins belong to the nearest key. */
-function keyAt(layout        , point       )      {
-  let nearest = layout.keys[0];
-  for (const key of layout.keys) {
-    if (squaredGap(key, point) < squaredGap(nearest, point)) nearest = key;
-  }
-  return nearest;
-}
-const SURE_RADIUS = 0.35;
-const PREDICTION_PULL = 0.16;
-/** Frequencies are logarithmic; a letter this much rarer than the likeliest one gets no larger zone. */
-const PREDICTION_RANGE = 60;
-/** How far beyond its own border a key still wins, when it fits the word and the key under the finger does not. */
-const OVERSHOOT = 0.3;
-function keysNear(layout        , point       , fits                       )        {
-  return layout.keys.filter((key) => fits(key) && squaredGap(key, point) < OVERSHOOT ** 2);
-}
-/** The space bar when a tap just missed it: after a complete word, on a letter that cannot continue it. */
-function missedSpace(layout        , point       , next                     , hit     )                  {
-  return next.has(hit.label) ? undefined : keysNear(layout, point, ({ kind }) => kind === 'space')[0];
-}
-/** Near its border, a likely letter wins over each of these keys. */
-const YIELDING            = ['shift', 'back', 'space', 'layer', 'action'];
-/**
- * The key for a tap while a word is typed. Near a border, the likelier next letter gets the larger zone, also against
- * shift, backspace, the space bar, 123 and the action key. After a complete word the space bar has the larger zone.
- */
-function aimedKey(layout        , point       , next                     , isFinished         )      {
-  const hit = keyAt(layout, point);
-  if (hit.kind === 'letter') return (isFinished ? missedSpace(layout, point, next, hit) : undefined) ?? letterKeyAt(layout, point, next);
-  if (!YIELDING.includes(hit.kind) || (hit.kind === 'space' && isFinished)) return hit;
-  const letters = keysNear(layout, point, ({ kind, label }) => kind === 'letter' && next.has(label));
-  return letters.length === 0 ? hit : letterKeyAt({ ...layout, keys: letters }, point, next);
-}
-/** The letter key for a tap; near a border, the likelier next letter gets the larger zone. */
-function letterKeyAt(layout        , point       , next                     )      {
-  const distance = (key     )         => {
-    const center = centerOf(key);
-    return (center.x - point.x) ** 2 + (center.y - point.y) ** 2;
-  };
-  const hit = keyAt(layout, point);
-  if (hit.kind !== 'letter' || distance(hit) < SURE_RADIUS ** 2) return hit;
-  const likeliest = Math.max(0, ...next.values());
-  const pull = (key     )         => {
-    const likelihood = next.get(key.label);
-    if (likelihood === undefined) return 0;
-    return PREDICTION_PULL * Math.max(0, 1 - (likeliest - likelihood) / PREDICTION_RANGE);
-  };
-  let winner = hit;
-  for (const key of layout.keys) {
-    if (key.kind === 'letter' && distance(key) - pull(key) < distance(winner) - pull(winner)) winner = key;
-  }
-  return winner;
-}
-return { ARRANGEMENTS, arrangementsOf, letterLayout, symbolLayout, moreSymbolLayout, gridLayout, centerOf, keyAt, aimedKey, letterKeyAt };
-})();
-const part16 = (() => {
-/** Written by scripts/build-emoji.ts from Unicode's emoji-test.txt. */
-const EMOJI_GROUPS               = [
-  {
-    name: 'Smileys & People', icon: '😀',
-    emojis: '😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 🫠 😉 😊 😇 🥰 😍 🤩 😘 😗 ☺️ 😚 😙 🥲 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🫢 🫣 🤫 🤔 🫡 🤐 🤨 😐 😑 😶 🫥 😶‍🌫️ 😏 😒 🙄 😬 😮‍💨 🤥 🫨 🙂‍↔️ 🙂‍↕️ 😌 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 😵‍💫 🤯 🤠 🥳 🥸 😎 🤓 🧐 😕 🫤 😟 🙁 ☹️ 😮 😯 😲 😳 🥺 🥹 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 ☠️ 💩 🤡 👹 👺 👻 👽 👾 🤖 😺 😸 😹 😻 😼 😽 🙀 😿 😾 🙈 🙉 🙊 💌 💘 💝 💖 💗 💓 💞 💕 💟 ❣️ 💔 ❤️‍🔥 ❤️‍🩹 ❤️ 🩷 🧡 💛 💚 💙 🩵 💜 🤎 🖤 🩶 🤍 💋 💯 💢 💥 💫 💦 💨 🕳️ 💬 👁️‍🗨️ 🗨️ 🗯️ 💭 💤 👋 🤚 🖐️ ✋ 🖖 🫱 🫲 🫳 🫴 🫷 🫸 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 🫵 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦾 🦿 🦵 🦶 👂 🦻 👃 🧠 🫀 🫁 🦷 🦴 👀 👁️ 👅 👄 🫦 👶 🧒 👦 👧 🧑 👱 👨 🧔 🧔‍♂️ 🧔‍♀️ 👨‍🦰 👨‍🦱 👨‍🦳 👨‍🦲 👩 👩‍🦰 🧑‍🦰 👩‍🦱 🧑‍🦱 👩‍🦳 🧑‍🦳 👩‍🦲 🧑‍🦲 👱‍♀️ 👱‍♂️ 🧓 👴 👵 🙍 🙍‍♂️ 🙍‍♀️ 🙎 🙎‍♂️ 🙎‍♀️ 🙅 🙅‍♂️ 🙅‍♀️ 🙆 🙆‍♂️ 🙆‍♀️ 💁 💁‍♂️ 💁‍♀️ 🙋 🙋‍♂️ 🙋‍♀️ 🧏 🧏‍♂️ 🧏‍♀️ 🙇 🙇‍♂️ 🙇‍♀️ 🤦 🤦‍♂️ 🤦‍♀️ 🤷 🤷‍♂️ 🤷‍♀️ 🧑‍⚕️ 👨‍⚕️ 👩‍⚕️ 🧑‍🎓 👨‍🎓 👩‍🎓 🧑‍🏫 👨‍🏫 👩‍🏫 🧑‍⚖️ 👨‍⚖️ 👩‍⚖️ 🧑‍🌾 👨‍🌾 👩‍🌾 🧑‍🍳 👨‍🍳 👩‍🍳 🧑‍🔧 👨‍🔧 👩‍🔧 🧑‍🏭 👨‍🏭 👩‍🏭 🧑‍💼 👨‍💼 👩‍💼 🧑‍🔬 👨‍🔬 👩‍🔬 🧑‍💻 👨‍💻 👩‍💻 🧑‍🎤 👨‍🎤 👩‍🎤 🧑‍🎨 👨‍🎨 👩‍🎨 🧑‍✈️ 👨‍✈️ 👩‍✈️ 🧑‍🚀 👨‍🚀 👩‍🚀 🧑‍🚒 👨‍🚒 👩‍🚒 👮 👮‍♂️ 👮‍♀️ 🕵️ 🕵️‍♂️ 🕵️‍♀️ 💂 💂‍♂️ 💂‍♀️ 🥷 👷 👷‍♂️ 👷‍♀️ 🫅 🤴 👸 👳 👳‍♂️ 👳‍♀️ 👲 🧕 🤵 🤵‍♂️ 🤵‍♀️ 👰 👰‍♂️ 👰‍♀️ 🤰 🫃 🫄 🤱 👩‍🍼 👨‍🍼 🧑‍🍼 👼 🎅 🤶 🧑‍🎄 🦸 🦸‍♂️ 🦸‍♀️ 🦹 🦹‍♂️ 🦹‍♀️ 🧙 🧙‍♂️ 🧙‍♀️ 🧚 🧚‍♂️ 🧚‍♀️ 🧛 🧛‍♂️ 🧛‍♀️ 🧜 🧜‍♂️ 🧜‍♀️ 🧝 🧝‍♂️ 🧝‍♀️ 🧞 🧞‍♂️ 🧞‍♀️ 🧟 🧟‍♂️ 🧟‍♀️ 🧌 💆 💆‍♂️ 💆‍♀️ 💇 💇‍♂️ 💇‍♀️ 🚶 🚶‍♂️ 🚶‍♀️ 🚶‍➡️ 🚶‍♀️‍➡️ 🚶‍♂️‍➡️ 🧍 🧍‍♂️ 🧍‍♀️ 🧎 🧎‍♂️ 🧎‍♀️ 🧎‍➡️ 🧎‍♀️‍➡️ 🧎‍♂️‍➡️ 🧑‍🦯 🧑‍🦯‍➡️ 👨‍🦯 👨‍🦯‍➡️ 👩‍🦯 👩‍🦯‍➡️ 🧑‍🦼 🧑‍🦼‍➡️ 👨‍🦼 👨‍🦼‍➡️ 👩‍🦼 👩‍🦼‍➡️ 🧑‍🦽 🧑‍🦽‍➡️ 👨‍🦽 👨‍🦽‍➡️ 👩‍🦽 👩‍🦽‍➡️ 🏃 🏃‍♂️ 🏃‍♀️ 🏃‍➡️ 🏃‍♀️‍➡️ 🏃‍♂️‍➡️ 💃 🕺 🕴️ 👯 👯‍♂️ 👯‍♀️ 🧖 🧖‍♂️ 🧖‍♀️ 🧗 🧗‍♂️ 🧗‍♀️ 🤺 🏇 ⛷️ 🏂 🏌️ 🏌️‍♂️ 🏌️‍♀️ 🏄 🏄‍♂️ 🏄‍♀️ 🚣 🚣‍♂️ 🚣‍♀️ 🏊 🏊‍♂️ 🏊‍♀️ ⛹️ ⛹️‍♂️ ⛹️‍♀️ 🏋️ 🏋️‍♂️ 🏋️‍♀️ 🚴 🚴‍♂️ 🚴‍♀️ 🚵 🚵‍♂️ 🚵‍♀️ 🤸 🤸‍♂️ 🤸‍♀️ 🤼 🤼‍♂️ 🤼‍♀️ 🤽 🤽‍♂️ 🤽‍♀️ 🤾 🤾‍♂️ 🤾‍♀️ 🤹 🤹‍♂️ 🤹‍♀️ 🧘 🧘‍♂️ 🧘‍♀️ 🛀 🛌 🧑‍🤝‍🧑 👭 👫 👬 💏 👩‍❤️‍💋‍👨 👨‍❤️‍💋‍👨 👩‍❤️‍💋‍👩 💑 👩‍❤️‍👨 👨‍❤️‍👨 👩‍❤️‍👩 👨‍👩‍👦 👨‍👩‍👧 👨‍👩‍👧‍👦 👨‍👩‍👦‍👦 👨‍👩‍👧‍👧 👨‍👨‍👦 👨‍👨‍👧 👨‍👨‍👧‍👦 👨‍👨‍👦‍👦 👨‍👨‍👧‍👧 👩‍👩‍👦 👩‍👩‍👧 👩‍👩‍👧‍👦 👩‍👩‍👦‍👦 👩‍👩‍👧‍👧 👨‍👦 👨‍👦‍👦 👨‍👧 👨‍👧‍👦 👨‍👧‍👧 👩‍👦 👩‍👦‍👦 👩‍👧 👩‍👧‍👦 👩‍👧‍👧 🗣️ 👤 👥 🫂 👪 🧑‍🧑‍🧒 🧑‍🧑‍🧒‍🧒 🧑‍🧒 🧑‍🧒‍🧒 👣'.split(' '),
-    names: 'grinning face smiling|grinning face with big eyes smiling|grinning face with smiling eyes|beaming face with smiling eyes|grinning squinting face smiling|grinning face with sweat smiling|rolling on the floor laughing face smiling|face with tears of joy smiling|slightly smiling face|upside down face smiling|melting face smiling|winking face smiling|smiling face with eyes|smiling face with halo|smiling face with hearts affection|smiling face with heart eyes affection|star struck face affection|face blowing a kiss affection|kissing face affection|smiling face affection|kissing face with closed eyes affection|kissing face with smiling eyes affection|smiling face with tear affection|face savoring food tongue|face with tongue|winking face with tongue|zany face tongue|squinting face with tongue|money mouth face tongue|smiling face with open hands hand|face with hand over mouth|face with open eyes and hand over mouth|face with peeking eye hand|shushing face hand|thinking face hand|saluting face hand|zipper mouth face neutral skeptical|face with raised eyebrow neutral skeptical|neutral face skeptical|expressionless face neutral skeptical|face without mouth neutral skeptical|dotted line face neutral skeptical|face in clouds neutral skeptical|smirking face neutral skeptical|unamused face neutral skeptical|face with rolling eyes neutral skeptical|grimacing face neutral skeptical|face exhaling neutral skeptical|lying face neutral skeptical|shaking face neutral skeptical|head shaking horizontally face neutral skeptical|head shaking vertically face neutral skeptical|relieved face sleepy|pensive face sleepy|sleepy face|drooling face sleepy|sleeping face sleepy|face with medical mask unwell|face with thermometer unwell|face with head bandage unwell|nauseated face unwell|face vomiting unwell|sneezing face unwell|hot face unwell|cold face unwell|woozy face unwell|face with crossed out eyes unwell|face with spiral eyes unwell|exploding head face unwell|cowboy hat face|partying face hat|disguised face hat|smiling face with sunglasses glasses|nerd face glasses|face with monocle glasses|confused face concerned|face with diagonal mouth concerned|worried face concerned|slightly frowning face concerned|frowning face concerned|face with open mouth concerned|hushed face concerned|astonished face concerned|flushed face concerned|pleading face concerned|face holding back tears concerned|frowning face with open mouth concerned|anguished face concerned|fearful face concerned|anxious face with sweat concerned|sad but relieved face concerned|crying face concerned|loudly crying face concerned|face screaming in fear concerned|confounded face concerned|persevering face concerned|disappointed face concerned|downcast face with sweat concerned|weary face concerned|tired face concerned|yawning face concerned|face with steam from nose negative|enraged face negative|angry face negative|face with symbols on mouth negative|smiling face with horns negative|angry face with horns negative|skull face negative|skull and crossbones face negative|pile of poo face costume|clown face costume|ogre face costume|goblin face costume|ghost face costume|alien face costume|alien monster face costume|robot face costume|grinning cat face|grinning cat with smiling eyes face|cat with tears of joy face|smiling cat with heart eyes face|cat with wry smile face|kissing cat face|weary cat face|crying cat face|pouting cat face|see no evil monkey face|hear no evil monkey face|speak no evil monkey face|love letter heart|heart with arrow|heart with ribbon|sparkling heart|growing heart|beating heart|revolving hearts heart|two hearts heart|heart decoration|heart exclamation|broken heart|heart on fire|mending heart|red heart|pink heart|orange heart|yellow heart|green heart|blue heart|light blue heart|purple heart|brown heart|black heart|grey heart|white heart|kiss mark emotion|hundred points emotion|anger symbol emotion|collision emotion|dizzy emotion|sweat droplets emotion|dashing away emotion|hole emotion|speech balloon emotion|eye in speech bubble emotion|left speech bubble emotion|right anger bubble emotion|thought balloon emotion|zzz emotion|waving hand fingers open|raised back of hand fingers open|hand with fingers splayed open|raised hand fingers open|vulcan salute hand fingers open|rightwards hand fingers open|leftwards hand fingers open|palm down hand fingers open|palm up hand fingers open|leftwards pushing hand fingers open|rightwards pushing hand fingers open|ok hand fingers partial|pinched fingers hand partial|pinching hand fingers partial|victory hand fingers partial|crossed fingers hand partial|hand with index finger and thumb crossed fingers partial|love you gesture hand fingers partial|sign of the horns hand fingers partial|call me hand fingers partial|backhand index pointing left hand single finger|backhand index pointing right hand single finger|backhand index pointing up hand single finger|middle finger hand single|backhand index pointing down hand single finger|index pointing up hand single finger|index pointing at the viewer hand single finger|thumbs up hand fingers closed|thumbs down hand fingers closed|raised fist hand fingers closed|oncoming fist hand fingers closed|left facing fist hand fingers closed|right facing fist hand fingers closed|clapping hands|raising hands|heart hands|open hands|palms up together hands|handshake hands|folded hands|writing hand prop|nail polish hand prop|selfie hand prop|flexed biceps body parts|mechanical arm body parts|mechanical leg body parts|leg body parts|foot body parts|ear body parts|ear with hearing aid body parts|nose body parts|brain body parts|anatomical heart body parts|lungs body parts|tooth body parts|bone body parts|eyes body parts|eye body parts|tongue body parts|mouth body parts|biting lip body parts|baby person|child person|boy person|girl person|person|person blond hair|man person|person beard|man beard person|woman beard person|man red hair person|man curly hair person|man white hair person|man bald person|woman person|woman red hair person|person red hair|woman curly hair person|person curly hair|woman white hair person|person white hair|woman bald person|person bald|woman blond hair person|man blond hair person|older person|old man person|old woman person|person frowning gesture|man frowning person gesture|woman frowning person gesture|person pouting gesture|man pouting person gesture|woman pouting person gesture|person gesturing no gesture|man gesturing no person gesture|woman gesturing no person gesture|person gesturing ok gesture|man gesturing ok person gesture|woman gesturing ok person gesture|person tipping hand gesture|man tipping hand person gesture|woman tipping hand person gesture|person raising hand gesture|man raising hand person gesture|woman raising hand person gesture|deaf person gesture|deaf man person gesture|deaf woman person gesture|person bowing gesture|man bowing person gesture|woman bowing person gesture|person facepalming gesture|man facepalming person gesture|woman facepalming person gesture|person shrugging gesture|man shrugging person gesture|woman shrugging person gesture|health worker person role|man health worker person role|woman health worker person role|student person role|man student person role|woman student person role|teacher person role|man teacher person role|woman teacher person role|judge person role|man judge person role|woman judge person role|farmer person role|man farmer person role|woman farmer person role|cook person role|man cook person role|woman cook person role|mechanic person role|man mechanic person role|woman mechanic person role|factory worker person role|man factory worker person role|woman factory worker person role|office worker person role|man office worker person role|woman office worker person role|scientist person role|man scientist person role|woman scientist person role|technologist person role|man technologist person role|woman technologist person role|singer person role|man singer person role|woman singer person role|artist person role|man artist person role|woman artist person role|pilot person role|man pilot person role|woman pilot person role|astronaut person role|man astronaut person role|woman astronaut person role|firefighter person role|man firefighter person role|woman firefighter person role|police officer person role|man police officer person role|woman police officer person role|detective person role|man detective person role|woman detective person role|guard person role|man guard person role|woman guard person role|ninja person role|construction worker person role|man construction worker person role|woman construction worker person role|person with crown role|prince person role|princess person role|person wearing turban role|man wearing turban person role|woman wearing turban person role|person with skullcap role|woman with headscarf person role|person in tuxedo role|man in tuxedo person role|woman in tuxedo person role|person with veil role|man with veil person role|woman with veil person role|pregnant woman person role|pregnant man person role|pregnant person role|breast feeding person role|woman feeding baby person role|man feeding baby person role|person feeding baby role|baby angel person fantasy|santa claus person fantasy|mrs claus person fantasy|mx claus person fantasy|superhero person fantasy|man superhero person fantasy|woman superhero person fantasy|supervillain person fantasy|man supervillain person fantasy|woman supervillain person fantasy|mage person fantasy|man mage person fantasy|woman mage person fantasy|fairy person fantasy|man fairy person fantasy|woman fairy person fantasy|vampire person fantasy|man vampire person fantasy|woman vampire person fantasy|merperson person fantasy|merman person fantasy|mermaid person fantasy|elf person fantasy|man elf person fantasy|woman elf person fantasy|genie person fantasy|man genie person fantasy|woman genie person fantasy|zombie person fantasy|man zombie person fantasy|woman zombie person fantasy|troll person fantasy|person getting massage activity|man getting massage person activity|woman getting massage person activity|person getting haircut activity|man getting haircut person activity|woman getting haircut person activity|person walking activity|man walking person activity|woman walking person activity|person walking facing right activity|woman walking facing right person activity|man walking facing right person activity|person standing activity|man standing person activity|woman standing person activity|person kneeling activity|man kneeling person activity|woman kneeling person activity|person kneeling facing right activity|woman kneeling facing right person activity|man kneeling facing right person activity|person with white cane activity|person with white cane facing right activity|man with white cane person activity|man with white cane facing right person activity|woman with white cane person activity|woman with white cane facing right person activity|person in motorized wheelchair activity|person in motorized wheelchair facing right activity|man in motorized wheelchair person activity|man in motorized wheelchair facing right person activity|woman in motorized wheelchair person activity|woman in motorized wheelchair facing right person activity|person in manual wheelchair activity|person in manual wheelchair facing right activity|man in manual wheelchair person activity|man in manual wheelchair facing right person activity|woman in manual wheelchair person activity|woman in manual wheelchair facing right person activity|person running activity|man running person activity|woman running person activity|person running facing right activity|woman running facing right person activity|man running facing right person activity|woman dancing person activity|man dancing person activity|person in suit levitating activity|people with bunny ears person activity|men with bunny ears person activity|women with bunny ears person activity|person in steamy room activity|man in steamy room person activity|woman in steamy room person activity|person climbing activity|man climbing person activity|woman climbing person activity|person fencing sport|horse racing person sport|skier person sport|snowboarder person sport|person golfing sport|man golfing person sport|woman golfing person sport|person surfing sport|man surfing person sport|woman surfing person sport|person rowing boat sport|man rowing boat person sport|woman rowing boat person sport|person swimming sport|man swimming person sport|woman swimming person sport|person bouncing ball sport|man bouncing ball person sport|woman bouncing ball person sport|person lifting weights sport|man lifting weights person sport|woman lifting weights person sport|person biking sport|man biking person sport|woman biking person sport|person mountain biking sport|man mountain biking person sport|woman mountain biking person sport|person cartwheeling sport|man cartwheeling person sport|woman cartwheeling person sport|people wrestling person sport|men wrestling person sport|women wrestling person sport|person playing water polo sport|man playing water polo person sport|woman playing water polo person sport|person playing handball sport|man playing handball person sport|woman playing handball person sport|person juggling sport|man juggling person sport|woman juggling person sport|person in lotus position resting|man in lotus position person resting|woman in lotus position person resting|person taking bath resting|person in bed resting|people holding hands family|women holding hands family|woman and man holding hands family|men holding hands family|kiss family|kiss woman man family|kiss man family|kiss woman family|couple with heart family|couple with heart woman man family|couple with heart man family|couple with heart woman family|family man woman boy|family man woman girl|family man woman girl boy|family man woman boy|family man woman girl|family man boy|family man girl|family man girl boy|family man boy|family man girl|family woman boy|family woman girl|family woman girl boy|family woman boy|family woman girl|family man boy|family man boy|family man girl|family man girl boy|family man girl|family woman boy|family woman boy|family woman girl|family woman girl boy|family woman girl|speaking head person symbol|bust in silhouette person symbol|busts in silhouette person symbol|people hugging person symbol|family person symbol|family adult child person symbol|family adult child person symbol|family adult child person symbol|family adult child person symbol|footprints person symbol'.split('|'),
-  },
-  {
-    name: 'Animals & Nature', icon: '🐻',
-    emojis: '🐵 🐒 🦍 🦧 🐶 🐕 🦮 🐕‍🦺 🐩 🐺 🦊 🦝 🐱 🐈 🐈‍⬛ 🦁 🐯 🐅 🐆 🐴 🫎 🫏 🐎 🦄 🦓 🦌 🦬 🐮 🐂 🐃 🐄 🐷 🐖 🐗 🐽 🐏 🐑 🐐 🐪 🐫 🦙 🦒 🐘 🦣 🦏 🦛 🐭 🐁 🐀 🐹 🐰 🐇 🐿️ 🦫 🦔 🦇 🐻 🐻‍❄️ 🐨 🐼 🦥 🦦 🦨 🦘 🦡 🐾 🦃 🐔 🐓 🐣 🐤 🐥 🐦 🐧 🕊️ 🦅 🦆 🦢 🦉 🦤 🪶 🦩 🦚 🦜 🪽 🐦‍⬛ 🪿 🐦‍🔥 🐸 🐊 🐢 🦎 🐍 🐲 🐉 🦕 🦖 🐳 🐋 🐬 🦭 🐟 🐠 🐡 🦈 🐙 🐚 🪸 🪼 🐌 🦋 🐛 🐜 🐝 🪲 🐞 🦗 🪳 🕷️ 🕸️ 🦂 🦟 🪰 🪱 🦠 💐 🌸 💮 🪷 🏵️ 🌹 🥀 🌺 🌻 🌼 🌷 🪻 🌱 🪴 🌲 🌳 🌴 🌵 🌾 🌿 ☘️ 🍀 🍁 🍂 🍃 🪹 🪺 🍄'.split(' '),
-    names: 'monkey face animal mammal|monkey animal mammal|gorilla animal mammal|orangutan animal mammal|dog face animal mammal|dog animal mammal|guide dog animal mammal|service dog animal mammal|poodle animal mammal|wolf animal mammal|fox animal mammal|raccoon animal mammal|cat face animal mammal|cat animal mammal|black cat animal mammal|lion animal mammal|tiger face animal mammal|tiger animal mammal|leopard animal mammal|horse face animal mammal|moose animal mammal|donkey animal mammal|horse animal mammal|unicorn animal mammal|zebra animal mammal|deer animal mammal|bison animal mammal|cow face animal mammal|ox animal mammal|water buffalo animal mammal|cow animal mammal|pig face animal mammal|pig animal mammal|boar animal mammal|pig nose animal mammal|ram animal mammal|ewe animal mammal|goat animal mammal|camel animal mammal|two hump camel animal mammal|llama animal mammal|giraffe animal mammal|elephant animal mammal|mammoth animal mammal|rhinoceros animal mammal|hippopotamus animal mammal|mouse face animal mammal|mouse animal mammal|rat animal mammal|hamster animal mammal|rabbit face animal mammal|rabbit animal mammal|chipmunk animal mammal|beaver animal mammal|hedgehog animal mammal|bat animal mammal|bear animal mammal|polar bear animal mammal|koala animal mammal|panda animal mammal|sloth animal mammal|otter animal mammal|skunk animal mammal|kangaroo animal mammal|badger animal mammal|paw prints animal mammal|turkey animal bird|chicken animal bird|rooster animal bird|hatching chick animal bird|baby chick animal bird|front facing baby chick animal bird|bird animal|penguin animal bird|dove animal bird|eagle animal bird|duck animal bird|swan animal bird|owl animal bird|dodo animal bird|feather animal bird|flamingo animal bird|peacock animal bird|parrot animal bird|wing animal bird|black bird animal|goose animal bird|phoenix animal bird|frog animal amphibian|crocodile animal reptile|turtle animal reptile|lizard animal reptile|snake animal reptile|dragon face animal reptile|dragon animal reptile|sauropod animal reptile|t rex animal reptile|spouting whale animal marine|whale animal marine|dolphin animal marine|seal animal marine|fish animal marine|tropical fish animal marine|blowfish animal marine|shark animal marine|octopus animal marine|spiral shell animal marine|coral animal marine|jellyfish animal marine|snail animal bug|butterfly animal bug|bug animal|ant animal bug|honeybee animal bug|beetle animal bug|lady beetle animal bug|cricket animal bug|cockroach animal bug|spider animal bug|spider web animal bug|scorpion animal bug|mosquito animal bug|fly animal bug|worm animal bug|microbe animal bug|bouquet plant flower|cherry blossom plant flower|white flower plant|lotus plant flower|rosette plant flower|rose plant flower|wilted flower plant|hibiscus plant flower|sunflower plant flower|blossom plant flower|tulip plant flower|hyacinth plant flower|seedling plant other|potted plant other|evergreen tree plant other|deciduous tree plant other|palm tree plant other|cactus plant other|sheaf of rice plant other|herb plant other|shamrock plant other|four leaf clover plant other|maple leaf plant other|fallen leaf plant other|leaf fluttering in wind plant other|empty nest plant other|nest with eggs plant other|mushroom plant other'.split('|'),
-  },
-  {
-    name: 'Food & Drink', icon: '🍔',
-    emojis: '🍇 🍈 🍉 🍊 🍋 🍋‍🟩 🍌 🍍 🥭 🍎 🍏 🍐 🍑 🍒 🍓 🫐 🥝 🍅 🫒 🥥 🥑 🍆 🥔 🥕 🌽 🌶️ 🫑 🥒 🥬 🥦 🧄 🧅 🥜 🫘 🌰 🫚 🫛 🍄‍🟫 🍞 🥐 🥖 🫓 🥨 🥯 🥞 🧇 🧀 🍖 🍗 🥩 🥓 🍔 🍟 🍕 🌭 🥪 🌮 🌯 🫔 🥙 🧆 🥚 🍳 🥘 🍲 🫕 🥣 🥗 🍿 🧈 🧂 🥫 🍱 🍘 🍙 🍚 🍛 🍜 🍝 🍠 🍢 🍣 🍤 🍥 🥮 🍡 🥟 🥠 🥡 🦀 🦞 🦐 🦑 🦪 🍦 🍧 🍨 🍩 🍪 🎂 🍰 🧁 🥧 🍫 🍬 🍭 🍮 🍯 🍼 🥛 ☕ 🫖 🍵 🍶 🍾 🍷 🍸 🍹 🍺 🍻 🥂 🥃 🫗 🥤 🧋 🧃 🧉 🧊 🥢 🍽️ 🍴 🥄 🔪 🫙 🏺'.split(' '),
-    names: 'grapes food fruit|melon food fruit|watermelon food fruit|tangerine food fruit|lemon food fruit|lime food fruit|banana food fruit|pineapple food fruit|mango food fruit|red apple food fruit|green apple food fruit|pear food fruit|peach food fruit|cherries food fruit|strawberry food fruit|blueberries food fruit|kiwi fruit food|tomato food fruit|olive food fruit|coconut food fruit|avocado food vegetable|eggplant food vegetable|potato food vegetable|carrot food vegetable|ear of corn food vegetable|hot pepper food vegetable|bell pepper food vegetable|cucumber food vegetable|leafy green food vegetable|broccoli food vegetable|garlic food vegetable|onion food vegetable|peanuts food vegetable|beans food vegetable|chestnut food vegetable|ginger root food vegetable|pea pod food vegetable|brown mushroom food vegetable|bread food prepared|croissant food prepared|baguette bread food prepared|flatbread food prepared|pretzel food prepared|bagel food prepared|pancakes food prepared|waffle food prepared|cheese wedge food prepared|meat on bone food prepared|poultry leg food prepared|cut of meat food prepared|bacon food prepared|hamburger food prepared|french fries food prepared|pizza food prepared|hot dog food prepared|sandwich food prepared|taco food prepared|burrito food prepared|tamale food prepared|stuffed flatbread food prepared|falafel food prepared|egg food prepared|cooking food prepared|shallow pan of food prepared|pot of food prepared|fondue food prepared|bowl with spoon food prepared|green salad food prepared|popcorn food prepared|butter food prepared|salt food prepared|canned food prepared|bento box food asian|rice cracker food asian|rice ball food asian|cooked rice food asian|curry rice food asian|steaming bowl food asian|spaghetti food asian|roasted sweet potato food asian|oden food asian|sushi food asian|fried shrimp food asian|fish cake with swirl food asian|moon cake food asian|dango food asian|dumpling food asian|fortune cookie food asian|takeout box food asian|crab food marine|lobster food marine|shrimp food marine|squid food marine|oyster food marine|soft ice cream food sweet|shaved ice food sweet|ice cream food sweet|doughnut food sweet|cookie food sweet|birthday cake food sweet|shortcake food sweet|cupcake food sweet|pie food sweet|chocolate bar food sweet|candy food sweet|lollipop food sweet|custard food sweet|honey pot food sweet|baby bottle drink|glass of milk drink|hot beverage drink|teapot drink|teacup without handle drink|sake drink|bottle with popping cork drink|wine glass drink|cocktail glass drink|tropical drink|beer mug drink|clinking beer mugs drink|clinking glasses drink|tumbler glass drink|pouring liquid drink|cup with straw drink|bubble tea drink|beverage box drink|mate drink|ice drink|chopsticks dishware|fork and knife with plate dishware|fork and knife dishware|spoon dishware|kitchen knife dishware|jar dishware|amphora dishware'.split('|'),
-  },
-  {
-    name: 'Activity', icon: '⚽',
-    emojis: '🎃 🎄 🎆 🎇 🧨 ✨ 🎈 🎉 🎊 🎋 🎍 🎎 🎏 🎐 🎑 🧧 🎀 🎁 🎗️ 🎟️ 🎫 🎖️ 🏆 🏅 🥇 🥈 🥉 ⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍 🏓 🏸 🥊 🥋 🥅 ⛳ ⛸️ 🎣 🤿 🎽 🎿 🛷 🥌 🎯 🪀 🪁 🔫 🎱 🔮 🪄 🎮 🕹️ 🎰 🎲 🧩 🧸 🪅 🪩 🪆 ♠️ ♥️ ♦️ ♣️ ♟️ 🃏 🀄 🎴 🎭 🖼️ 🎨 🧵 🪡 🧶 🪢'.split(' '),
-    names: 'jack o lantern event|christmas tree event|fireworks event|sparkler event|firecracker event|sparkles event|balloon event|party popper event|confetti ball event|tanabata tree event|pine decoration event|japanese dolls event|carp streamer event|wind chime event|moon viewing ceremony event|red envelope event|ribbon event|wrapped gift event|reminder ribbon event|admission tickets event|ticket event|military medal award|trophy award medal|sports medal award|1st place medal award|2nd place medal award|3rd place medal award|soccer ball sport|baseball sport|softball sport|basketball sport|volleyball sport|american football sport|rugby football sport|tennis sport|flying disc sport|bowling sport|cricket game sport|field hockey sport|ice hockey sport|lacrosse sport|ping pong sport|badminton sport|boxing glove sport|martial arts uniform sport|goal net sport|flag in hole sport|ice skate sport|fishing pole sport|diving mask sport|running shirt sport|skis sport|sled sport|curling stone sport|bullseye game|yo game|kite game|water pistol game|pool 8 ball game|crystal ball game|magic wand game|video game|joystick game|slot machine game|game die|puzzle piece game|teddy bear game|pinata game|mirror ball game|nesting dolls game|spade suit game|heart suit game|diamond suit game|club suit game|chess pawn game|joker game|mahjong red dragon game|flower playing cards game|performing arts crafts|framed picture arts crafts|artist palette arts crafts|thread arts crafts|sewing needle arts crafts|yarn arts crafts|knot arts crafts'.split('|'),
-  },
-  {
-    name: 'Travel & Places', icon: '🚗',
-    emojis: '🌍 🌎 🌏 🌐 🗺️ 🗾 🧭 🏔️ ⛰️ 🌋 🗻 🏕️ 🏖️ 🏜️ 🏝️ 🏞️ 🏟️ 🏛️ 🏗️ 🧱 🪨 🪵 🛖 🏘️ 🏚️ 🏠 🏡 🏢 🏣 🏤 🏥 🏦 🏨 🏩 🏪 🏫 🏬 🏭 🏯 🏰 💒 🗼 🗽 ⛪ 🕌 🛕 🕍 ⛩️ 🕋 ⛲ ⛺ 🌁 🌃 🏙️ 🌄 🌅 🌆 🌇 🌉 ♨️ 🎠 🛝 🎡 🎢 💈 🎪 🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚉 🚊 🚝 🚞 🚋 🚌 🚍 🚎 🚐 🚑 🚒 🚓 🚔 🚕 🚖 🚗 🚘 🚙 🛻 🚚 🚛 🚜 🏎️ 🏍️ 🛵 🦽 🦼 🛺 🚲 🛴 🛹 🛼 🚏 🛣️ 🛤️ 🛢️ ⛽ 🛞 🚨 🚥 🚦 🛑 🚧 ⚓ 🛟 ⛵ 🛶 🚤 🛳️ ⛴️ 🛥️ 🚢 ✈️ 🛩️ 🛫 🛬 🪂 💺 🚁 🚟 🚠 🚡 🛰️ 🚀 🛸 🛎️ 🧳 ⌛ ⏳ ⌚ ⏰ ⏱️ ⏲️ 🕰️ 🕛 🕧 🕐 🕜 🕑 🕝 🕒 🕞 🕓 🕟 🕔 🕠 🕕 🕡 🕖 🕢 🕗 🕣 🕘 🕤 🕙 🕥 🕚 🕦 🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 🌡️ ☀️ 🌝 🌞 🪐 ⭐ 🌟 🌠 🌌 ☁️ ⛅ ⛈️ 🌤️ 🌥️ 🌦️ 🌧️ 🌨️ 🌩️ 🌪️ 🌫️ 🌬️ 🌀 🌈 🌂 ☂️ ☔ ⛱️ ⚡ ❄️ ☃️ ⛄ ☄️ 🔥 💧 🌊'.split(' '),
-    names: 'globe showing europe africa place map|globe showing americas place map|globe showing asia australia place map|globe with meridians place map|world map place|map of japan place|compass place map|snow capped mountain place geographic|mountain place geographic|volcano place geographic|mount fuji place geographic|camping place geographic|beach with umbrella place geographic|desert place geographic|desert island place geographic|national park place geographic|stadium place building|classical building place|building construction place|brick place building|rock place building|wood place building|hut place building|houses place building|derelict house place building|house place building|house with garden place building|office building place|japanese post office place building|post office place building|hospital place building|bank place building|hotel place building|love hotel place building|convenience store place building|school place building|department store place building|factory place building|japanese castle place building|castle place building|wedding place building|tokyo tower place building|statue of liberty place building|church place religious|mosque place religious|hindu temple place religious|synagogue place religious|shinto shrine place religious|kaaba place religious|fountain place other|tent place other|foggy place other|night with stars place other|cityscape place other|sunrise over mountains place other|sunrise place other|cityscape at dusk place other|sunset place other|bridge at night place other|hot springs place other|carousel horse place other|playground slide place other|ferris wheel place other|roller coaster place other|barber pole place other|circus tent place other|locomotive transport ground|railway car transport ground|high speed train transport ground|bullet train transport ground|train transport ground|metro transport ground|light rail transport ground|station transport ground|tram transport ground|monorail transport ground|mountain railway transport ground|tram car transport ground|bus transport ground|oncoming bus transport ground|trolleybus transport ground|minibus transport ground|ambulance transport ground|fire engine transport ground|police car transport ground|oncoming police car transport ground|taxi transport ground|oncoming taxi transport ground|automobile transport ground|oncoming automobile transport ground|sport utility vehicle transport ground|pickup truck transport ground|delivery truck transport ground|articulated lorry transport ground|tractor transport ground|racing car transport ground|motorcycle transport ground|motor scooter transport ground|manual wheelchair transport ground|motorized wheelchair transport ground|auto rickshaw transport ground|bicycle transport ground|kick scooter transport ground|skateboard transport ground|roller skate transport ground|bus stop transport ground|motorway transport ground|railway track transport ground|oil drum transport ground|fuel pump transport ground|wheel transport ground|police car light transport ground|horizontal traffic light transport ground|vertical traffic light transport ground|stop sign transport ground|construction transport ground|anchor transport water|ring buoy transport water|sailboat transport water|canoe transport water|speedboat transport water|passenger ship transport water|ferry transport water|motor boat transport water|ship transport water|airplane transport air|small airplane transport air|airplane departure transport air|airplane arrival transport air|parachute transport air|seat transport air|helicopter transport air|suspension railway transport air|mountain cableway transport air|aerial tramway transport air|satellite transport air|rocket transport air|flying saucer transport air|bellhop bell hotel|luggage hotel|hourglass done time|hourglass not done time|watch time|alarm clock time|stopwatch time|timer clock time|mantelpiece clock time|twelve oclock time|twelve thirty time|one oclock time|one thirty time|two oclock time|two thirty time|three oclock time|three thirty time|four oclock time|four thirty time|five oclock time|five thirty time|six oclock time|six thirty time|seven oclock time|seven thirty time|eight oclock time|eight thirty time|nine oclock time|nine thirty time|ten oclock time|ten thirty time|eleven oclock time|eleven thirty time|new moon sky weather|waxing crescent moon sky weather|first quarter moon sky weather|waxing gibbous moon sky weather|full moon sky weather|waning gibbous moon sky weather|last quarter moon sky weather|waning crescent moon sky weather|crescent moon sky weather|new moon face sky weather|first quarter moon face sky weather|last quarter moon face sky weather|thermometer sky weather|sun sky weather|full moon face sky weather|sun with face sky weather|ringed planet sky weather|star sky weather|glowing star sky weather|shooting star sky weather|milky way sky weather|cloud sky weather|sun behind cloud sky weather|cloud with lightning and rain sky weather|sun behind small cloud sky weather|sun behind large cloud sky weather|sun behind rain cloud sky weather|cloud with rain sky weather|cloud with snow sky weather|cloud with lightning sky weather|tornado sky weather|fog sky weather|wind face sky weather|cyclone sky weather|rainbow sky weather|closed umbrella sky weather|umbrella sky weather|umbrella with rain drops sky weather|umbrella on ground sky weather|high voltage sky weather|snowflake sky weather|snowman sky weather|snowman without snow sky weather|comet sky weather|fire sky weather|droplet sky weather|water wave sky weather'.split('|'),
-  },
-  {
-    name: 'Objects', icon: '💡',
-    emojis: '👓 🕶️ 🥽 🥼 🦺 👔 👕 👖 🧣 🧤 🧥 🧦 👗 👘 🥻 🩱 🩲 🩳 👙 👚 🪭 👛 👜 👝 🛍️ 🎒 🩴 👞 👟 🥾 🥿 👠 👡 🩰 👢 🪮 👑 👒 🎩 🎓 🧢 🪖 ⛑️ 📿 💄 💍 💎 🔇 🔈 🔉 🔊 📢 📣 📯 🔔 🔕 🎼 🎵 🎶 🎙️ 🎚️ 🎛️ 🎤 🎧 📻 🎷 🪗 🎸 🎹 🎺 🎻 🪕 🥁 🪘 🪇 🪈 📱 📲 ☎️ 📞 📟 📠 🔋 🪫 🔌 💻 🖥️ 🖨️ ⌨️ 🖱️ 🖲️ 💽 💾 💿 📀 🧮 🎥 🎞️ 📽️ 🎬 📺 📷 📸 📹 📼 🔍 🔎 🕯️ 💡 🔦 🏮 🪔 📔 📕 📖 📗 📘 📙 📚 📓 📒 📃 📜 📄 📰 🗞️ 📑 🔖 🏷️ 💰 🪙 💴 💵 💶 💷 💸 💳 🧾 💹 ✉️ 📧 📨 📩 📤 📥 📦 📫 📪 📬 📭 📮 🗳️ ✏️ ✒️ 🖋️ 🖊️ 🖌️ 🖍️ 📝 💼 📁 📂 🗂️ 📅 📆 🗒️ 🗓️ 📇 📈 📉 📊 📋 📌 📍 📎 🖇️ 📏 📐 ✂️ 🗃️ 🗄️ 🗑️ 🔒 🔓 🔏 🔐 🔑 🗝️ 🔨 🪓 ⛏️ ⚒️ 🛠️ 🗡️ ⚔️ 💣 🪃 🏹 🛡️ 🪚 🔧 🪛 🔩 ⚙️ 🗜️ ⚖️ 🦯 🔗 ⛓️‍💥 ⛓️ 🪝 🧰 🧲 🪜 ⚗️ 🧪 🧫 🧬 🔬 🔭 📡 💉 🩸 💊 🩹 🩼 🩺 🩻 🚪 🛗 🪞 🪟 🛏️ 🛋️ 🪑 🚽 🪠 🚿 🛁 🪤 🪒 🧴 🧷 🧹 🧺 🧻 🪣 🧼 🫧 🪥 🧽 🧯 🛒 🚬 ⚰️ 🪦 ⚱️ 🧿 🪬 🗿 🪧 🪪'.split(' '),
-    names: 'glasses clothing|sunglasses clothing|goggles clothing|lab coat clothing|safety vest clothing|necktie clothing|t shirt clothing|jeans clothing|scarf clothing|gloves clothing|coat clothing|socks clothing|dress clothing|kimono clothing|sari clothing|one piece swimsuit clothing|briefs clothing|shorts clothing|bikini clothing|womans clothes clothing|folding hand fan clothing|purse clothing|handbag clothing|clutch bag clothing|shopping bags clothing|backpack clothing|thong sandal clothing|mans shoe clothing|running shoe clothing|hiking boot clothing|flat shoe clothing|high heeled shoe clothing|womans sandal clothing|ballet shoes clothing|womans boot clothing|hair pick clothing|crown clothing|womans hat clothing|top hat clothing|graduation cap clothing|billed cap clothing|military helmet clothing|rescue workers helmet clothing|prayer beads clothing|lipstick clothing|ring clothing|gem stone clothing|muted speaker sound|speaker low volume sound|speaker medium volume sound|speaker high volume sound|loudspeaker sound|megaphone sound|postal horn sound|bell sound|bell with slash sound|musical score music|musical note music|musical notes music|studio microphone music|level slider music|control knobs music|microphone music|headphone music|radio music|saxophone musical instrument|accordion musical instrument|guitar musical instrument|musical keyboard instrument|trumpet musical instrument|violin musical instrument|banjo musical instrument|drum musical instrument|long drum musical instrument|maracas musical instrument|flute musical instrument|mobile phone|mobile phone with arrow|telephone phone|telephone receiver phone|pager phone|fax machine phone|battery computer|low battery computer|electric plug computer|laptop computer|desktop computer|printer computer|keyboard computer|computer mouse|trackball computer|computer disk|floppy disk computer|optical disk computer|dvd computer|abacus computer|movie camera light video|film frames light video|film projector light video|clapper board light video|television light video|camera light video|camera with flash light video|video camera light|videocassette light video|magnifying glass tilted left light video|magnifying glass tilted right light video|candle light video|light bulb video|flashlight light video|red paper lantern light video|diya lamp light video|notebook with decorative cover book paper|closed book paper|open book paper|green book paper|blue book paper|orange book paper|books book paper|notebook book paper|ledger book paper|page with curl book paper|scroll book paper|page facing up book paper|newspaper book paper|rolled up newspaper book paper|bookmark tabs book paper|bookmark book paper|label book paper|money bag|coin money|yen banknote money|dollar banknote money|euro banknote money|pound banknote money|money with wings|credit card money|receipt money|chart increasing with yen money|envelope mail|e mail|incoming envelope mail|envelope with arrow mail|outbox tray mail|inbox tray mail|package mail|closed mailbox with raised flag mail|closed mailbox with lowered flag mail|open mailbox with raised flag mail|open mailbox with lowered flag mail|postbox mail|ballot box with mail|pencil writing|black nib writing|fountain pen writing|pen writing|paintbrush writing|crayon writing|memo writing|briefcase office|file folder office|open file folder office|card index dividers office|calendar office|tear off calendar office|spiral notepad office|spiral calendar office|card index office|chart increasing office|chart decreasing office|bar chart office|clipboard office|pushpin office|round pushpin office|paperclip office|linked paperclips office|straight ruler office|triangular ruler office|scissors office|card file box office|file cabinet office|wastebasket office|locked lock|unlocked lock|locked with pen lock|locked with key lock|key lock|old key lock|hammer tool|axe tool|pick tool|hammer and pick tool|hammer and wrench tool|dagger tool|crossed swords tool|bomb tool|boomerang tool|bow and arrow tool|shield tool|carpentry saw tool|wrench tool|screwdriver tool|nut and bolt tool|gear tool|clamp tool|balance scale tool|white cane tool|link tool|broken chain tool|chains tool|hook tool|toolbox tool|magnet tool|ladder tool|alembic science|test tube science|petri dish science|dna science|microscope science|telescope science|satellite antenna science|syringe medical|drop of blood medical|pill medical|adhesive bandage medical|crutch medical|stethoscope medical|x ray medical|door household|elevator household|mirror household|window household|bed household|couch and lamp household|chair household|toilet household|plunger household|shower household|bathtub household|mouse trap household|razor household|lotion bottle household|safety pin household|broom household|basket household|roll of paper household|bucket household|soap household|bubbles household|toothbrush household|sponge household|fire extinguisher household|shopping cart household|cigarette other object|coffin other object|headstone other object|funeral urn other object|nazar amulet other object|hamsa other object|moai other object|placard other object|identification card other object'.split('|'),
-  },
-  {
-    name: 'Symbols', icon: '❤️',
-    emojis: '🏧 🚮 🚰 ♿ 🚹 🚺 🚻 🚼 🚾 🛂 🛃 🛄 🛅 ⚠️ 🚸 ⛔ 🚫 🚳 🚭 🚯 🚱 🚷 📵 🔞 ☢️ ☣️ ⬆️ ↗️ ➡️ ↘️ ⬇️ ↙️ ⬅️ ↖️ ↕️ ↔️ ↩️ ↪️ ⤴️ ⤵️ 🔃 🔄 🔙 🔚 🔛 🔜 🔝 🛐 ⚛️ 🕉️ ✡️ ☸️ ☯️ ✝️ ☦️ ☪️ ☮️ 🕎 🔯 🪯 ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ ⛎ 🔀 🔁 🔂 ▶️ ⏩ ⏭️ ⏯️ ◀️ ⏪ ⏮️ 🔼 ⏫ 🔽 ⏬ ⏸️ ⏹️ ⏺️ ⏏️ 🎦 🔅 🔆 📶 🛜 📳 📴 ♀️ ♂️ ⚧️ ✖️ ➕ ➖ ➗ 🟰 ♾️ ‼️ ⁉️ ❓ ❔ ❕ ❗ 〰️ 💱 💲 ⚕️ ♻️ ⚜️ 🔱 📛 🔰 ⭕ ✅ ☑️ ✔️ ❌ ❎ ➰ ➿ 〽️ ✳️ ✴️ ❇️ ©️ ®️ ™️ #️⃣ *️⃣ 0️⃣ 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣ 6️⃣ 7️⃣ 8️⃣ 9️⃣ 🔟 🔠 🔡 🔢 🔣 🔤 🅰️ 🆎 🅱️ 🆑 🆒 🆓 ℹ️ 🆔 Ⓜ️ 🆕 🆖 🅾️ 🆗 🅿️ 🆘 🆙 🆚 🈁 🈂️ 🈷️ 🈶 🈯 🉐 🈹 🈚 🈲 🉑 🈸 🈴 🈳 ㊗️ ㊙️ 🈺 🈵 🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ◼️ ◻️ ◾ ◽ ▪️ ▫️ 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔘 🔳 🔲'.split(' '),
-    names: 'atm sign transport|litter in bin sign transport|potable water transport sign|wheelchair symbol transport sign|mens room transport sign|womens room transport sign|restroom transport sign|baby symbol transport sign|water closet transport sign|passport control transport sign|customs transport sign|baggage claim transport sign|left luggage transport sign|warning|children crossing warning|no entry warning|prohibited warning|no bicycles warning|no smoking warning|no littering warning|non potable water warning|no pedestrians warning|no mobile phones warning|no one under eighteen warning|radioactive warning|biohazard warning|up arrow|up right arrow|right arrow|down right arrow|down arrow|down left arrow|left arrow|up left arrow|up down arrow|left right arrow|right arrow curving left|left arrow curving right|right arrow curving up|right arrow curving down|clockwise vertical arrows arrow|counterclockwise arrows button arrow|back arrow|end arrow|on arrow|soon arrow|top arrow|place of worship religion|atom symbol religion|om religion|star of david religion|wheel of dharma religion|yin yang religion|latin cross religion|orthodox cross religion|star and crescent religion|peace symbol religion|menorah religion|dotted six pointed star religion|khanda religion|aries zodiac|taurus zodiac|gemini zodiac|cancer zodiac|leo zodiac|virgo zodiac|libra zodiac|scorpio zodiac|sagittarius zodiac|capricorn zodiac|aquarius zodiac|pisces zodiac|ophiuchus zodiac|shuffle tracks button av symbol|repeat button av symbol|repeat single button av symbol|play button av symbol|fast forward button av symbol|next track button av symbol|play or pause button av symbol|reverse button av symbol|fast reverse button av symbol|last track button av symbol|upwards button av symbol|fast up button av symbol|downwards button av symbol|fast down button av symbol|pause button av symbol|stop button av symbol|record button av symbol|eject button av symbol|cinema av symbol|dim button av symbol|bright button av symbol|antenna bars av symbol|wireless av symbol|vibration mode av symbol|mobile phone off av symbol|female sign gender|male sign gender|transgender symbol gender|multiply math|plus math|minus math|divide math|heavy equals sign math|infinity math|double exclamation mark punctuation|exclamation question mark punctuation|red question mark punctuation|white question mark punctuation|white exclamation mark punctuation|red exclamation mark punctuation|wavy dash punctuation|currency exchange|heavy dollar sign currency|medical symbol other|recycling symbol other|fleur de lis other symbol|trident emblem other symbol|name badge other symbol|japanese symbol for beginner other|hollow red circle other symbol|check mark button other symbol|check box with other symbol|check mark other symbol|cross mark other symbol|cross mark button other symbol|curly loop other symbol|double curly loop other symbol|part alternation mark other symbol|eight spoked asterisk other symbol|eight pointed star other symbol|sparkle other symbol|copyright other symbol|registered other symbol|trade mark other symbol|keycap|keycap|keycap 0|keycap 1|keycap 2|keycap 3|keycap 4|keycap 5|keycap 6|keycap 7|keycap 8|keycap 9|keycap 10|input latin uppercase alphanum|input latin lowercase alphanum|input numbers alphanum|input symbols alphanum|input latin letters alphanum|a button blood type alphanum|ab button blood type alphanum|b button blood type alphanum|cl button alphanum|cool button alphanum|free button alphanum|information alphanum|id button alphanum|circled m alphanum|new button alphanum|ng button alphanum|o button blood type alphanum|ok button alphanum|p button alphanum|sos button alphanum|up button alphanum|vs button alphanum|japanese here button alphanum|japanese service charge button alphanum|japanese monthly amount button alphanum|japanese not free of charge button alphanum|japanese reserved button alphanum|japanese bargain button alphanum|japanese discount button alphanum|japanese free of charge button alphanum|japanese prohibited button alphanum|japanese acceptable button alphanum|japanese application button alphanum|japanese passing grade button alphanum|japanese vacancy button alphanum|japanese congratulations button alphanum|japanese secret button alphanum|japanese open for business button alphanum|japanese no vacancy button alphanum|red circle geometric|orange circle geometric|yellow circle geometric|green circle geometric|blue circle geometric|purple circle geometric|brown circle geometric|black circle geometric|white circle geometric|red square geometric|orange square geometric|yellow square geometric|green square geometric|blue square geometric|purple square geometric|brown square geometric|black large square geometric|white large square geometric|black medium square geometric|white medium square geometric|black medium small square geometric|white medium small square geometric|black small square geometric|white small square geometric|large orange diamond geometric|large blue diamond geometric|small orange diamond geometric|small blue diamond geometric|red triangle pointed up geometric|red triangle pointed down geometric|diamond with a dot geometric|radio button geometric|white square button geometric|black square button geometric'.split('|'),
-  },
-  {
-    name: 'Flags', icon: '🏁',
-    emojis: '🏁 🚩 🎌 🏴 🏳️ 🏳️‍🌈 🏳️‍⚧️ 🏴‍☠️ 🇦🇨 🇦🇩 🇦🇪 🇦🇫 🇦🇬 🇦🇮 🇦🇱 🇦🇲 🇦🇴 🇦🇶 🇦🇷 🇦🇸 🇦🇹 🇦🇺 🇦🇼 🇦🇽 🇦🇿 🇧🇦 🇧🇧 🇧🇩 🇧🇪 🇧🇫 🇧🇬 🇧🇭 🇧🇮 🇧🇯 🇧🇱 🇧🇲 🇧🇳 🇧🇴 🇧🇶 🇧🇷 🇧🇸 🇧🇹 🇧🇻 🇧🇼 🇧🇾 🇧🇿 🇨🇦 🇨🇨 🇨🇩 🇨🇫 🇨🇬 🇨🇭 🇨🇮 🇨🇰 🇨🇱 🇨🇲 🇨🇳 🇨🇴 🇨🇵 🇨🇷 🇨🇺 🇨🇻 🇨🇼 🇨🇽 🇨🇾 🇨🇿 🇩🇪 🇩🇬 🇩🇯 🇩🇰 🇩🇲 🇩🇴 🇩🇿 🇪🇦 🇪🇨 🇪🇪 🇪🇬 🇪🇭 🇪🇷 🇪🇸 🇪🇹 🇪🇺 🇫🇮 🇫🇯 🇫🇰 🇫🇲 🇫🇴 🇫🇷 🇬🇦 🇬🇧 🇬🇩 🇬🇪 🇬🇫 🇬🇬 🇬🇭 🇬🇮 🇬🇱 🇬🇲 🇬🇳 🇬🇵 🇬🇶 🇬🇷 🇬🇸 🇬🇹 🇬🇺 🇬🇼 🇬🇾 🇭🇰 🇭🇲 🇭🇳 🇭🇷 🇭🇹 🇭🇺 🇮🇨 🇮🇩 🇮🇪 🇮🇱 🇮🇲 🇮🇳 🇮🇴 🇮🇶 🇮🇷 🇮🇸 🇮🇹 🇯🇪 🇯🇲 🇯🇴 🇯🇵 🇰🇪 🇰🇬 🇰🇭 🇰🇮 🇰🇲 🇰🇳 🇰🇵 🇰🇷 🇰🇼 🇰🇾 🇰🇿 🇱🇦 🇱🇧 🇱🇨 🇱🇮 🇱🇰 🇱🇷 🇱🇸 🇱🇹 🇱🇺 🇱🇻 🇱🇾 🇲🇦 🇲🇨 🇲🇩 🇲🇪 🇲🇫 🇲🇬 🇲🇭 🇲🇰 🇲🇱 🇲🇲 🇲🇳 🇲🇴 🇲🇵 🇲🇶 🇲🇷 🇲🇸 🇲🇹 🇲🇺 🇲🇻 🇲🇼 🇲🇽 🇲🇾 🇲🇿 🇳🇦 🇳🇨 🇳🇪 🇳🇫 🇳🇬 🇳🇮 🇳🇱 🇳🇴 🇳🇵 🇳🇷 🇳🇺 🇳🇿 🇴🇲 🇵🇦 🇵🇪 🇵🇫 🇵🇬 🇵🇭 🇵🇰 🇵🇱 🇵🇲 🇵🇳 🇵🇷 🇵🇸 🇵🇹 🇵🇼 🇵🇾 🇶🇦 🇷🇪 🇷🇴 🇷🇸 🇷🇺 🇷🇼 🇸🇦 🇸🇧 🇸🇨 🇸🇩 🇸🇪 🇸🇬 🇸🇭 🇸🇮 🇸🇯 🇸🇰 🇸🇱 🇸🇲 🇸🇳 🇸🇴 🇸🇷 🇸🇸 🇸🇹 🇸🇻 🇸🇽 🇸🇾 🇸🇿 🇹🇦 🇹🇨 🇹🇩 🇹🇫 🇹🇬 🇹🇭 🇹🇯 🇹🇰 🇹🇱 🇹🇲 🇹🇳 🇹🇴 🇹🇷 🇹🇹 🇹🇻 🇹🇼 🇹🇿 🇺🇦 🇺🇬 🇺🇲 🇺🇳 🇺🇸 🇺🇾 🇺🇿 🇻🇦 🇻🇨 🇻🇪 🇻🇬 🇻🇮 🇻🇳 🇻🇺 🇼🇫 🇼🇸 🇽🇰 🇾🇪 🇾🇹 🇿🇦 🇿🇲 🇿🇼 🏴󠁧󠁢󠁥󠁮󠁧󠁿 🏴󠁧󠁢󠁳󠁣󠁴󠁿 🏴󠁧󠁢󠁷󠁬󠁳󠁿'.split(' '),
-    names: 'chequered flag|triangular flag|crossed flags flag|black flag|white flag|rainbow flag|transgender flag|pirate flag|flag ascension island country|flag andorra country|flag united arab emirates country|flag afghanistan country|flag antigua barbuda country|flag anguilla country|flag albania country|flag armenia country|flag angola country|flag antarctica country|flag argentina country|flag american samoa country|flag austria country|flag australia country|flag aruba country|flag aland islands country|flag azerbaijan country|flag bosnia herzegovina country|flag barbados country|flag bangladesh country|flag belgium country|flag burkina faso country|flag bulgaria country|flag bahrain country|flag burundi country|flag benin country|flag st barthelemy country|flag bermuda country|flag brunei country|flag bolivia country|flag caribbean netherlands country|flag brazil country|flag bahamas country|flag bhutan country|flag bouvet island country|flag botswana country|flag belarus country|flag belize country|flag canada country|flag cocos keeling islands country|flag congo kinshasa country|flag central african republic country|flag congo brazzaville country|flag switzerland country|flag cote divoire country|flag cook islands country|flag chile country|flag cameroon country|flag china country|flag colombia country|flag clipperton island country|flag costa rica country|flag cuba country|flag cape verde country|flag curacao country|flag christmas island country|flag cyprus country|flag czechia country|flag germany country|flag diego garcia country|flag djibouti country|flag denmark country|flag dominica country|flag dominican republic country|flag algeria country|flag ceuta melilla country|flag ecuador country|flag estonia country|flag egypt country|flag western sahara country|flag eritrea country|flag spain country|flag ethiopia country|flag european union country|flag finland country|flag fiji country|flag falkland islands country|flag micronesia country|flag faroe islands country|flag france country|flag gabon country|flag united kingdom country|flag grenada country|flag georgia country|flag french guiana country|flag guernsey country|flag ghana country|flag gibraltar country|flag greenland country|flag gambia country|flag guinea country|flag guadeloupe country|flag equatorial guinea country|flag greece country|flag south georgia sandwich islands country|flag guatemala country|flag guam country|flag guinea bissau country|flag guyana country|flag hong kong sar china country|flag heard mcdonald islands country|flag honduras country|flag croatia country|flag haiti country|flag hungary country|flag canary islands country|flag indonesia country|flag ireland country|flag israel country|flag isle of man country|flag india country|flag british indian ocean territory country|flag iraq country|flag iran country|flag iceland country|flag italy country|flag jersey country|flag jamaica country|flag jordan country|flag japan country|flag kenya country|flag kyrgyzstan country|flag cambodia country|flag kiribati country|flag comoros country|flag st kitts nevis country|flag north korea country|flag south korea country|flag kuwait country|flag cayman islands country|flag kazakhstan country|flag laos country|flag lebanon country|flag st lucia country|flag liechtenstein country|flag sri lanka country|flag liberia country|flag lesotho country|flag lithuania country|flag luxembourg country|flag latvia country|flag libya country|flag morocco country|flag monaco country|flag moldova country|flag montenegro country|flag st martin country|flag madagascar country|flag marshall islands country|flag north macedonia country|flag mali country|flag myanmar burma country|flag mongolia country|flag macao sar china country|flag northern mariana islands country|flag martinique country|flag mauritania country|flag montserrat country|flag malta country|flag mauritius country|flag maldives country|flag malawi country|flag mexico country|flag malaysia country|flag mozambique country|flag namibia country|flag new caledonia country|flag niger country|flag norfolk island country|flag nigeria country|flag nicaragua country|flag netherlands country|flag norway country|flag nepal country|flag nauru country|flag niue country|flag new zealand country|flag oman country|flag panama country|flag peru country|flag french polynesia country|flag papua new guinea country|flag philippines country|flag pakistan country|flag poland country|flag st pierre miquelon country|flag pitcairn islands country|flag puerto rico country|flag palestinian territories country|flag portugal country|flag palau country|flag paraguay country|flag qatar country|flag reunion country|flag romania country|flag serbia country|flag russia country|flag rwanda country|flag saudi arabia country|flag solomon islands country|flag seychelles country|flag sudan country|flag sweden country|flag singapore country|flag st helena country|flag slovenia country|flag svalbard jan mayen country|flag slovakia country|flag sierra leone country|flag san marino country|flag senegal country|flag somalia country|flag suriname country|flag south sudan country|flag sao tome principe country|flag el salvador country|flag sint maarten country|flag syria country|flag eswatini country|flag tristan da cunha country|flag turks caicos islands country|flag chad country|flag french southern territories country|flag togo country|flag thailand country|flag tajikistan country|flag tokelau country|flag timor leste country|flag turkmenistan country|flag tunisia country|flag tonga country|flag turkiye country|flag trinidad tobago country|flag tuvalu country|flag taiwan country|flag tanzania country|flag ukraine country|flag uganda country|flag us outlying islands country|flag united nations country|flag united states country|flag uruguay country|flag uzbekistan country|flag vatican city country|flag st vincent grenadines country|flag venezuela country|flag british virgin islands country|flag us virgin islands country|flag vietnam country|flag vanuatu country|flag wallis futuna country|flag samoa country|flag kosovo country|flag yemen country|flag mayotte country|flag south africa country|flag zambia country|flag zimbabwe country|flag england subdivision|flag scotland subdivision|flag wales subdivision'.split('|'),
-  },
-];
-/** The emoji that exist in all skin tones. */
-const TONED              = new Set('👋 🤚 🖐️ ✋ 🖖 🫱 🫲 🫳 🫴 🫷 🫸 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 🫵 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦵 🦶 👂 🦻 👃 👶 🧒 👦 👧 🧑 👱 👨 🧔 🧔‍♂️ 🧔‍♀️ 👨‍🦰 👨‍🦱 👨‍🦳 👨‍🦲 👩 👩‍🦰 🧑‍🦰 👩‍🦱 🧑‍🦱 👩‍🦳 🧑‍🦳 👩‍🦲 🧑‍🦲 👱‍♀️ 👱‍♂️ 🧓 👴 👵 🙍 🙍‍♂️ 🙍‍♀️ 🙎 🙎‍♂️ 🙎‍♀️ 🙅 🙅‍♂️ 🙅‍♀️ 🙆 🙆‍♂️ 🙆‍♀️ 💁 💁‍♂️ 💁‍♀️ 🙋 🙋‍♂️ 🙋‍♀️ 🧏 🧏‍♂️ 🧏‍♀️ 🙇 🙇‍♂️ 🙇‍♀️ 🤦 🤦‍♂️ 🤦‍♀️ 🤷 🤷‍♂️ 🤷‍♀️ 🧑‍⚕️ 👨‍⚕️ 👩‍⚕️ 🧑‍🎓 👨‍🎓 👩‍🎓 🧑‍🏫 👨‍🏫 👩‍🏫 🧑‍⚖️ 👨‍⚖️ 👩‍⚖️ 🧑‍🌾 👨‍🌾 👩‍🌾 🧑‍🍳 👨‍🍳 👩‍🍳 🧑‍🔧 👨‍🔧 👩‍🔧 🧑‍🏭 👨‍🏭 👩‍🏭 🧑‍💼 👨‍💼 👩‍💼 🧑‍🔬 👨‍🔬 👩‍🔬 🧑‍💻 👨‍💻 👩‍💻 🧑‍🎤 👨‍🎤 👩‍🎤 🧑‍🎨 👨‍🎨 👩‍🎨 🧑‍✈️ 👨‍✈️ 👩‍✈️ 🧑‍🚀 👨‍🚀 👩‍🚀 🧑‍🚒 👨‍🚒 👩‍🚒 👮 👮‍♂️ 👮‍♀️ 🕵️ 🕵️‍♂️ 🕵️‍♀️ 💂 💂‍♂️ 💂‍♀️ 🥷 👷 👷‍♂️ 👷‍♀️ 🫅 🤴 👸 👳 👳‍♂️ 👳‍♀️ 👲 🧕 🤵 🤵‍♂️ 🤵‍♀️ 👰 👰‍♂️ 👰‍♀️ 🤰 🫃 🫄 🤱 👩‍🍼 👨‍🍼 🧑‍🍼 👼 🎅 🤶 🧑‍🎄 🦸 🦸‍♂️ 🦸‍♀️ 🦹 🦹‍♂️ 🦹‍♀️ 🧙 🧙‍♂️ 🧙‍♀️ 🧚 🧚‍♂️ 🧚‍♀️ 🧛 🧛‍♂️ 🧛‍♀️ 🧜 🧜‍♂️ 🧜‍♀️ 🧝 🧝‍♂️ 🧝‍♀️ 💆 💆‍♂️ 💆‍♀️ 💇 💇‍♂️ 💇‍♀️ 🚶 🚶‍♂️ 🚶‍♀️ 🚶‍➡️ 🚶‍♀️‍➡️ 🚶‍♂️‍➡️ 🧍 🧍‍♂️ 🧍‍♀️ 🧎 🧎‍♂️ 🧎‍♀️ 🧎‍➡️ 🧎‍♀️‍➡️ 🧎‍♂️‍➡️ 🧑‍🦯 🧑‍🦯‍➡️ 👨‍🦯 👨‍🦯‍➡️ 👩‍🦯 👩‍🦯‍➡️ 🧑‍🦼 🧑‍🦼‍➡️ 👨‍🦼 👨‍🦼‍➡️ 👩‍🦼 👩‍🦼‍➡️ 🧑‍🦽 🧑‍🦽‍➡️ 👨‍🦽 👨‍🦽‍➡️ 👩‍🦽 👩‍🦽‍➡️ 🏃 🏃‍♂️ 🏃‍♀️ 🏃‍➡️ 🏃‍♀️‍➡️ 🏃‍♂️‍➡️ 💃 🕺 🕴️ 🧖 🧖‍♂️ 🧖‍♀️ 🧗 🧗‍♂️ 🧗‍♀️ 🏇 🏂 🏌️ 🏌️‍♂️ 🏌️‍♀️ 🏄 🏄‍♂️ 🏄‍♀️ 🚣 🚣‍♂️ 🚣‍♀️ 🏊 🏊‍♂️ 🏊‍♀️ ⛹️ ⛹️‍♂️ ⛹️‍♀️ 🏋️ 🏋️‍♂️ 🏋️‍♀️ 🚴 🚴‍♂️ 🚴‍♀️ 🚵 🚵‍♂️ 🚵‍♀️ 🤸 🤸‍♂️ 🤸‍♀️ 🤽 🤽‍♂️ 🤽‍♀️ 🤾 🤾‍♂️ 🤾‍♀️ 🤹 🤹‍♂️ 🤹‍♀️ 🧘 🧘‍♂️ 🧘‍♀️ 🛀 🛌 👭 👫 👬 💏 💑'.split(' '));
-return { EMOJI_GROUPS, TONED };
-})();
-const part17 = (() => {
 const { chosenLanguages, LANGUAGE_CODES, LANGUAGES, USUAL_LETTERS } = part1;
-const { arrangementsOf } = part15;
+const { arrangementsOf } = part5;
 const { NORMAL_FEEL } = part0;
-const { TONED } = part16;
-const { noTouches } = part9;
-const { KEY_LAYOUTS, SCHEME_NAMES, THEME_NAMES } = part6;
+const { TONED } = part6;
+const { noTouches } = part7;
+const { ICON_SETS } = part4;
+const { KEY_LAYOUTS, SCHEME_NAMES, THEME_NAMES } = part10;
 const EDIT_ACTIONS               = ['selectAll', 'cut', 'copy', 'paste'];
 /** What the bar above the keys shows. */
 const BAR_NAMES        = ['suggestions', 'shortcuts', 'off'];
@@ -1381,6 +1135,7 @@ function defaultSettings()           {
   return {
     theme: 'teal',
     keyLayout: 'flat',
+    icons: 'line',
     scheme: 'auto',
     hue: 180,
     photo: '',
@@ -1462,6 +1217,7 @@ function parseSettings(stored        )           {
     ...settings,
     theme: known(settings.theme, THEME_NAMES, usual.theme),
     keyLayout: known(settings.keyLayout, KEY_LAYOUTS, 'theme'),
+    icons: known(settings.icons, ICON_SETS, usual.icons),
     scheme: known(settings.scheme, SCHEME_NAMES, usual.scheme),
     split: known(settings.split, SPLIT_NAMES, usual.split),
     hand: known(settings.hand, HAND_NAMES, usual.hand),
@@ -1555,15 +1311,314 @@ function withClip(settings          , text        )           {
 }
 return { BAR_NAMES, SPLIT_NAMES, HAND_NAMES, VIBRATION_NAMES, ACTION_NAMES, isSameScreen, TONES, WIDE, STRIP_HEIGHT, TALLEST_PANEL, NAVIGATION_SPACE, SIZE_NAMES, SWIPE_NAMES, HOLD_NAMES, DELETE_NAMES, LIFT_NAMES, defaultSettings, parseSettings, startedIn, withChosenLanguage, toned, withRecentEmoji, dayName, recentDays, withWord, letterRows, panelShape, tallestRow, liftHeight, feelOf, withClip };
 })();
+const part12 = (() => {
+const { themeLabel } = part10;
+/** Themes have the same names everywhere, except for the two that the user fills. */
+function themeTitle(name           , { myColour, myPhoto }       )         {
+  switch (name) {
+    case 'color':
+      return myColour;
+    case 'photo':
+      return myPhoto;
+    default:
+      return themeLabel(name);
+  }
+}
+return { themeTitle };
+})();
+const part13 = (() => {
+const { shifted } = part2;
+const { graphemes } = part3;
+const { actionIcon, EMOJI_ICONS, iconIn } = part4;
+const { LANGUAGES } = part1;
+const { ACTION_NAMES } = part11;
+const { themeTitle } = part12;
+const { paletteFor, themeNamed } = part10;
+const { parts } = part8;
+/** How one key looks; an empty colour is not drawn. */
+/** The settings that labels and colours depend on; the others can change without a new face. */
+/** What the labels and colours of the keys depend on. */
+const WIDE_SPACE = 5;
+const SHORTCUT_LABEL_LENGTH = 4;
+const CLIP_LABEL_LENGTH = 20;
+/** Follows the name of a group that a tap opens. */
+const GROUP_MARK = ' ›';
+const SPECIAL            = ['shift', 'page', 'back', 'layer', 'emojiGroup', 'search'];
+const BOXES            = ['theme', 'group', 'setting'];
+const PANEL_KINDS            = [...BOXES, 'clip', 'paste', 'character'];
+/** How much of the letter colour fills a box in themes without key shapes. */
+const BOX_FILL = 0.1;
+/** A text on one line, cut after so many characters. */
+function shorten(text        , length        )         {
+  const letters = graphemes(text.replace(/\s+/g, ' '));
+  return letters.length > length ? `${letters.slice(0, length - 1).join('')}…` : letters.join('');
+}
+function shortcutLabel(shortcut                      , { keys }       )         {
+  switch (shortcut?.kind) {
+    case 'action':
+      return shortcut.action === 'selectAll' ? keys.all : keys[shortcut.action];
+    case 'undo':
+      return keys.undo;
+    case 'text':
+      return shorten(shortcut.text, SHORTCUT_LABEL_LENGTH);
+    default:
+      return '·';
+  }
+}
+function letterLabel(letter        , scene       )         {
+  if (scene.showsShortcuts) return shortcutLabel(scene.settings.shortcuts[letter], scene.texts);
+  const name = scene.hasLetters ? LANGUAGES[scene.language].keyNames[letter] : undefined;
+  if (name !== undefined && !scene.isUpper) return name;
+  return scene.hasLetters && scene.isUpper ? shifted(letter, scene.language) : letter;
+}
+/** The action button leads from the symbols to the letters, which has no picture. */
+function leadsBack({ settings, hasLetters }       )          {
+  return settings.action === 'symbols' && !hasLetters;
+}
+/** The labels that differ from the key's own. */
+const LABELS                                                               = {
+  letter: (key, scene) => letterLabel(key.label, scene),
+  extra: (key, scene) => LANGUAGES[scene.language].keyNames[key.label] ?? (scene.isUpper ? shifted(key.label, scene.language) : key.label),
+  space: (key, scene) => LANGUAGES[scene.language].name + (key.w >= WIDE_SPACE ? `  ·  ${scene.texts.keys.holdToTalk}` : ''),
+  action: (_key, scene) => (leadsBack(scene) ? 'ABC' : scene.texts.settings.action.options[ACTION_NAMES.indexOf(scene.settings.action)]),
+  back: (_key, { texts }) => texts.labels.remove,
+  emojiGroup: (key, { texts }) => texts.labels.emojiGroups[Number(key.label)],
+  search: (_key, { texts }) => texts.labels.search,
+  character: (key) => shorten(key.label, CLIP_LABEL_LENGTH),
+  clip: (key) => shorten(key.label, CLIP_LABEL_LENGTH),
+  paste: (_key, { texts }) => texts.keys.pasteButton,
+  setting: (_key, { texts }) => texts.keys.done,
+  theme: (key, { texts }) => themeTitle(themeNamed(key.label), texts),
+  group: (key, { texts }) => texts.themeGroups[key.label             ] + GROUP_MARK,
+};
+function shiftIcon(scene       )                                                      {
+  if (!scene.isCorrecting) return 'shift_exact';
+  if (scene.isLocked) return 'shift_lock';
+  return scene.isUpper ? 'shift_on' : 'shift';
+}
+const ICONS                                                                  = {
+  shift: (scene) => iconIn(scene.settings.icons, shiftIcon(scene)),
+  back: ({ settings }) => iconIn(settings.icons, 'backspace'),
+  action: (scene) => (leadsBack(scene) ? '' : actionIcon(scene.settings.action, scene.settings.icons)),
+  emojiGroup: (_scene, key) => EMOJI_ICONS[Number(key.label)],
+  search: () => 'search',
+};
+/** Words on a letter key, such as "paste", must fit its width. */
+function sizeOf(kind         , label        )         {
+  switch (kind) {
+    case 'action':
+      return label.length > 2 ? 14 : 20;
+    case 'letter':
+      return label.length > 2 ? 12 : 22;
+    case 'period':
+    case 'extra':
+      return 22;
+    default:
+      return BOXES.includes(kind) ? 13 : 15;
+  }
+}
+/** A see-through form of a "#RRGGBB" colour that both the browser and ArkUI read. */
+function faint(color        )         {
+  const [red, green, blue] = parts(color);
+  return `rgba(${red}, ${green}, ${blue}, ${BOX_FILL})`;
+}
+function colorsOf({ kind, label }     , palette         , { emojiGroup }       )                                 {
+  if (kind === 'emojiGroup' && Number(label) === emojiGroup) return { ink: palette.ink, color: palette.pressed };
+  if (kind === 'action') return { ink: palette.agentInk, color: palette.agent };
+  if (SPECIAL.includes(kind)) return { ink: palette.specialInk, color: palette.special };
+  const isBareBox = palette.key.length === 0 && PANEL_KINDS.includes(kind);
+  return { ink: palette.ink, color: isBareBox ? faint(palette.ink) : palette.key };
+}
+/** A theme's accent, or its board when it has none, for its box in the picker. */
+function sampleOf(theme           , scene       )                                 {
+  const { ink, agent, agentInk, board } = paletteFor({ ...scene.settings, theme, keyLayout: 'theme' }, scene.isSystemDark);
+  return agent.length > 0 ? { ink: agentInk, color: agent } : { ink, color: board[0] };
+}
+/** The action button when it is in the bar and not on the board. */
+function actionFace(palette         , scene       )       {
+  const [face] = facesOf({ columns: 1, rows: 1, keys: [{ kind: 'action', label: 'action', x: 0, y: 0, w: 1 }] }, palette, scene);
+  return face;
+}
+/** One face for each key of a layout. */
+function facesOf(layout        , palette         , scene       )         {
+  return layout.keys.map((key) => {
+    const label = LABELS[key.kind]?.(key, scene) ?? key.label;
+    const colors = key.kind === 'theme' ? sampleOf(themeNamed(key.label), scene) : colorsOf(key, palette, scene);
+    return { label, icon: ICONS[key.kind]?.(scene, key) ?? '', size: sizeOf(key.kind, label), ...colors };
+  });
+}
+return { shorten, shortcutLabel, actionFace, facesOf };
+})();
+const part14 = (() => {
+/** Written by npm run words. */
+const WORD_FILES                                    = {
+  'ar.dict': { bytes: 267626, sha256: '67e8cf9d8b1a67e75681ad4a6bac580bdb7eb41017277393d52b56c90839ebac' },
+  'de.dict': { bytes: 5742320, sha256: 'b47d24e3acf737d10bf9dffbba75b64883f44928e46803dcc976e42cd56c0f89' },
+  'de.pairs': { bytes: 637342, sha256: '5135842b708d313fa7fafbbe4debadf306438d3c7f10b67f028a2a437fbc9bc1' },
+  'en_GB.dict': { bytes: 2963088, sha256: '46df78421a1180701786923a99c4963125a40a65d2538498b675d0e57a3bfe96' },
+  'es.dict': { bytes: 3820594, sha256: '099ca84a76ce11865a8d0f47392ffeb4c558f6229780e28a855bde2adce60bc6' },
+  'es.pairs': { bytes: 394022, sha256: '937e037b2bf418879a422fa5c200fea41b6df45c70c5740c4f542775ca40dbc6' },
+  'fil.dict': { bytes: 380108, sha256: '49aaf1d3d461fb3c7caa4b54a744d38d01351c31f66c18855102c504f1a91b10' },
+  'fr.dict': { bytes: 4701454, sha256: '8c6a6e3806fbe223dd419ad666d6b6f4894265a81700bbb3e9a1736fbdb6226a' },
+  'fr.pairs': { bytes: 588707, sha256: 'a9d773ef03d6dd0b6c6b9301585297831a8373660e79b9064879e62db407790e' },
+  'id.dict': { bytes: 151922, sha256: '1d8043a796c9e3d0e1cfa67198a007ee82cb27a8b35faa88f5a032c2487265c1' },
+  'it.dict': { bytes: 3618198, sha256: 'fd85d2d47b28a1fbdbd3f531a09e4bb6a5b0ad46dcefbde0243e86306a7c9d29' },
+  'it.pairs': { bytes: 599347, sha256: '2ea4634ab9c4970d486a1f5c15fdf6f5a6d2e8173e0d69d4b871e91961ef28dd' },
+  'ja.words': { bytes: 5637778, sha256: '58b36a38d1cdbbdf1add968578fb6a09685c39a6e72fd75c16b45c814a61da8f' },
+  'kk.dict': { bytes: 78806, sha256: '10c3540449e88482da30963f73d4158531bd307d8e7be97cac3bf485a3a45ef1' },
+  'kk_Latn.dict': { bytes: 79160, sha256: '5e9505c34ef0c38b66ef44dc5fb942e5587efef5364f467c04390124cb5b72c5' },
+  'ms.dict': { bytes: 81260, sha256: '0fd63e00f2ba09cc317655e0d8ca4f15b31ed71186b83bf59c1957729b21e787' },
+  'nl.dict': { bytes: 5016576, sha256: 'c3dca0332ceebc377d34c586d200ba454b8728d958b25eb9cef455c239f93cd7' },
+  'nl.pairs': { bytes: 162762, sha256: '50f01f7aeca4ab437f90c97dff08f5c834143c653578f6114eabe47c3275e846' },
+  'pl.dict': { bytes: 3191748, sha256: '9427c0ecb924482ea7284c149068d89e84ad3e01be0b93effb6ee147c87e72c3' },
+  'pl.pairs': { bytes: 96367, sha256: '76da758d633d0c79c4df339d57530a293a5521a06f09d28e5f4d2928a91a6828' },
+  'pt.dict': { bytes: 3207416, sha256: '92ab29b65c2e37c68ac0896ddc2e83590d18a74968786faf4c029e43a3a307f5' },
+  'pt.pairs': { bytes: 412367, sha256: '4a7ef05b05b947d50f5455c46a7f75cfc6b2baf5fc56972a9e672e4fd92c4e80' },
+  'pt_PT.dict': { bytes: 4325846, sha256: '78b595ce025da690361eb709b621fe421108b93842f47e885d378bd117b7df63' },
+  'ru.dict': { bytes: 3613832, sha256: 'd6951988583b9a7215eb2fefe2643ecf614be10e21c0e2d59e7b670c887fb368' },
+  'ru.pairs': { bytes: 765457, sha256: '2f7fbf67d024042f92b8d0f8b15100562f9be60c9f3ec8c169e496939d3a4fa2' },
+  'tr.dict': { bytes: 3187832, sha256: 'bc8443da3b6ab8d53a7b5a1157e0758d2a7b01912b2bd9d81bff9fc40646f170' },
+  'tr.pairs': { bytes: 388272, sha256: '60d997dac882d7ca0d2aeeca109d437a351f0341574fbe73189fa4c2003e6e8c' },
+  'ug.dict': { bytes: 100264, sha256: '6741f62e5fe94a78aba964c301fa31e275ab6854854099b12145bc59b062c4bd' },
+  'vi.dict': { bytes: 46482, sha256: 'fc615ee3e0ed78879359b2906eccb09803c8a1442829b82e0b974ef80b03d648' },
+  'zh.dict': { bytes: 862384, sha256: 'c67e8b85fda2252051cb6fe35f2a2d134b97bb78fbb2d98cee98bcf22daf74a3' },
+  'zh.words': { bytes: 3375290, sha256: '5706ddd333eecaa0b00fc618c591d19b5c0a803994abcde36a7ba8870a6ec768' },
+  'zh_Bopo.words': { bytes: 3081820, sha256: 'e42986ac9a55aa8dc354b57416f519838e7a381cdb45e3b9d6a14afe9e0325c9' },
+  'zh_Cang.words': { bytes: 883490, sha256: 'de51d12704e135746d0d016634a106acb9b812e356aef75b2d16f0d3e2af1059' },
+};
+return { WORD_FILES };
+})();
+const part15 = (() => {
+const { filesOf } = part1;
+const { WORD_FILES } = part14;
+/** What a downloaded file must be. */
+/** A file for the shell to fetch, check and store. */
+/** The folder `downloads` at a tag, because installed apps accept only the files that they were built with. */
+const WORDS_ADDRESS = 'https://raw.githubusercontent.com/Yunaik/flicky-keyboard/words-1/downloads/';
+/** This language works without a download. */
+const BUNDLED             = ['en'];
+function isBundled(name        )          {
+  return BUNDLED.some((language) => filesOf(language).includes(name));
+}
+/** Where a file with words is on the phone, so that a later version of the app does not read an older file. */
+function storedName(name        )         {
+  const file = WORD_FILES[name];
+  return isBundled(name) || file === undefined ? name : `${file.sha256.slice(0, 8)}-${name}`;
+}
+/** The downloads for these file names; an unknown name is a mistake in the list of files. */
+function downloadsOf(names          )             {
+  return names.map((name) => {
+    const file = WORD_FILES[name];
+    if (file === undefined) throw new Error(`${name} is not in the list of word files`);
+    return { name, stored: storedName(name), address: WORDS_ADDRESS + name, bytes: file.bytes, sha256: file.sha256 };
+  });
+}
+function megabytes(downloads            )         {
+  return `${Math.max(0.1, downloads.reduce((sum, { bytes }) => sum + bytes, 0) / 1e6).toFixed(1)} MB`;
+}
+return { isBundled, storedName, downloadsOf, megabytes };
+})();
+const part16 = (() => {
+/** Gives the last result again while the inputs are the same, so that a screen can tell by identity what changed. */
+function kept                                  (make                               )                                {
+  let last                                            = null;
+  return (...inputs) => {
+    const known = last;
+    if (known !== null && inputs.every((input, i) => input === known.inputs[i])) return known.result;
+    last = { inputs, result: make(...inputs) };
+    return last.result;
+  };
+}
+return { kept };
+})();
+const part17 = (() => {
+/** A place where a phrase can end: the word that is shown for it, and the phrase up to there. */
+const LONGEST_PHRASE = 80;
+const MOST_PHRASES = 20;
+const MOST_STOPS = 5;
+/** A phrase has at least two words on one line. */
+function isPhrase(text        )          {
+  return text.length <= LONGEST_PHRASE && /^\S+( +\S+)+$/.test(text);
+}
+/** Digits of all the scripts on the keys, and what is written in addresses. */
+const NUMBER_OR_ADDRESS =
+  /[\d@\u0660-\u0669\u06f0-\u06f9\u0e50-\u0e59\u0ed0-\u0ed9\u0f20-\u0f29\u1040-\u1049\u17e0-\u17e9\u1810-\u1819\uff10-\uff19]|\S\.\S|:\/\//;
+/** Numbers and addresses may be secrets, so they are pinned only by hand. */
+function canCount(text        )          {
+  return isPhrase(text) && !NUMBER_OR_ADDRESS.test(text);
+}
+/** True when a phrase is in the list, whatever its capitals. */
+function hasPhrase(phrases          , phrase        )          {
+  return phrases.some((other) => other.toLowerCase() === phrase.toLowerCase());
+}
+/** Puts a phrase first; the oldest one leaves a full list. */
+function withPhrase(phrases          , phrase        )           {
+  return [phrase, ...phrases.filter((other) => !hasPhrase([other], phrase))].slice(0, MOST_PHRASES);
+}
+/** True when a text has the first word of a phrase and the letters after it, whatever their capitals. */
+function begins(phrase        , text        )          {
+  return /\S\s/.test(text) && phrase.slice(0, text.length).toLowerCase() === text.toLowerCase();
+}
+/** Where a phrase can end after a text that begins it; the last place in a long list is the end of the phrase. */
+function stopsOf(phrase        , text        )         {
+  if (!begins(phrase, text)) return [];
+  const stops = [...phrase.matchAll(/\S+/g)].map(({ 0: label, index })       => ({ label, text: phrase.slice(0, index + label.length + 1) }));
+  const left = stops.filter((stop) => stop.text.trimEnd().length > text.length);
+  if (left.length <= MOST_STOPS) return left;
+  const last = left[left.length - 1];
+  return [...left.slice(0, MOST_STOPS - 1), { label: `… ${last.label}`, text: last.text }];
+}
+return { isPhrase, canCount, hasPhrase, withPhrase, stopsOf };
+})();
 const part18 = (() => {
-const { noTouches } = part9;
+/** The hash of two words that the user wrote one after the other, or of one word that the user kept, and how often. */
+const MOST_PAIRS = 1000;
+const MOST_TIMES = 255;
+/** The 32-bit FNV-1a hash of core/src/pairs.rs. */
+function hashOf(text        )         {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return hash >>> 0;
+}
+/** How often the user wrote a pair. */
+function timesOf(pairs           , hash        )         {
+  const known = pairs.find(([other]) => other === hash);
+  return known === undefined ? 0 : known[1];
+}
+/** Gives a hash the highest count, which never changes again by counting. */
+function withMost(pairs           , hash        )            {
+  return pairs.map(([other, times])          => [other, other === hash ? MOST_TIMES : times]);
+}
+/** True for a hash with the highest count. */
+function hasMost(pairs           , hash        )          {
+  return timesOf(pairs, hash) === MOST_TIMES;
+}
+/** Takes back one count of a pair; one without counts leaves the list. */
+function withoutPair(pairs           , hash        )            {
+  const lowered = pairs.map(([other, times])          => [other, other === hash ? times - 1 : times]);
+  return lowered.filter(([, times]) => times > 0);
+}
+/** Counts a pair and puts it last. */
+function withPair(pairs           , hash        )            {
+  return withTimes(pairs, hash, timesOf(pairs, hash) + 1);
+}
+/** Sets a count and puts it last; a count of 0 leaves the list, and so does the oldest one of a full list. */
+function withTimes(pairs           , hash        , times        )            {
+  const others = pairs.filter(([other]) => other !== hash);
+  return times === 0 ? others : [...others, [hash, Math.min(MOST_TIMES, times)]           ].slice(-MOST_PAIRS);
+}
+return { hashOf, timesOf, withMost, hasMost, withoutPair, withPair, withTimes };
+})();
+const part19 = (() => {
+const { noTouches } = part7;
 const { chosenLanguages, LANGUAGE_CODES, LANGUAGES } = part1;
-const { arrangementsOf } = part15;
+const { arrangementsOf } = part5;
+const { actionIcon, ICON_SETS, iconIn, SETTING_ICONS } = part4;
 const {
   ACTION_NAMES, BAR_NAMES, dayName, DELETE_NAMES, HAND_NAMES, HOLD_NAMES, LIFT_NAMES, recentDays, SIZE_NAMES, SPLIT_NAMES, SWIPE_NAMES, TONES, toned, VIBRATION_NAMES,
-} = part17;
-const { themeTitle } = part7;
-const { KEY_LAYOUTS, SCHEME_NAMES } = part6;
+} = part11;
+const { themeTitle } = part12;
+const { KEY_LAYOUTS, SCHEME_NAMES } = part10;
 /**
  * switch and choice: one of the options is chosen; open: a tap goes somewhere; info: only shown; word: a tap removes it.
  */
@@ -1581,13 +1636,12 @@ const ADD_WORD = 'add word';
 const NEW_SHORTCUT = 'shortcut';
 const BACK_TO_SETTINGS = 'settings';
 const BACK_TO_EMOJI = 'emoji';
-const SEARCH_EMOJI = 'search emoji';
 const WORD = 'word ';
 const PHRASE = 'phrase ';
 const START = 'start ';
 function choiceOf(id             , count        , chosen                  , change                  )         {
   return {
-    id, count, kind: 'choice', chosen, change,
+    id, count, kind: 'choice', chosen, change, icon: SETTING_ICONS[id], pictures: () => [],
     title: ({ settings }) => settings[id].title, hint: ({ settings }) => settings[id].hint, options: ({ settings }) => settings[id].options,
   };
 }
@@ -1609,7 +1663,7 @@ function nameOf                 (field   , names               )         {
 function languageOf(language          )         {
   const arrangements = arrangementsOf(language);
   return {
-    id: `letters ${language}`, kind: 'choice', count: arrangements.length + 1, title: () => LANGUAGES[language].name, hint: () => '',
+    id: `letters ${language}`, kind: 'choice', count: arrangements.length + 1, title: () => LANGUAGES[language].name, hint: () => '', icon: '', pictures: () => [],
     options: ({ offOn }) => [offOn[0], ...arrangements.map((name) => name.toUpperCase())],
     chosen: ({ letters }) => {
       const current = letters[language];
@@ -1628,11 +1682,13 @@ const BOTTOM_ROW         = choiceOf(
   'bottomRow', 3, ({ bottomRow, barAction }) => (bottomRow ? 0 : barAction ? 1 : 2), (_s, option) => ({ bottomRow: option === 0, barAction: option < 2 }),
 );
 const LOOK           = [
+  { ...nameOf('icons', ICON_SETS), pictures: () => ICON_SETS.map((set) => iconIn(set, 'backspace')) },
   nameOf('keyLayout', KEY_LAYOUTS), nameOf('scheme', SCHEME_NAMES), levelOf('size', SIZE_NAMES.length), levelOf('lift', LIFT_NAMES.length),
   nameOf('hand', HAND_NAMES), flag('highlightsRow'), flag('popUps'),
 ];
 const KEYS           = [
-  BOTTOM_ROW, nameOf('action', ACTION_NAMES), flag('numberRow'), flag('periodKey'), nameOf('bar', BAR_NAMES), nameOf('split', SPLIT_NAMES),
+  BOTTOM_ROW, { ...nameOf('action', ACTION_NAMES), pictures: ({ icons }) => ACTION_NAMES.map((action) => actionIcon(action, icons)) },
+  flag('numberRow'), flag('periodKey'), nameOf('bar', BAR_NAMES), nameOf('split', SPLIT_NAMES),
 ];
 const FEEL           = [
   flag('sound'), nameOf('vibration', VIBRATION_NAMES), levelOf('swipeReach', SWIPE_NAMES.length), levelOf('holdTime', HOLD_NAMES.length),
@@ -1648,16 +1704,23 @@ const LANGUAGE_CHOICES           = LANGUAGE_CODES.map(languageOf);
 const CHOICES           = [...LANGUAGE_CHOICES, ...LOOK, ...KEYS, ...FEEL, ...TYPING, ...EMOJI, ...EXPERIMENTAL];
 function rowOf(settings          , choice        , texts       )      {
   const options = choice.options(texts);
-  return { id: choice.id, title: choice.title(texts), hint: choice.hint(texts), kind: choice.kind, value: options[choice.chosen(settings)], options };
+  return {
+    id: choice.id, title: choice.title(texts), hint: choice.hint(texts), kind: choice.kind, value: options[choice.chosen(settings)], options,
+    icon: choice.icon, pictures: choice.pictures(settings),
+  };
 }
 function open(id        , { title, hint }             , value        )      {
-  return { id, title, hint, kind: 'open', value, options: [] };
+  return { id, title, hint, kind: 'open', value, options: [], icon: '', pictures: [] };
+}
+/** A row of the settings that leads somewhere. */
+function leads(id        , name             , { settings }       , value        )      {
+  return { ...open(id, settings[name], value), icon: SETTING_ICONS[name] };
 }
 function bare(title        )              {
   return { title, hint: '', options: [] };
 }
 function info(title        , value                 )      {
-  return { id: title, title, hint: '', kind: 'info', value: String(value), options: [] };
+  return { id: title, title, hint: '', kind: 'info', value: String(value), options: [], icon: '', pictures: [] };
 }
 const WEEK = 7;
 /** The last seven days with their words, also those without any. */
@@ -1688,7 +1751,7 @@ function summary(settings          , now      , texts       )          {
   };
 }
 function experiments(settings          , texts       )          {
-  const list = open(OPEN_PHRASES, texts.settings.phrases, String(settings.phrases.length));
+  const list = leads(OPEN_PHRASES, 'phrases', texts, String(settings.phrases.length));
   const rows = EXPERIMENTAL.map((choice) => rowOf(settings, choice, texts));
   return { title: texts.sections.experimental, bars: [], rows: settings.pinsPhrases || settings.phrases.length > 0 ? [...rows, list] : rows };
 }
@@ -1700,14 +1763,14 @@ function settingsPage(settings          , learned        , now      , texts     
     title: texts.settingsTitle, back: DONE,
     sections: [
       summary(settings, now, texts),
-      section(sections.look, LOOK, [open(OPEN_THEMES, rows.theme, themeTitle(settings.theme, texts))]),
-      section(sections.keys, KEYS, [open(OPEN_LANGUAGES, rows.languages, chosenLanguages(settings.letters).map((code) => LANGUAGES[code].name).join(', '))]),
+      section(sections.look, LOOK, [leads(OPEN_THEMES, 'theme', texts, themeTitle(settings.theme, texts))]),
+      section(sections.keys, KEYS, [leads(OPEN_LANGUAGES, 'languages', texts, chosenLanguages(settings.letters).map((code) => LANGUAGES[code].name).join(', '))]),
       section(sections.touch, FEEL, []),
       section(sections.typing, TYPING, []),
       section(sections.emoji, EMOJI, []),
       section(sections.own, [], [
-        open(NEW_SHORTCUT, rows.shortcut, ''), open(OPEN_WORDS, rows.words, String(learned)), open(OPEN_CLIPS, rows.clips, String(settings.clips.length)),
-        opensApp ? open(OPEN_APP, rows.feedback, '') : { ...info(rows.feedback.title, ''), hint: rows.feedback.hint },
+        leads(NEW_SHORTCUT, 'shortcut', texts, ''), leads(OPEN_WORDS, 'words', texts, String(learned)), leads(OPEN_CLIPS, 'clips', texts, String(settings.clips.length)),
+        opensApp ? leads(OPEN_APP, 'feedback', texts, '') : { ...info(rows.feedback.title, ''), hint: rows.feedback.hint, icon: SETTING_ICONS.feedback },
       ]),
       experiments(settings, texts),
     ],
@@ -1759,7 +1822,7 @@ function alphabetical(words          )           {
 }
 /** A row whose tap removes what it shows. */
 function removable(prefix        , title        )      {
-  return { id: prefix + title, title, kind: 'word', value: '', options: [], hint: '' };
+  return { id: prefix + title, title, kind: 'word', value: '', options: [], hint: '', icon: '', pictures: [] };
 }
 /** The pinned phrases, newest first. */
 function phrasesPage(phrases          , { settings, phrases: texts }       )       {
@@ -1794,9 +1857,9 @@ function changed(settings          , id        , option        )                
   if (choice === undefined || option < 0 || option >= choice.count) return undefined;
   return { ...settings, ...choice.change(settings, option) };
 }
-return { DONE, OPEN_THEMES, OPEN_WORDS, OPEN_STATISTICS, OPEN_CLIPS, OPEN_PHRASES, PIN_TEXT, OPEN_LANGUAGES, OPEN_APP, ADD_WORD, NEW_SHORTCUT, BACK_TO_SETTINGS, BACK_TO_EMOJI, SEARCH_EMOJI, settingsPage, statisticsPage, languagesPage, startPage, startLanguageOf, phrasesPage, phraseOf, wordsPage, wordOf, changed };
+return { DONE, OPEN_THEMES, OPEN_WORDS, OPEN_STATISTICS, OPEN_CLIPS, OPEN_PHRASES, PIN_TEXT, OPEN_LANGUAGES, OPEN_APP, ADD_WORD, NEW_SHORTCUT, BACK_TO_SETTINGS, BACK_TO_EMOJI, settingsPage, statisticsPage, languagesPage, startPage, startLanguageOf, phrasesPage, phraseOf, wordsPage, wordOf, changed };
 })();
-const part19 = (() => {
+const part20 = (() => {
 /** Joins a typed letter with the word before the cursor and gives the whole new word. */
 const SYLLABLES = 0xac00;
 const LAST_SYLLABLE = 0xd7a3;
@@ -2006,9 +2069,9 @@ function katakana(text        )         {
 const COMPOSERS                                                  = { hangul, telex, romaji };
 return { withoutLastJamo, finishedKana, katakana, COMPOSERS };
 })();
-const part20 = (() => {
+const part21 = (() => {
 const { lower } = part2;
-const { centerOf } = part15;
+const { centerOf } = part5;
 /** The Rust engine as the phones and the WebAssembly build offer it; core/src/engine.rs has the questions and tables. */
 /** The files of a language; null for one that it does not have. */
 /** A typed letter; point is null when only the text is known. */
@@ -2154,7 +2217,7 @@ class WordBook {
 }
 return { SENTENCE_START, WordBook };
 })();
-const part21 = (() => {
+const part22 = (() => {
 /** The options of a finished word, the letters that were typed for it and the word the keyboard would write. */
 /** A finished word in the text. */
 /** The typed word first and then the others, best first; the index is that of the best one. */
@@ -2177,15 +2240,15 @@ function isBetween(text        )          {
 }
 return { ownFirst, chosenWord, untouched, isBetween };
 })();
-const part22 = (() => {
+const part23 = (() => {
 const { capitalize, lower, shifted, upper, withoutAccents } = part2;
-const { COMPOSERS, finishedKana, katakana, withoutLastJamo } = part19;
+const { COMPOSERS, finishedKana, katakana, withoutLastJamo } = part20;
 const { lastGrapheme } = part3;
 const { filesOf, LANGUAGES, USUAL_LETTERS } = part1;
-const { letterLayout } = part15;
-const { hashOf, timesOf, withoutPair, withPair, withTimes } = part14;
-const { SENTENCE_START, WordBook } = part20;
-const { isBetween, ownFirst, untouched, chosenWord } = part21;
+const { letterLayout } = part5;
+const { hashOf, timesOf, withoutPair, withPair, withTimes } = part18;
+const { SENTENCE_START, WordBook } = part21;
+const { isBetween, ownFirst, untouched, chosenWord } = part22;
 /** A change at the cursor: remove UTF-16 units before it, then insert text. */
 /** What the session knows about the text before the cursor beside the text itself. */
 /** Takes an edit back; known is from before the edit. */
@@ -3187,9 +3250,9 @@ class Session {
 }
 return { TEXT_FIELD, PLAIN_FIELD, CONTEXT_LENGTH, isWord, Session };
 })();
-const part23 = (() => {
+const part24 = (() => {
 const { withoutAccents } = part2;
-const { EMOJI_GROUPS } = part16;
+const { EMOJI_GROUPS } = part6;
 /** Words that people type for emoji whose Unicode names say something else. */
 const MEANINGS = new Map(Object.entries          ({
   angry: ['enraged', 'angry', 'pouting'], beach: ['beach', 'umbrella on ground'], bike: ['bicycle'], bye: ['waving hand'], car: ['automobile', 'car'],
@@ -3224,7 +3287,7 @@ function findEmoji(text        , recent          , most        )           {
 }
 return { findEmoji };
 })();
-const part24 = (() => {
+const part25 = (() => {
 /** The settings that have a title and an explanation, by the names of their rows. */
 /** Why the words of a language did not come. */
 /** What the bar above the keys says; {} stands for a word, a key or a theme. */
@@ -3235,39 +3298,43 @@ function filled(text        , value        )         {
 }
 return { filled };
 })();
-const part25 = (() => {
+const part26 = (() => {
 const { GestureReader } = part0;
-const { actionFace, facesOf, shorten, shortcutLabel } = part8;
-const { meantPoint, withTouches } = part9;
+const { actionFace, facesOf, shorten, shortcutLabel } = part13;
+const { meantPoint, withTouches } = part7;
 const { shifted } = part2;
-const { downloadsOf, megabytes } = part11;
+const { downloadsOf, megabytes } = part15;
 const { chosenLanguages, LANGUAGES } = part1;
-const { kept } = part12;
-const { canCount, hasPhrase, isPhrase, stopsOf, withPhrase } = part13;
-const { hashOf, hasMost, timesOf, withMost, withPair } = part14;
-const { aimedKey, centerOf, gridLayout, keyAt, letterLayout, moreSymbolLayout, symbolLayout } = part15;
+const { EMOJI_ICONS } = part4;
+const { kept } = part16;
+const { canCount, hasPhrase, isPhrase, stopsOf, withPhrase } = part17;
+const { hashOf, hasMost, timesOf, withMost, withPair } = part18;
+const { aimedKey, centerOf, emojiLayout, gridLayout, keyAt, letterLayout, moreSymbolLayout, symbolLayout } = part5;
 const {
-  ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_PHRASES, PIN_TEXT, phraseOf, phrasesPage, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, SEARCH_EMOJI, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
-} = part18;
-const { isWord } = part22;
-const { chosenWord } = part21;
+  ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_PHRASES, PIN_TEXT, phraseOf, phrasesPage, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
+} = part19;
+const { isWord } = part23;
+const { chosenWord } = part22;
 const {
   feelOf, isSameScreen, letterRows, liftHeight, NAVIGATION_SPACE, panelShape, recentDays, startedIn, STRIP_HEIGHT, TALLEST_PANEL, tallestRow, toned, WIDE, withChosenLanguage, withClip, withRecentEmoji, withWord,
-} = part17;
-const { findEmoji } = part23;
-const { filled } = part24;
-const { themeTitle } = part7;
-const { groupOf, HUE_STEP, paletteFor, THEME_GROUPS, themeLabel, themeNamed } = part6;
+} = part11;
+const { findEmoji } = part24;
+const { filled } = part25;
+const { themeTitle } = part12;
+const { groupOf, HUE_STEP, paletteFor, THEME_GROUPS, themeLabel, themeNamed } = part10;
 /** The app side of the keyboard: a HarmonyOS input client or a test field. */
 /** The sounds that a key can make. */
 /** The keys on which a swipe to the left goes on deleting. */
 const SWEPT                = ['letter', 'space', 'extra'];
 /** What the emoji panel shows besides the groups of emoji. */
+/** The place for the emoji among the keys, in vp from the left end and the first row of the board. */
 /** The action button at the right end of the bar; touches on it have a negative y. */
 /** The enlarged letter above the finger, in vp from the top left of the board; it may reach into the bar. */
 /** The field at the top of the strip that shows what the user looks for; the strip has the found emoji below it. */
 /** Everything the screen draws; sizes are in vp, left and right are free space beside the keys. */
 const REPEAT_MILLISECONDS = 55;
+/** Slower than letters, because an emoji is harder to write again. */
+const DELETE_MILLISECONDS = 90;
 /** How often the keyboard looks whether a search has ended. */
 const SEARCH_MILLISECONDS = 4;
 const ONE_HAND_SPACE = 0.2;
@@ -3276,8 +3343,10 @@ const BOX_GAP = 3;
 /** Settings and themes may cover this much of the screen. */
 const TALLEST_BOARD = 0.58;
 const BOX_LAYERS          = ['themes', 'clips', 'characters'];
-/** The height that the pages and the emoji take when the screen has room. */
-const PANEL_HEIGHTS                                 = { settings: 460, words: 460, phrases: 460, statistics: 460, languages: 460, emoji: 320, start: 360 };
+/** The layers with places that belong to no key. */
+const GAP_LAYERS          = [...BOX_LAYERS, 'emoji'];
+/** The height that the pages take when the screen has room. */
+const PANEL_HEIGHTS                                 = { settings: 460, words: 460, phrases: 460, statistics: 460, languages: 460, start: 360 };
 /** Pages whose settings change the keys; they stand above the keys on a screen with room for them. */
 const PREVIEW_LAYERS          = ['settings', 'languages'];
 const TALLEST_PAGE = 360;
@@ -3367,7 +3436,7 @@ class Controller {
           page              = null;
   /** The themes that the picker shows. */
           themeGroup             = THEME_GROUPS[0];
-          emoji                    = null;
+          emoji                                  = null;
   /** The other letter of the held key, written when the finger lifts. */
           heldLetter                = null;
   /** The chosen mark while the full stop key is held. */
@@ -3392,21 +3461,22 @@ class Controller {
           cancelRank = ()       => {};
                    faceSettings = kept((
     theme           , scheme                    , hue        , keyLayout                       , action            , shortcuts                       ,
-  )               => ({ theme, scheme, hue, keyLayout, action, shortcuts }));
+    icons                   ,
+  )               => ({ theme, scheme, hue, keyLayout, action, shortcuts, icons }));
                    palette = kept((settings              , isSystemDark         , hasBoxes         )          => {
     const look = paletteFor(settings, isSystemDark);
     return hasBoxes ? { ...look, gap: Math.max(BOX_GAP, look.gap) } : look;
   });
                    scene = kept((
     texts       , settings              , isSystemDark         , language          , hasLetters         , showsShortcuts         ,
-    isUpper         , isLocked         , isCorrecting         ,
-  )        => ({ texts, settings, isSystemDark, language, hasLetters, showsShortcuts, isUpper, isLocked, isCorrecting }));
+    isUpper         , isLocked         , isCorrecting         , emojiGroup        ,
+  )        => ({ texts, settings, isSystemDark, language, hasLetters, showsShortcuts, isUpper, isLocked, isCorrecting, emojiGroup }));
                    faces = kept(facesOf);
                    layouts                              = {
     letters: () => letterLayout(this.session.currentLanguage(), this.shape),
     symbols: () => symbolLayout(this.session.currentLanguage(), this.shape),
     moreSymbols: () => moreSymbolLayout(this.shape),
-    emoji: () => EMPTY,
+    emoji: () => emojiLayout(letterLayout(this.session.currentLanguage(), this.shape), EMOJI_ICONS.length),
     settings: () => this.keysUnderPage(),
     themes: () => this.themeBoxes(),
     clips: () => this.clipBoxes(),
@@ -3446,12 +3516,13 @@ class Controller {
     digit: (key) => this.host.edit(this.session.typeSymbol(key.label)),
     period: () => this.host.edit(this.session.typeSymbol('.')),
     extra: (key) => this.tapExtra(key.label),
+    emojiGroup: (key) => this.jumpTo(Number(key.label)),
+    search: () => this.startSearch(),
   };
   /** The rows of pages that start something. */
                    starts                                      = {
     [NEW_SHORTCUT]: () => this.startShortcut(),
     [ADD_WORD]: () => this.startSpelling(),
-    [SEARCH_EMOJI]: () => this.startSearch(),
     [OPEN_APP]: () => this.host.openApp?.(),
     [PIN_TEXT]: () => this.pinText(),
   };
@@ -3480,7 +3551,10 @@ class Controller {
                    holds                                       = {
     shift: () => this.toggleCorrection(),
     page: () => this.toggleCorrection(),
-    back: () => { this.isPeeking = this.showsLetters(); },
+    back: () => {
+      if (this.emoji !== null) this.repeatDelete();
+      else this.isPeeking = this.showsLetters();
+    },
     space: () => { this.notice = this.texts.notices.talk; },
     layer: () => this.show('settings'),
     action: () => this.show('settings'),
@@ -3572,10 +3646,15 @@ class Controller {
     if (!this.session.isPrivate()) this.settings = withRecentEmoji(this.settings, emoji);
     this.host.edit(this.session.insert(toned(emoji, this.settings.skinTone)));
   }
-  /** Backspace in the emoji panel. */
-  deleteBack()       {
-    this.feedback('delete');
-    this.host.edit(this.session.backspace());
+  /** The user scrolled the grid of emoji, which now starts in this group. */
+  scrolledTo(group        )       {
+    if (this.emoji === null || this.emoji.group === group) return;
+    this.emoji = { ...this.emoji, group };
+    this.refresh();
+  }
+          jumpTo(group        )       {
+    const isEmpty = group === 0 && this.emoji?.recent.length === 0;
+    if (this.emoji !== null && !isEmpty) this.emoji = { ...this.emoji, group, jumps: this.emoji.jumps + 1 };
   }
   photoChosen(path        )       {
     this.changeSettings({ ...this.withTheme('photo'), photo: path });
@@ -3695,12 +3774,12 @@ class Controller {
   }
   refresh()       {
     const free = this.screen.width * ONE_HAND_SPACE;
-    const { theme, scheme, hue, keyLayout, action, shortcuts } = this.settings;
-    const settings = this.faceSettings(theme, scheme, hue, keyLayout, action, shortcuts);
+    const { theme, scheme, hue, keyLayout, action, shortcuts, icons } = this.settings;
+    const settings = this.faceSettings(theme, scheme, hue, keyLayout, action, shortcuts, icons);
     const palette = this.palette(settings, this.isSystemDark, BOX_LAYERS.includes(this.layer));
     const scene = this.scene(
       this.texts, settings, this.isSystemDark, this.session.currentLanguage(), this.showsLetters(), this.isPeeking || this.assigning !== null,
-      this.looksUpper(), this.session.isLocked(), this.session.isCorrecting(),
+      this.looksUpper(), this.session.isLocked(), this.session.isCorrecting(), this.markedGroup(),
     );
     const options = this.barOptions();
     this.draw({
@@ -3721,7 +3800,7 @@ class Controller {
       action: this.hasActionInBar() ? { face: actionFace(palette, scene), width: ACTION_WIDTH, isPressed: this.pressed === ACTION_KEY } : null,
       page: this.page,
       pageHeight: this.pageHeight(),
-      emoji: this.emoji,
+      emoji: this.shownEmoji(),
       search: this.search === null ? null : { text: this.search.text, height: SEARCH_FIELD_HEIGHT },
       labels: this.texts.labels,
     });
@@ -3729,6 +3808,7 @@ class Controller {
     this.cancelRank = this.schedule(() => this.rank(), 0);
   }
           shownNotice(options         )         {
+    if (this.emoji !== null) return this.texts.labels.emojiGroups[this.emoji.group];
     return this.request() ?? (this.notice || this.idleNotice(options));
   }
   /** What the bar asks for or spells; it wins over messages, because nothing else shows it. */
@@ -3755,7 +3835,7 @@ class Controller {
     };
   }
           bandRow()         {
-    if (!this.settings.highlightsRow) return -1;
+    if (!this.settings.highlightsRow || this.emoji !== null) return -1;
     return this.layout.keys.some(({ kind }) => kind === 'digit' || kind === 'extra') ? 2 : 1;
   }
           barOptions()          {
@@ -3789,7 +3869,7 @@ class Controller {
   }
   /** A tap on the bar: writes the suggestion or uses the shortcut that is drawn there, after the keys touched before. */
   tapBar(index        )       {
-    if (this.spelling !== null || this.assigning !== null || this.mark !== null) return;
+    if (this.spelling !== null || this.assigning !== null || this.mark !== null || this.emoji !== null) return;
     const use = this.drawnInBar(index);
     this.gestures.completeOpen();
     this.writeHeldLetter();
@@ -3985,9 +4065,21 @@ class Controller {
     this.host.edit(this.session.pick(index));
     this.show(this.session.hasUnconverted() ? 'characters' : 'letters');
   }
-          emojiPanel()             {
+          emojiPanel()                           {
     const { emojis, skinTone } = this.settings;
-    return { recent: emojis, skinTone };
+    return { recent: emojis, skinTone, group: emojis.length > 0 ? 0 : 1, jumps: 0 };
+  }
+          markedGroup()         {
+    return this.emoji === null ? -1 : this.emoji.group;
+  }
+          shownEmoji()                    {
+    return this.emoji === null ? null : { ...this.emoji, grid: this.emojiGrid() };
+  }
+  /** From the first row down to the keys of the groups, and beside backspace. */
+          emojiGrid()       {
+    const { columns, rows, keys } = this.layout;
+    const [back, groups] = (['back', 'emojiGroup']         ).map((wanted) => keys.find(({ kind }) => kind === wanted)       );
+    return { left: this.keysLeft(), width: (back.x / columns) * this.keysWidth(), height: (groups.y / rows) * this.boardHeight() };
   }
           isWide()          {
     return this.screen.width >= WIDE;
@@ -4037,7 +4129,7 @@ class Controller {
   /** True for a point in the empty part of a panel. */
           isBesideBoxes(point       )          {
     const { x, y } = this.unitPoint(point);
-    if (!BOX_LAYERS.includes(this.layer) || x < 0 || x > this.layout.columns) return false;
+    if (!GAP_LAYERS.includes(this.layer) || x < 0 || x > this.layout.columns) return false;
     return !this.layout.keys.some((key) => x >= key.x && x <= key.x + key.w && y >= key.y && y <= key.y + 1);
   }
   /** False while a page covers the keys. */
@@ -4404,6 +4496,7 @@ class Controller {
     else this.swipePanel(key, direction);
   }
           swipePanel(key     , direction           )       {
+    if (key.kind === 'back') this.swipeBack(direction);
     if (key.kind === 'clip' && direction === 'left') {
       this.changeSettings({ ...this.settings, clips: this.settings.clips.filter((clip) => clip !== key.label) });
     }
@@ -4528,7 +4621,7 @@ class Controller {
         this.host.hide();
         return;
       case 'left':
-        this.show('emoji');
+        this.show(this.emoji === null ? 'emoji' : 'letters');
         return;
       default:
         return;
@@ -4562,6 +4655,15 @@ class Controller {
     this.cancelRepeat();
     this.cancelRepeat = this.schedule(() => this.repeatLetter(key), REPEAT_MILLISECONDS);
   }
+  /** The hold is felt already, so only the later deletions are felt here. */
+          repeatDelete()       {
+    this.host.edit(this.session.backspace());
+    this.cancelRepeat();
+    this.cancelRepeat = this.schedule(() => {
+      this.feedback('delete');
+      this.repeatDelete();
+    }, DELETE_MILLISECONDS);
+  }
   /** Sideways moves the keys for one hand; down hides the bottom row and up brings it back. */
           swipeTwoFingers(direction           )       {
     if (direction === 'left' || direction === 'right') this.changeHand(direction);
@@ -4575,13 +4677,14 @@ class Controller {
 }
 return { Controller };
 })();
-const part26 = (() => {
+const part27 = (() => {
 const DE        = {
   start: { title: 'Deine Sprache', hint: 'In welcher Sprache möchtest du schreiben? Weitere findest du in den Einstellungen: 123 halten.' },
   settingsTitle: 'Einstellungen',
   statisticsTitle: 'Statistik',
   offOn: ['aus', 'an'],
   settings: {
+    icons: { title: 'Symbole', hint: 'Die Bilder auf Umschalttaste, Löschtaste und Agent-Taste.', options: ['runde Linie', 'zweifarbig', 'Pfeile'] },
     keyLayout: { title: 'Tastenform', hint: '„Vom Design“ nimmt die Form, die zum Design gehört.', options: ['vom Design', 'flach', 'eckig', 'weich', 'rund', 'Pille'] },
     scheme: { title: 'Hell oder dunkel', hint: 'Automatisch folgt deinem Telefon.', options: ['automatisch', 'hell', 'dunkel'] },
     size: { title: 'Tastenhöhe', hint: 'Macht auch die ganze Tastatur niedriger oder höher.', options: ['winzig', 'klein', 'normal', 'groß', 'riesig'] },
@@ -4660,20 +4763,21 @@ const DE        = {
   },
   keys: { all: 'alles', cut: 'schn.', copy: 'kopie', paste: 'einf.', undo: 'zurück', holdToTalk: 'halten zum Sprechen', done: 'Fertig', pasteButton: 'Einfügen' },
   labels: {
-    done: 'Fertig', search: 'Emojis suchen (englisch)', backToEmoji: 'Zurück zu allen Emojis', letters: 'Buchstaben', remove: 'Löschen', forget: 'Dieses Wort vergessen',
+    done: 'Fertig', search: 'Emojis suchen (englisch)', backToEmoji: 'Zurück zu allen Emojis', remove: 'Löschen', forget: 'Dieses Wort vergessen',
     needsAccess: 'Ton und Vibration brauchen Vollzugriff: Einstellungen, Apps, Flicky, Tastaturen.',
     emojiGroups: ['Zuletzt benutzt', 'Smileys & Personen', 'Tiere & Natur', 'Essen & Trinken', 'Aktivitäten', 'Reisen & Orte', 'Objekte', 'Symbole', 'Flaggen'],
   },
 };
 return { DE };
 })();
-const part27 = (() => {
+const part28 = (() => {
 const EN        = {
   start: { title: 'Your language', hint: 'Which language do you want to type in? You can turn on more in the settings: hold 123.' },
   settingsTitle: 'Settings',
   statisticsTitle: 'Statistics',
   offOn: ['off', 'on'],
   settings: {
+    icons: { title: 'Icons', hint: 'The pictures on shift, backspace and the agent button.', options: ['rounded line', 'two-tone', 'arrows'] },
     keyLayout: { title: 'Key layout', hint: 'The shape of the keys. From theme uses the shape that belongs to the theme.', options: ['from theme', 'flat', 'square', 'soft', 'round', 'pill'] },
     scheme: { title: 'Light or dark', hint: 'Automatic follows your phone.', options: ['automatic', 'light', 'dark'] },
     size: { title: 'Key height', hint: 'Also makes the whole keyboard lower or higher.', options: ['tiny', 'small', 'normal', 'large', 'huge'] },
@@ -4752,20 +4856,21 @@ const EN        = {
   },
   keys: { all: 'all', cut: 'cut', copy: 'copy', paste: 'paste', undo: 'undo', holdToTalk: 'hold to talk', done: 'Done', pasteButton: 'Paste' },
   labels: {
-    done: 'Done', search: 'Search emoji', backToEmoji: 'Back to all emoji', letters: 'Letters', remove: 'Delete', forget: 'Forget this word',
+    done: 'Done', search: 'Search emoji', backToEmoji: 'Back to all emoji', remove: 'Delete', forget: 'Forget this word',
     needsAccess: 'Sound and vibration need Allow Full Access: Settings, Apps, Flicky, Keyboards.',
     emojiGroups: ['Recently used', 'Smileys & People', 'Animals & Nature', 'Food & Drink', 'Activity', 'Travel & Places', 'Objects', 'Symbols', 'Flags'],
   },
 };
 return { EN };
 })();
-const part28 = (() => {
+const part29 = (() => {
 const ES        = {
   start: { title: 'Tu idioma', hint: '¿En qué idioma quieres escribir? Hay más en los ajustes: mantén pulsado 123.' },
   settingsTitle: 'Ajustes',
   statisticsTitle: 'Estadísticas',
   offOn: ['no', 'sí'],
   settings: {
+    icons: { title: 'Iconos', hint: 'Las imágenes de mayúsculas, borrar y el botón del agente.', options: ['línea redonda', 'dos tonos', 'flechas'] },
     keyLayout: { title: 'Forma de las teclas', hint: '«Del tema» usa la forma propia del tema.', options: ['del tema', 'plana', 'cuadrada', 'suave', 'redonda', 'píldora'] },
     scheme: { title: 'Claro u oscuro', hint: 'Automático sigue a tu teléfono.', options: ['automático', 'claro', 'oscuro'] },
     size: { title: 'Altura de las teclas', hint: 'También hace más bajo o más alto todo el teclado.', options: ['mínima', 'pequeña', 'normal', 'grande', 'enorme'] },
@@ -4844,20 +4949,21 @@ const ES        = {
   },
   keys: { all: 'todo', cut: 'cortar', copy: 'copiar', paste: 'pegar', undo: 'desh.', holdToTalk: 'mantén para hablar', done: 'Listo', pasteButton: 'Pegar' },
   labels: {
-    done: 'Listo', search: 'Buscar emojis (en inglés)', backToEmoji: 'Volver a todos los emojis', letters: 'Letras', remove: 'Borrar', forget: 'Olvidar esta palabra',
+    done: 'Listo', search: 'Buscar emojis (en inglés)', backToEmoji: 'Volver a todos los emojis', remove: 'Borrar', forget: 'Olvidar esta palabra',
     needsAccess: 'El sonido y la vibración necesitan acceso total: Ajustes, Apps, Flicky, Teclados.',
     emojiGroups: ['Usados recientemente', 'Caritas y personas', 'Animales y naturaleza', 'Comida y bebida', 'Actividades', 'Viajes y lugares', 'Objetos', 'Símbolos', 'Banderas'],
   },
 };
 return { ES };
 })();
-const part29 = (() => {
+const part30 = (() => {
 const FR        = {
   start: { title: 'Votre langue', hint: 'Dans quelle langue voulez-vous écrire ? D’autres sont dans les réglages : maintenez 123.' },
   settingsTitle: 'Réglages',
   statisticsTitle: 'Statistiques',
   offOn: ['non', 'oui'],
   settings: {
+    icons: { title: 'Icônes', hint: 'Les images des touches majuscule, effacer et agent.', options: ['trait arrondi', 'deux tons', 'flèches'] },
     keyLayout: { title: 'Forme des touches', hint: '« Du thème » utilise la forme prévue par le thème.', options: ['du thème', 'plate', 'carrée', 'douce', 'ronde', 'pilule'] },
     scheme: { title: 'Clair ou sombre', hint: 'Automatique suit votre téléphone.', options: ['automatique', 'clair', 'sombre'] },
     size: { title: 'Hauteur des touches', hint: 'Rend aussi tout le clavier plus bas ou plus haut.', options: ['mini', 'petite', 'normale', 'grande', 'géante'] },
@@ -4936,20 +5042,21 @@ const FR        = {
   },
   keys: { all: 'tout', cut: 'coup.', copy: 'cop.', paste: 'coll.', undo: 'annul.', holdToTalk: 'maintenir pour parler', done: 'OK', pasteButton: 'Coller' },
   labels: {
-    done: 'OK', search: 'Chercher un emoji (en anglais)', backToEmoji: 'Retour à tous les emoji', letters: 'Lettres', remove: 'Supprimer', forget: 'Oublier ce mot',
+    done: 'OK', search: 'Chercher un emoji (en anglais)', backToEmoji: 'Retour à tous les emoji', remove: 'Supprimer', forget: 'Oublier ce mot',
     needsAccess: 'Le son et la vibration demandent l’accès complet : Réglages, Apps, Flicky, Claviers.',
     emojiGroups: ['Récents', 'Smileys et personnes', 'Animaux et nature', 'Nourriture et boissons', 'Activités', 'Voyages et lieux', 'Objets', 'Symboles', 'Drapeaux'],
   },
 };
 return { FR };
 })();
-const part30 = (() => {
+const part31 = (() => {
 const IT        = {
   start: { title: 'La tua lingua', hint: 'In quale lingua vuoi scrivere? Le altre sono nelle impostazioni: tieni premuto 123.' },
   settingsTitle: 'Impostazioni',
   statisticsTitle: 'Statistiche',
   offOn: ['no', 'sì'],
   settings: {
+    icons: { title: 'Icone', hint: 'Le immagini su maiuscole, cancella e pulsante agente.', options: ['linea tonda', 'due toni', 'frecce'] },
     keyLayout: { title: 'Forma dei tasti', hint: '«Dal tema» usa la forma prevista dal tema.', options: ['dal tema', 'piatta', 'quadrata', 'morbida', 'tonda', 'pillola'] },
     scheme: { title: 'Chiaro o scuro', hint: 'Automatico segue il telefono.', options: ['automatico', 'chiaro', 'scuro'] },
     size: { title: 'Altezza dei tasti', hint: 'Rende più bassa o più alta anche tutta la tastiera.', options: ['minima', 'piccola', 'normale', 'grande', 'enorme'] },
@@ -5028,20 +5135,21 @@ const IT        = {
   },
   keys: { all: 'tutto', cut: 'taglia', copy: 'copia', paste: 'incol.', undo: 'annul.', holdToTalk: 'tieni premuto per parlare', done: 'Fine', pasteButton: 'Incolla' },
   labels: {
-    done: 'Fine', search: 'Cerca emoji (in inglese)', backToEmoji: 'Torna a tutte le emoji', letters: 'Lettere', remove: 'Cancella', forget: 'Dimentica questa parola',
+    done: 'Fine', search: 'Cerca emoji (in inglese)', backToEmoji: 'Torna a tutte le emoji', remove: 'Cancella', forget: 'Dimentica questa parola',
     needsAccess: 'Suono e vibrazione richiedono l’accesso completo: Impostazioni, App, Flicky, Tastiere.',
     emojiGroups: ['Usate di recente', 'Faccine e persone', 'Animali e natura', 'Cibo e bevande', 'Attività', 'Viaggi e luoghi', 'Oggetti', 'Simboli', 'Bandiere'],
   },
 };
 return { IT };
 })();
-const part31 = (() => {
+const part32 = (() => {
 const NL        = {
   start: { title: 'Je taal', hint: 'In welke taal wil je typen? Meer talen vind je in de instellingen: houd 123 vast.' },
   settingsTitle: 'Instellingen',
   statisticsTitle: 'Statistieken',
   offOn: ['uit', 'aan'],
   settings: {
+    icons: { title: 'Pictogrammen', hint: 'De plaatjes op shift, backspace en de agentknop.', options: ['ronde lijn', 'twee tinten', 'pijlen'] },
     keyLayout: { title: 'Toetsvorm', hint: '‘Van thema’ gebruikt de vorm die bij het thema hoort.', options: ['van thema', 'vlak', 'hoekig', 'zacht', 'rond', 'pil'] },
     scheme: { title: 'Licht of donker', hint: 'Automatisch volgt je telefoon.', options: ['automatisch', 'licht', 'donker'] },
     size: { title: 'Toetshoogte', hint: 'Maakt ook het hele toetsenbord lager of hoger.', options: ['mini', 'klein', 'normaal', 'groot', 'enorm'] },
@@ -5120,20 +5228,21 @@ const NL        = {
   },
   keys: { all: 'alles', cut: 'knip', copy: 'kopie', paste: 'plak', undo: 'terug', holdToTalk: 'houd vast om te praten', done: 'Klaar', pasteButton: 'Plakken' },
   labels: {
-    done: 'Klaar', search: 'Zoek emoji (Engels)', backToEmoji: 'Terug naar alle emoji', letters: 'Letters', remove: 'Wissen', forget: 'Dit woord vergeten',
+    done: 'Klaar', search: 'Zoek emoji (Engels)', backToEmoji: 'Terug naar alle emoji', remove: 'Wissen', forget: 'Dit woord vergeten',
     needsAccess: 'Geluid en trillen hebben volledige toegang nodig: Instellingen, Apps, Flicky, Toetsenborden.',
     emojiGroups: ['Laatst gebruikt', 'Smileys en mensen', 'Dieren en natuur', 'Eten en drinken', 'Activiteiten', 'Reizen en plaatsen', 'Objecten', 'Symbolen', 'Vlaggen'],
   },
 };
 return { NL };
 })();
-const part32 = (() => {
+const part33 = (() => {
 const PT        = {
   start: { title: 'Seu idioma', hint: 'Em que idioma você quer digitar? Há mais nos ajustes: segure 123.' },
   settingsTitle: 'Ajustes',
   statisticsTitle: 'Estatísticas',
   offOn: ['não', 'sim'],
   settings: {
+    icons: { title: 'Ícones', hint: 'As imagens nas teclas de maiúsculas, apagar e agente.', options: ['linha arredondada', 'dois tons', 'setas'] },
     keyLayout: { title: 'Formato das teclas', hint: '“Do tema” usa o formato próprio do tema.', options: ['do tema', 'plano', 'quadrado', 'suave', 'redondo', 'pílula'] },
     scheme: { title: 'Claro ou escuro', hint: 'Automático segue o seu celular.', options: ['automático', 'claro', 'escuro'] },
     size: { title: 'Altura das teclas', hint: 'Também deixa o teclado inteiro mais baixo ou mais alto.', options: ['mínima', 'pequena', 'normal', 'grande', 'enorme'] },
@@ -5212,21 +5321,21 @@ const PT        = {
   },
   keys: { all: 'tudo', cut: 'cortar', copy: 'copiar', paste: 'colar', undo: 'desf.', holdToTalk: 'segure para falar', done: 'OK', pasteButton: 'Colar' },
   labels: {
-    done: 'OK', search: 'Buscar emojis (em inglês)', backToEmoji: 'Voltar a todos os emojis', letters: 'Letras', remove: 'Apagar', forget: 'Esquecer esta palavra',
+    done: 'OK', search: 'Buscar emojis (em inglês)', backToEmoji: 'Voltar a todos os emojis', remove: 'Apagar', forget: 'Esquecer esta palavra',
     needsAccess: 'Som e vibração precisam de acesso total: Ajustes, Apps, Flicky, Teclados.',
     emojiGroups: ['Usados recentemente', 'Carinhas e pessoas', 'Animais e natureza', 'Comida e bebida', 'Atividades', 'Viagens e lugares', 'Objetos', 'Símbolos', 'Bandeiras'],
   },
 };
 return { PT };
 })();
-const part33 = (() => {
-const { DE } = part26;
-const { EN } = part27;
-const { ES } = part28;
-const { FR } = part29;
-const { IT } = part30;
-const { NL } = part31;
-const { PT } = part32;
+const part34 = (() => {
+const { DE } = part27;
+const { EN } = part28;
+const { ES } = part29;
+const { FR } = part30;
+const { IT } = part31;
+const { NL } = part32;
+const { PT } = part33;
 /** The languages of the settings and the notices; the keyboard types in more. */
 const TEXTS                                   = { en: EN, de: DE, nl: NL, fr: FR, it: IT, es: ES, pt: PT };
 const INTERFACE_LANGUAGES = Object.keys(TEXTS)                       ;
@@ -5240,15 +5349,15 @@ function textsFor(locale        )        {
 }
 return { INTERFACE_LANGUAGES, interfaceLanguage, textsFor };
 })();
-const part34 = (() => {
-const { Controller } = part25;
-const { EMOJI_GROUPS } = part16;
+const part35 = (() => {
+const { Controller } = part26;
+const { EMOJI_GROUPS } = part6;
 const { lastGrapheme } = part3;
-const { storedName } = part11;
+const { storedName } = part15;
 const { phoneLanguage } = part1;
-const { CONTEXT_LENGTH, PLAIN_FIELD, Session, TEXT_FIELD } = part22;
-const { parseSettings, toned } = part17;
-const { textsFor } = part33;
+const { CONTEXT_LENGTH, PLAIN_FIELD, Session, TEXT_FIELD } = part23;
+const { parseSettings, toned } = part11;
+const { textsFor } = part34;
 /** What the app offers; every value that crosses is text, a number, a boolean or a file. */
 /** What the app calls. */
 /** iOS may give only the current line or sentence before the cursor; known is what this keyboard wrote before it. */
@@ -5285,8 +5394,8 @@ function drawer()                         {
 }
 function groupsOf({ emoji, labels }      )         {
   const { recent, skinTone } = emoji ?? { recent: [], skinTone: 0 };
-  const groups = [{ icon: '🕘', emojis: recent }, ...EMOJI_GROUPS];
-  return JSON.stringify(groups.map(({ icon, emojis }, at) => ({ name: labels.emojiGroups[at], icon, emojis, shown: emojis.map((one) => toned(one, skinTone)) })));
+  const groups = [{ emojis: recent }, ...EMOJI_GROUPS];
+  return JSON.stringify(groups.map(({ emojis }, at) => ({ name: labels.emojiGroups[at], emojis, shown: emojis.map((one) => toned(one, skinTone)) })));
 }
 /** The settings show whether a tap opens the app, so the host has openApp only where the phone does. */
 function appOpener(phone       )                        {
@@ -5387,7 +5496,7 @@ function start(phone       , settings        , learned        , locale        , 
     choose: (row, option) => controller.choose(row, option),
     emojiGroups: () => groupsOf(shown),
     pickEmoji: (emoji) => controller.pickEmoji(emoji),
-    deleteBack: () => controller.deleteBack(),
+    scrolledTo: (group) => controller.scrolledTo(group),
     pasted: (text, isSecret) => controller.pasted(text, isTextField && isSecret !== true),
     photoChosen: (path) => controller.photoChosen(path),
     wordsArrived: (names) => controller.wordsArrived(names.split(' ')),
@@ -5405,8 +5514,8 @@ function start(phone       , settings        , learned        , locale        , 
 }
 return { wholeContext, start };
 })();
-const part35 = (() => {
-const { start: startKeyboard } = part34;
+const part36 = (() => {
+const { start: startKeyboard } = part35;
 /** What the C++ part of the Android app puts into the script. */
 const timers = new Map                    ();
 let lastTimer = 0;
@@ -5458,5 +5567,5 @@ function fire(timer        )       {
 }
 return { start, call, fire };
 })();
-return part35;
+return part36;
 })();

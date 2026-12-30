@@ -10,14 +10,15 @@ import type { Download } from './downloads';
 import { downloadsOf, megabytes } from './downloads';
 import type { Language } from './languages';
 import { chosenLanguages, LANGUAGES } from './languages';
+import { EMOJI_ICONS } from './icons';
 import { kept } from './kept';
 import { canCount, hasPhrase, isPhrase, stopsOf, withPhrase } from './phrases';
 import { hashOf, hasMost, timesOf, withMost, withPair } from './ownPairs';
 import type { Key, KeyKind, Layout, Point } from './layout';
-import { aimedKey, centerOf, gridLayout, keyAt, letterLayout, moreSymbolLayout, symbolLayout } from './layout';
+import { aimedKey, centerOf, emojiLayout, gridLayout, keyAt, letterLayout, moreSymbolLayout, symbolLayout } from './layout';
 import type { Page } from './page';
 import {
-  ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_PHRASES, PIN_TEXT, phraseOf, phrasesPage, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, SEARCH_EMOJI, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
+  ADD_WORD, BACK_TO_EMOJI, BACK_TO_SETTINGS, changed, DONE, languagesPage, NEW_SHORTCUT, OPEN_APP, OPEN_CLIPS, OPEN_LANGUAGES, OPEN_PHRASES, PIN_TEXT, phraseOf, phrasesPage, OPEN_STATISTICS, OPEN_THEMES, OPEN_WORDS, settingsPage, startLanguageOf, startPage, statisticsPage, wordOf, wordsPage,
 } from './page';
 import type { OwnPair } from './ownPairs';
 import type { Commit, DictionaryChange, Edit, Session } from './session';
@@ -76,6 +77,18 @@ export interface EmojiPanel {
   /** The last used emoji without their skin tone. */
   recent: string[];
   skinTone: number;
+  /** The group at the top of the grid: 0 for the last used emoji, then those of emoji.ts. */
+  group: number;
+  /** Grows with each tap on the key of a group, which scrolls the grid to it. */
+  jumps: number;
+  grid: Grid;
+}
+
+/** The place for the emoji among the keys, in vp from the left end and the first row of the board. */
+export interface Grid {
+  left: number;
+  width: number;
+  height: number;
 }
 
 /** The action button at the right end of the bar; touches on it have a negative y. */
@@ -125,13 +138,15 @@ export interface View {
   /** A scrolling page; it covers the bar and the keys, whose layout is empty then, unless it has a height above them. */
   page: Page | null;
   pageHeight: number;
-  /** The emoji panel, which covers the bar and the keys too. */
+  /** The emoji beside the keys of their panel; the bar has the name of their group. */
   emoji: EmojiPanel | null;
   search: SearchField | null;
   labels: Labels;
 }
 
 const REPEAT_MILLISECONDS = 55;
+/** Slower than letters, because an emoji is harder to write again. */
+const DELETE_MILLISECONDS = 90;
 /** How often the keyboard looks whether a search has ended. */
 const SEARCH_MILLISECONDS = 4;
 const ONE_HAND_SPACE = 0.2;
@@ -140,8 +155,10 @@ const BOX_GAP = 3;
 /** Settings and themes may cover this much of the screen. */
 const TALLEST_BOARD = 0.58;
 const BOX_LAYERS: Layer[] = ['themes', 'clips', 'characters'];
-/** The height that the pages and the emoji take when the screen has room. */
-const PANEL_HEIGHTS: Partial<Record<Layer, number>> = { settings: 460, words: 460, phrases: 460, statistics: 460, languages: 460, emoji: 320, start: 360 };
+/** The layers with places that belong to no key. */
+const GAP_LAYERS: Layer[] = [...BOX_LAYERS, 'emoji'];
+/** The height that the pages take when the screen has room. */
+const PANEL_HEIGHTS: Partial<Record<Layer, number>> = { settings: 460, words: 460, phrases: 460, statistics: 460, languages: 460, start: 360 };
 /** Pages whose settings change the keys; they stand above the keys on a screen with room for them. */
 const PREVIEW_LAYERS: Layer[] = ['settings', 'languages'];
 const TALLEST_PAGE = 360;
@@ -240,7 +257,7 @@ export class Controller {
   private page: Page | null = null;
   /** The themes that the picker shows. */
   private themeGroup: ThemeGroup = THEME_GROUPS[0];
-  private emoji: EmojiPanel | null = null;
+  private emoji: Omit<EmojiPanel, 'grid'> | null = null;
   /** The other letter of the held key, written when the finger lifts. */
   private heldLetter: string | null = null;
   /** The chosen mark while the full stop key is held. */
@@ -265,21 +282,22 @@ export class Controller {
   private cancelRank = (): void => {};
   private readonly faceSettings = kept((
     theme: ThemeName, scheme: Settings['scheme'], hue: number, keyLayout: Settings['keyLayout'], action: ActionName, shortcuts: Settings['shortcuts'],
-  ): FaceSettings => ({ theme, scheme, hue, keyLayout, action, shortcuts }));
+    icons: Settings['icons'],
+  ): FaceSettings => ({ theme, scheme, hue, keyLayout, action, shortcuts, icons }));
   private readonly palette = kept((settings: FaceSettings, isSystemDark: boolean, hasBoxes: boolean): Palette => {
     const look = paletteFor(settings, isSystemDark);
     return hasBoxes ? { ...look, gap: Math.max(BOX_GAP, look.gap) } : look;
   });
   private readonly scene = kept((
     texts: Texts, settings: FaceSettings, isSystemDark: boolean, language: Language, hasLetters: boolean, showsShortcuts: boolean,
-    isUpper: boolean, isLocked: boolean, isCorrecting: boolean,
-  ): Scene => ({ texts, settings, isSystemDark, language, hasLetters, showsShortcuts, isUpper, isLocked, isCorrecting }));
+    isUpper: boolean, isLocked: boolean, isCorrecting: boolean, emojiGroup: number,
+  ): Scene => ({ texts, settings, isSystemDark, language, hasLetters, showsShortcuts, isUpper, isLocked, isCorrecting, emojiGroup }));
   private readonly faces = kept(facesOf);
   private readonly layouts: Record<Layer, () => Layout> = {
     letters: () => letterLayout(this.session.currentLanguage(), this.shape),
     symbols: () => symbolLayout(this.session.currentLanguage(), this.shape),
     moreSymbols: () => moreSymbolLayout(this.shape),
-    emoji: () => EMPTY,
+    emoji: () => emojiLayout(letterLayout(this.session.currentLanguage(), this.shape), EMOJI_ICONS.length),
     settings: () => this.keysUnderPage(),
     themes: () => this.themeBoxes(),
     clips: () => this.clipBoxes(),
@@ -319,12 +337,13 @@ export class Controller {
     digit: (key) => this.host.edit(this.session.typeSymbol(key.label)),
     period: () => this.host.edit(this.session.typeSymbol('.')),
     extra: (key) => this.tapExtra(key.label),
+    emojiGroup: (key) => this.jumpTo(Number(key.label)),
+    search: () => this.startSearch(),
   };
   /** The rows of pages that start something. */
   private readonly starts: Partial<Record<string, () => void>> = {
     [NEW_SHORTCUT]: () => this.startShortcut(),
     [ADD_WORD]: () => this.startSpelling(),
-    [SEARCH_EMOJI]: () => this.startSearch(),
     [OPEN_APP]: () => this.host.openApp?.(),
     [PIN_TEXT]: () => this.pinText(),
   };
@@ -353,7 +372,10 @@ export class Controller {
   private readonly holds: Partial<Record<KeyKind, () => void>> = {
     shift: () => this.toggleCorrection(),
     page: () => this.toggleCorrection(),
-    back: () => { this.isPeeking = this.showsLetters(); },
+    back: () => {
+      if (this.emoji !== null) this.repeatDelete();
+      else this.isPeeking = this.showsLetters();
+    },
     space: () => { this.notice = this.texts.notices.talk; },
     layer: () => this.show('settings'),
     action: () => this.show('settings'),
@@ -456,10 +478,16 @@ export class Controller {
     this.host.edit(this.session.insert(toned(emoji, this.settings.skinTone)));
   }
 
-  /** Backspace in the emoji panel. */
-  deleteBack(): void {
-    this.feedback('delete');
-    this.host.edit(this.session.backspace());
+  /** The user scrolled the grid of emoji, which now starts in this group. */
+  scrolledTo(group: number): void {
+    if (this.emoji === null || this.emoji.group === group) return;
+    this.emoji = { ...this.emoji, group };
+    this.refresh();
+  }
+
+  private jumpTo(group: number): void {
+    const isEmpty = group === 0 && this.emoji?.recent.length === 0;
+    if (this.emoji !== null && !isEmpty) this.emoji = { ...this.emoji, group, jumps: this.emoji.jumps + 1 };
   }
 
   photoChosen(path: string): void {
@@ -601,12 +629,12 @@ export class Controller {
 
   refresh(): void {
     const free = this.screen.width * ONE_HAND_SPACE;
-    const { theme, scheme, hue, keyLayout, action, shortcuts } = this.settings;
-    const settings = this.faceSettings(theme, scheme, hue, keyLayout, action, shortcuts);
+    const { theme, scheme, hue, keyLayout, action, shortcuts, icons } = this.settings;
+    const settings = this.faceSettings(theme, scheme, hue, keyLayout, action, shortcuts, icons);
     const palette = this.palette(settings, this.isSystemDark, BOX_LAYERS.includes(this.layer));
     const scene = this.scene(
       this.texts, settings, this.isSystemDark, this.session.currentLanguage(), this.showsLetters(), this.isPeeking || this.assigning !== null,
-      this.looksUpper(), this.session.isLocked(), this.session.isCorrecting(),
+      this.looksUpper(), this.session.isLocked(), this.session.isCorrecting(), this.markedGroup(),
     );
     const options = this.barOptions();
     this.draw({
@@ -627,7 +655,7 @@ export class Controller {
       action: this.hasActionInBar() ? { face: actionFace(palette, scene), width: ACTION_WIDTH, isPressed: this.pressed === ACTION_KEY } : null,
       page: this.page,
       pageHeight: this.pageHeight(),
-      emoji: this.emoji,
+      emoji: this.shownEmoji(),
       search: this.search === null ? null : { text: this.search.text, height: SEARCH_FIELD_HEIGHT },
       labels: this.texts.labels,
     });
@@ -636,6 +664,7 @@ export class Controller {
   }
 
   private shownNotice(options: Options): string {
+    if (this.emoji !== null) return this.texts.labels.emojiGroups[this.emoji.group];
     return this.request() ?? (this.notice || this.idleNotice(options));
   }
 
@@ -665,7 +694,7 @@ export class Controller {
   }
 
   private bandRow(): number {
-    if (!this.settings.highlightsRow) return -1;
+    if (!this.settings.highlightsRow || this.emoji !== null) return -1;
     return this.layout.keys.some(({ kind }) => kind === 'digit' || kind === 'extra') ? 2 : 1;
   }
 
@@ -706,7 +735,7 @@ export class Controller {
 
   /** A tap on the bar: writes the suggestion or uses the shortcut that is drawn there, after the keys touched before. */
   tapBar(index: number): void {
-    if (this.spelling !== null || this.assigning !== null || this.mark !== null) return;
+    if (this.spelling !== null || this.assigning !== null || this.mark !== null || this.emoji !== null) return;
     const use = this.drawnInBar(index);
     this.gestures.completeOpen();
     this.writeHeldLetter();
@@ -931,9 +960,24 @@ export class Controller {
     this.show(this.session.hasUnconverted() ? 'characters' : 'letters');
   }
 
-  private emojiPanel(): EmojiPanel {
+  private emojiPanel(): Omit<EmojiPanel, 'grid'> {
     const { emojis, skinTone } = this.settings;
-    return { recent: emojis, skinTone };
+    return { recent: emojis, skinTone, group: emojis.length > 0 ? 0 : 1, jumps: 0 };
+  }
+
+  private markedGroup(): number {
+    return this.emoji === null ? -1 : this.emoji.group;
+  }
+
+  private shownEmoji(): EmojiPanel | null {
+    return this.emoji === null ? null : { ...this.emoji, grid: this.emojiGrid() };
+  }
+
+  /** From the first row down to the keys of the groups, and beside backspace. */
+  private emojiGrid(): Grid {
+    const { columns, rows, keys } = this.layout;
+    const [back, groups] = (['back', 'emojiGroup'] as const).map((wanted) => keys.find(({ kind }) => kind === wanted) as Key);
+    return { left: this.keysLeft(), width: (back.x / columns) * this.keysWidth(), height: (groups.y / rows) * this.boardHeight() };
   }
 
   private isWide(): boolean {
@@ -994,7 +1038,7 @@ export class Controller {
   /** True for a point in the empty part of a panel. */
   private isBesideBoxes(point: Point): boolean {
     const { x, y } = this.unitPoint(point);
-    if (!BOX_LAYERS.includes(this.layer) || x < 0 || x > this.layout.columns) return false;
+    if (!GAP_LAYERS.includes(this.layer) || x < 0 || x > this.layout.columns) return false;
     return !this.layout.keys.some((key) => x >= key.x && x <= key.x + key.w && y >= key.y && y <= key.y + 1);
   }
 
@@ -1409,6 +1453,7 @@ export class Controller {
   }
 
   private swipePanel(key: Key, direction: Direction): void {
+    if (key.kind === 'back') this.swipeBack(direction);
     if (key.kind === 'clip' && direction === 'left') {
       this.changeSettings({ ...this.settings, clips: this.settings.clips.filter((clip) => clip !== key.label) });
     }
@@ -1549,7 +1594,7 @@ export class Controller {
         this.host.hide();
         return;
       case 'left':
-        this.show('emoji');
+        this.show(this.emoji === null ? 'emoji' : 'letters');
         return;
       default:
         return;
@@ -1586,6 +1631,16 @@ export class Controller {
     this.host.edit(this.session.type(key.label, null));
     this.cancelRepeat();
     this.cancelRepeat = this.schedule(() => this.repeatLetter(key), REPEAT_MILLISECONDS);
+  }
+
+  /** The hold is felt already, so only the later deletions are felt here. */
+  private repeatDelete(): void {
+    this.host.edit(this.session.backspace());
+    this.cancelRepeat();
+    this.cancelRepeat = this.schedule(() => {
+      this.feedback('delete');
+      this.repeatDelete();
+    }, DELETE_MILLISECONDS);
   }
 
   /** Sideways moves the keys for one hand; down hides the bottom row and up brings it back. */

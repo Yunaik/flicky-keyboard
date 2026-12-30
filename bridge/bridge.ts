@@ -60,7 +60,8 @@ export interface Keyboard {
   /** The groups of emoji as JSON, each with the emoji in the user's skin tone; the first group has the last used ones. */
   emojiGroups(): string;
   pickEmoji(emoji: string): void;
-  deleteBack(): void;
+  /** The grid of emoji now starts in this group. */
+  scrolledTo(group: number): void;
   /** isSecret is true for a text that must not be stored, such as one from a password manager. */
   pasted(text: string, isSecret?: boolean): void;
   photoChosen(path: string): void;
@@ -111,8 +112,8 @@ function drawer(): (view: View) => string {
 
 function groupsOf({ emoji, labels }: View): string {
   const { recent, skinTone } = emoji ?? { recent: [], skinTone: 0 };
-  const groups = [{ icon: '🕘', emojis: recent }, ...EMOJI_GROUPS];
-  return JSON.stringify(groups.map(({ icon, emojis }, at) => ({ name: labels.emojiGroups[at], icon, emojis, shown: emojis.map((one) => toned(one, skinTone)) })));
+  const groups = [{ emojis: recent }, ...EMOJI_GROUPS];
+  return JSON.stringify(groups.map(({ emojis }, at) => ({ name: labels.emojiGroups[at], emojis, shown: emojis.map((one) => toned(one, skinTone)) })));
 }
 
 /** The settings show whether a tap opens the app, so the host has openApp only where the phone does. */
@@ -215,7 +216,7 @@ export function start(phone: Phone, settings: string, learned: string, locale: s
     choose: (row, option) => controller.choose(row, option),
     emojiGroups: () => groupsOf(shown),
     pickEmoji: (emoji) => controller.pickEmoji(emoji),
-    deleteBack: () => controller.deleteBack(),
+    scrolledTo: (group) => controller.scrolledTo(group),
     pasted: (text, isSecret) => controller.pasted(text, isTextField && isSecret !== true),
     photoChosen: (path) => controller.photoChosen(path),
     wordsArrived: (names) => controller.wordsArrived(names.split(' ')),

@@ -92,13 +92,73 @@ test('a chosen theme and a taught word are still there after a reload', async ()
 test('the emoji search says what it is for until the first letter', async () => {
   const finder = (): Promise<string> => phone.evaluate("document.querySelector('#finder').textContent");
   await phone.swipe('back', [-40, 0]);
-  await phone.until("document.querySelector('.find')?.textContent === '🔍 Search emoji'");
-  await phone.press('.find');
+  await phone.until("document.querySelector('#emoji:not([hidden]) .emoji') !== null");
+  await phone.tap('search');
   assert.equal(await finder(), '🔍 Search emoji');
   await phone.tap(...'cat');
   assert.equal(await finder(), '🔍 cat');
   await phone.press('#finder');
-  await phone.until("document.querySelector('.find') !== null");
+  await phone.until("document.querySelector('#emoji:not([hidden])') !== null");
+});
+
+test('the emoji scroll on from the last used ones through all groups, and the heading follows', async () => {
+  const heading = (name: string): Promise<unknown> => phone.until(`document.querySelector('#strip').textContent === ${JSON.stringify(name)}`);
+  const scrollTo = (where: string): Promise<unknown> => phone.evaluate(`(() => { const grid = document.querySelector('#emoji'); grid.scrollTop = ${where}; })()`);
+  await phone.swipe('back', [-40, 0]);
+  await heading('Recently used');
+  await scrollTo('grid.children[1].offsetTop');
+  await heading('Smileys & People');
+  await scrollTo('grid.scrollHeight');
+  await heading('Flags');
+  await phone.tap('3');
+  await heading('Food & Drink');
+  await phone.until("(() => { const grid = document.querySelector('#emoji'); return Math.abs(grid.scrollTop - grid.children[3].offsetTop) < 2; })()");
+  assert.equal(await phone.text(), '');
+  await phone.tap('layer');
+  await phone.swipe('back', [-40, 0]);
+  await heading('Recently used');
+  assert.equal(await phone.evaluate("document.querySelector('#emoji').scrollTop"), 0);
+  await phone.evaluate("document.querySelector('#emoji').scrollTop = 30");
+  await heading('Recently used');
+  await phone.press('#emoji .emoji');
+  assert.equal(await phone.evaluate("document.querySelector('#emoji').scrollTop"), 30);
+});
+
+test('keys with a picture have a name, and letters are text', async () => {
+  const seen = (kind: string): Promise<unknown> => phone.evaluate(`(() => {
+    const key = document.querySelector('[data-kind=${kind}]');
+    return [key.querySelectorAll('.icon').length, key.getAttribute('aria-label'), key.textContent.length > 0].join();
+  })()`);
+  assert.equal(await seen('back'), '1,Delete,false');
+  assert.equal(await seen('letter'), '0,,true');
+});
+
+test('the settings have an icon in each row and tiles for the options with pictures', async () => {
+  await phone.hold('layer');
+  await phone.until("document.querySelector('#panel .pictures') !== null");
+  const count = (what: string): Promise<number> => phone.evaluate(`document.querySelectorAll(${JSON.stringify(what)}).length`);
+  assert.equal(await count('.tile'), await count('.tile .icon'));
+  assert.ok(await count('.tile') > 20);
+  assert.ok(await count('#panel .row') > await count('.tile'), 'the statistics have no icon');
+  assert.equal(await count('.pictures .option'), await count('.pictures .option .icon'));
+  assert.equal(await count('.pictures .option'), 13);
+  assert.equal(await count('.options .icon'), 0);
+});
+
+test('backspace opens and closes the emoji in one place, and nothing moves', async () => {
+  const places = (): Promise<string> => phone.evaluate(`JSON.stringify(['[data-kind=back]', '[data-kind=layer]', '#keyboard'].map((name) => {
+    const { x, y, width, height } = document.querySelector(name).getBoundingClientRect();
+    return [x, y, width, height];
+  }))`);
+  await phone.tap(...'hi');
+  const before = await places();
+  await phone.swipe('back', [-40, 0]);
+  await phone.until("document.querySelector('#emoji:not([hidden]) .emoji') !== null");
+  assert.equal(await places(), before);
+  await phone.swipe('back', [-40, 0]);
+  await phone.until("document.querySelector('#emoji[hidden]') !== null");
+  assert.equal(await places(), before);
+  assert.equal(await phone.text(), 'Hi');
 });
 
 test('a password is written as typed and leaves nothing in the storage', async () => {

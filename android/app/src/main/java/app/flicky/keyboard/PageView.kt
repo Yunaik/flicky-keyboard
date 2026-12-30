@@ -2,7 +2,10 @@ package app.flicky.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.RectF
 import android.graphics.Typeface
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -13,9 +16,18 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.Switch
 
+/** A picture in one colour inside its padding. */
+@SuppressLint("ViewConstructor")
+private class IconView(context: Context, private val picture: Picture, private val ink: Int) : View(context) {
+    override fun onDraw(canvas: Canvas) {
+        val frame = RectF(paddingLeft.toFloat(), paddingTop.toFloat(), (width - paddingRight).toFloat(), (height - paddingBottom).toFloat())
+        picture.draw(canvas, frame, ink)
+    }
+}
+
 /** A page of settings, statistics or words. */
 @SuppressLint("ViewConstructor")
-class PageView(context: Context, page: Page, private val labels: Labels, private val choose: (String, Int) -> Unit) : LinearLayout(context) {
+class PageView(context: Context, page: Page, private val labels: Labels, private val picture: (String) -> Picture, private val choose: (String, Int) -> Unit) : LinearLayout(context) {
     private sealed interface Item {
         class Title(val text: String) : Item
         class Bars(val bars: List<Page.Bar>) : Item
@@ -103,11 +115,28 @@ class PageView(context: Context, page: Page, private val labels: Labels, private
     }
 
     private fun rowView(row: Page.Row): View {
+        val shown = if (row.icon.isEmpty()) explained(row) else withIcon(row)
+        return if (row.kind == "open") shown.tapped(row) else shown
+    }
+
+    private fun withIcon(row: Page.Row): View {
+        val tile = IconView(context, picture(row.icon), look.accent).apply {
+            background = look.rounded(look.accent and TINT, 9)
+            setPadding(look.px(6), look.px(6), look.px(6), look.px(6))
+        }
+        return look.row().apply {
+            gravity = Gravity.TOP
+            addView(tile, LayoutParams(look.px(TILE), look.px(TILE)).apply { marginEnd = look.px(12) })
+            addView(explained(row).wide())
+        }
+    }
+
+    private fun explained(row: Page.Row): View {
         val content = when (row.kind) {
             "switch" -> toggle(row)
-            "choice" -> choices(row)
+            "choice" -> if (row.pictures.isEmpty()) choices(row) else pictures(row)
             "info" -> look.row(name(row), look.text(row.value, 15f, look.quiet))
-            "open" -> look.row(name(row), look.text("${row.value}  ›", 15f, look.quiet)).tapped(row)
+            "open" -> look.row(name(row), look.text("${row.value}  ›", 15f, look.quiet))
             "word" -> look.row(name(row), look.text("✕", 15f, look.danger)).tapped(row).apply { contentDescription = "${labels.forget}: ${row.title}" }
             else -> error("${row.kind} is no kind of row")
         }
@@ -134,6 +163,41 @@ class PageView(context: Context, page: Page, private val labels: Labels, private
         minHeight = look.px(36)
         isChecked = row.value == row.options.last()
         setOnCheckedChangeListener { _, isOn -> choose(row.id, if (isOn) 1 else 0) }
+    }
+
+    /** A tile for each option, in lines of the same length. */
+    private fun pictures(row: Page.Row): View = look.column().apply {
+        addView(look.text(row.title, 16f, look.ink))
+        val columns = minOf(MOST_COLUMNS, row.options.size)
+        row.options.indices.chunked(columns).forEach { indexes ->
+            val line = look.row()
+            repeat(columns) { at -> line.addView((indexes.getOrNull(at)?.let { option(row, it) } ?: View(context)).wide()) }
+            addView(line)
+        }
+    }
+
+    private fun option(row: Page.Row, index: Int): View {
+        val isChosen = row.options[index] == row.value
+        val ink = if (isChosen) look.onAccent else look.ink
+        val name = look.text(row.options[index], 11f, ink).apply {
+            gravity = Gravity.CENTER
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val tile = look.column().apply {
+            gravity = Gravity.CENTER
+            background = look.rounded(if (isChosen) look.accent else look.fill, 12)
+            setPadding(look.px(2), look.px(9), look.px(2), look.px(7))
+            addView(IconView(context, picture(row.pictures[index]), ink), LayoutParams(look.px(22), look.px(22)))
+            addView(name, LayoutParams(MATCH, WRAP))
+            contentDescription = row.options[index]
+            isSelected = isChosen
+            setOnClickListener { choose(row.id, index) }
+        }
+        return FrameLayout(context).apply {
+            setPadding(look.px(3), look.px(6), look.px(3), 0)
+            addView(tile, FrameLayout.LayoutParams(MATCH, WRAP))
+        }
     }
 
     /** The options stand in one line that scrolls sideways when they are longer. */
@@ -183,6 +247,10 @@ class PageView(context: Context, page: Page, private val labels: Labels, private
 
     private companion object {
         const val BAR_HEIGHT = 64
+        const val MOST_COLUMNS = 5
+        const val TILE = 32
+        /** Leaves an eighth of the opacity. */
+        const val TINT = 0x20FFFFFF
         const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     }

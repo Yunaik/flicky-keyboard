@@ -2,7 +2,7 @@ import type { Language, Letters } from './languages';
 import { LANGUAGES } from './languages';
 
 export type KeyKind = 'letter' | 'shift' | 'page' | 'back' | 'layer' | 'space' | 'action' | 'setting' | 'theme' | 'group' | 'clip' | 'paste'
-  | 'digit' | 'extra' | 'period' | 'character';
+  | 'digit' | 'extra' | 'period' | 'character' | 'emojiGroup' | 'search';
 
 /** A key rectangle; one unit is a letter key wide in x and a row high in y. */
 export interface Key {
@@ -185,6 +185,20 @@ export function letterLayout(language: Language, shape: Shape): Layout {
   const chosen = shape.letters[language];
   const arrangement = chosen === undefined ? LANGUAGES[language].letters : chosen;
   return board(LETTERS[arrangement], shape, { corner: SHIFT, layer: DIGITS_LABEL }, { kind: 'digit', labels: shape.numberRow ? DIGITS : '' });
+}
+
+/** Backspace, and ABC in the place of 123 or shift, stay where the letters have them; a key for each group of emoji fills the row beside ABC. */
+export function emojiLayout(letters: Layout, groups: number): Layout {
+  const placeOf = (wanted: KeyKind): Key | undefined => letters.keys.find(({ kind }) => kind === wanted);
+  const [back, under, shift] = [placeOf('back') as Key, placeOf('layer'), placeOf('shift') as Key];
+  const { x, y, w } = under ?? shift;
+  const end = under === undefined ? back.x : letters.columns;
+  const width = (end - x - w) / groups;
+  const tabs = Array.from({ length: groups }, (_, i): Key => ({ kind: 'emojiGroup', label: String(i), x: x + w + i * width, y, w: width }));
+  return {
+    ...letters,
+    keys: [back, { kind: 'layer', label: LETTERS_LABEL, x, y, w }, { kind: 'search', label: 'search', x: back.x, y: 0, w: back.w }, ...tabs],
+  };
 }
 
 /** Accents with capitals need shift, so that only a swipe on it leads to the second page there. */

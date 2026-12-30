@@ -48,7 +48,7 @@ class Brain(private val phone: Phone, script: ByteArray, settings: String, learn
     fun tapBar(index: Int) = send("tapBar", index)
     fun choose(row: String, option: Int) = send("choose", row, option)
     fun pickEmoji(emoji: String) = send("pickEmoji", emoji)
-    fun deleteBack() = send("deleteBack")
+    fun scrolledTo(group: Int) = send("scrolledTo", group)
     fun pasted(text: String, isSecret: Boolean) = send("pasted", text, isSecret)
     fun photoChosen(path: String) = send("photoChosen", path)
     fun wordsArrived(names: List<String>) = send("wordsArrived", names.joinToString(" "))

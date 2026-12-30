@@ -10,6 +10,8 @@ import { noTouches } from './hotspots';
 import type { OwnPair } from './ownPairs';
 import type { Habits } from './session';
 import type { Look } from './theme';
+import type { IconSet } from './icons';
+import { ICON_SETS } from './icons';
 import { KEY_LAYOUTS, SCHEME_NAMES, THEME_NAMES } from './theme';
 
 export type EditAction = 'selectAll' | 'cut' | 'copy' | 'paste';
@@ -48,6 +50,7 @@ export interface Counts {
 }
 
 export interface Settings extends Look, Habits {
+  icons: IconSet;
   /** Indexes into SWIPE_LENGTHS, HOLD_TIMES and DELETE_SPEEDS. */
   swipeReach: number;
   holdTime: number;
@@ -160,6 +163,7 @@ export function defaultSettings(): Settings {
   return {
     theme: 'teal',
     keyLayout: 'flat',
+    icons: 'line',
     scheme: 'auto',
     hue: 180,
     photo: '',
@@ -246,6 +250,7 @@ export function parseSettings(stored: string): Settings {
     ...settings,
     theme: known(settings.theme, THEME_NAMES, usual.theme),
     keyLayout: known(settings.keyLayout, KEY_LAYOUTS, 'theme'),
+    icons: known(settings.icons, ICON_SETS, usual.icons),
     scheme: known(settings.scheme, SCHEME_NAMES, usual.scheme),
     split: known(settings.split, SPLIT_NAMES, usual.split),
     hand: known(settings.hand, HAND_NAMES, usual.hand),

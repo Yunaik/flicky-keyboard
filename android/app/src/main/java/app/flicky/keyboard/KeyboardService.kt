@@ -8,8 +8,10 @@ import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.InputType
 import android.util.Log
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -201,9 +203,7 @@ class KeyboardService : InputMethodService(), Phone, TouchTarget, EmojiTarget {
     override fun tapSearch() = brain.choose("emoji", 0)
 
     override fun pick(emoji: String) = brain.pickEmoji(emoji)
-    override fun letters() = brain.choose("done", 0)
-    override fun search() = brain.choose("search emoji", 0)
-    override fun delete() = brain.deleteBack()
+    override fun scrolledTo(group: Int) = brain.scrolledTo(group)
 
     override fun has(name: String): Boolean = words.has(name)
     override fun read(name: String): ByteBuffer = words.read(name)
@@ -336,11 +336,12 @@ class KeyboardService : InputMethodService(), Phone, TouchTarget, EmojiTarget {
         panel?.show(board)
     }
 
-    /** The board with the page or the emoji that cover it, above the system's navigation bar. */
+    /** The board with the page or the emoji on it, above the system's navigation bar. */
     internal inner class Panel : FrameLayout(this) {
         val boardView = BoardView(context, this@KeyboardService)
         private var pageView: PageView? = null
         private var emojiView: EmojiView? = null
+        private var spokenKeys: SpokenKeys? = null
         val keysWidth get() = boardView.width
 
         init {
@@ -374,12 +375,12 @@ class KeyboardService : InputMethodService(), Phone, TouchTarget, EmojiTarget {
             boardView.board = board
             // The colour under the system's navigation bar.
             if (hasNewKeys) {
-                val ground = if (board.page != null || board.hasEmoji) Look(context).ground else board.palette.board.last()
+                val ground = if (board.page != null) Look(context).ground else board.palette.board.last()
                 setBackgroundColor(ground)
                 window.window?.let { Look.fitBars(it, ground) }
             }
             show(board.page, board.labels)
-            show(board.hasEmoji, board.labels)
+            show(board.emoji, board)
         }
 
         private fun show(page: Page?, labels: Labels) {
@@ -387,21 +388,41 @@ class KeyboardService : InputMethodService(), Phone, TouchTarget, EmojiTarget {
             if (page != null && shown != null) {
                 shown.page = page
             } else if (page != null) {
-                pageView = PageView(context, page, labels) { row, option -> brain.choose(row, option) }.also(::cover)
+                pageView = PageView(context, page, labels, boardView.picture) { row, option -> brain.choose(row, option) }.also(::cover)
             } else if (shown != null) {
                 removeView(shown)
                 pageView = null
             }
         }
 
-        private fun show(hasEmoji: Boolean, labels: Labels) {
-            val shown = emojiView
-            if (hasEmoji && shown == null) {
-                emojiView = EmojiView(context, brain.emojiGroups(), labels, this@KeyboardService).also(::cover)
-            } else if (!hasEmoji && shown != null) {
-                removeView(shown)
+        /** The emoji lie over a part of the board, whose other keys TalkBack needs to know. */
+        private fun show(emoji: EmojiPanel?, board: Board) {
+            if (emoji == null) {
+                listOfNotNull(emojiView, spokenKeys).forEach(::removeView)
                 emojiView = null
+                spokenKeys = null
+                return
             }
+            val density = resources.displayMetrics.density
+            val spoken = spokenKeys ?: SpokenKeys(context, ::press).also { spokenKeys = it; cover(it) }
+            spoken.show(board, keysWidth)
+            val grid = emojiView ?: EmojiView(context, brain.emojiGroups(), this@KeyboardService).also { emojiView = it; addView(it) }
+            val place = LayoutParams(Math.round(emoji.width * density), Math.round(emoji.height * density), Gravity.TOP or Gravity.LEFT)
+            place.leftMargin = Math.round(emoji.left * density)
+            place.topMargin = Math.round(board.stripHeight * density)
+            if (grid.isElsewhere(place)) grid.layoutParams = place
+            grid.jumpTo(emoji)
+        }
+
+        private fun View.isElsewhere(place: LayoutParams): Boolean = (layoutParams as LayoutParams).let {
+            listOf(it.width, it.height, it.leftMargin, it.topMargin) != listOf(place.width, place.height, place.leftMargin, place.topMargin)
+        }
+
+        private fun press(key: Key) {
+            val board = boardView.board ?: return
+            val frame = board.frame(key, keysWidth / resources.displayMetrics.density)
+            brain.down(SPOKEN_FINGER, frame.centerX().toDouble(), (frame.centerY() - board.stripHeight).toDouble(), SystemClock.uptimeMillis())
+            brain.up(SPOKEN_FINGER)
         }
 
         private fun cover(view: View) = addView(view, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -414,6 +435,8 @@ class KeyboardService : InputMethodService(), Phone, TouchTarget, EmojiTarget {
         private const val CONTEXT_LENGTH = 256
         /** Characters beside the cursor that one step of a drag looks at. */
         private const val NEAR = 64
+        /** No finger of BoardView has this number. */
+        private const val SPOKEN_FINGER = -1
         /** ClipDescription.EXTRA_IS_SENSITIVE, which password managers also set on older phones. */
         private const val SENSITIVE = "android.content.extra.IS_SENSITIVE"
         internal var running: KeyboardService? = null

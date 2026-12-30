@@ -6,6 +6,7 @@ export const DE: Texts = {
   statisticsTitle: 'Statistik',
   offOn: ['aus', 'an'],
   settings: {
+    icons: { title: 'Symbole', hint: 'Die Bilder auf Umschalttaste, Löschtaste und Agent-Taste.', options: ['runde Linie', 'zweifarbig', 'Pfeile'] },
     keyLayout: { title: 'Tastenform', hint: '„Vom Design“ nimmt die Form, die zum Design gehört.', options: ['vom Design', 'flach', 'eckig', 'weich', 'rund', 'Pille'] },
     scheme: { title: 'Hell oder dunkel', hint: 'Automatisch folgt deinem Telefon.', options: ['automatisch', 'hell', 'dunkel'] },
     size: { title: 'Tastenhöhe', hint: 'Macht auch die ganze Tastatur niedriger oder höher.', options: ['winzig', 'klein', 'normal', 'groß', 'riesig'] },
@@ -84,7 +85,7 @@ export const DE: Texts = {
   },
   keys: { all: 'alles', cut: 'schn.', copy: 'kopie', paste: 'einf.', undo: 'zurück', holdToTalk: 'halten zum Sprechen', done: 'Fertig', pasteButton: 'Einfügen' },
   labels: {
-    done: 'Fertig', search: 'Emojis suchen (englisch)', backToEmoji: 'Zurück zu allen Emojis', letters: 'Buchstaben', remove: 'Löschen', forget: 'Dieses Wort vergessen',
+    done: 'Fertig', search: 'Emojis suchen (englisch)', backToEmoji: 'Zurück zu allen Emojis', remove: 'Löschen', forget: 'Dieses Wort vergessen',
     needsAccess: 'Ton und Vibration brauchen Vollzugriff: Einstellungen, Apps, Flicky, Tastaturen.',
     emojiGroups: ['Zuletzt benutzt', 'Smileys & Personen', 'Tiere & Natur', 'Essen & Trinken', 'Aktivitäten', 'Reisen & Orte', 'Objekte', 'Symbole', 'Flaggen'],
   },

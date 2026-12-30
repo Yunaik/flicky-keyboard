@@ -80,11 +80,6 @@ final class KeyboardTests: XCTestCase {
         (view ?? keyboard.view).subviews.flatMap { [$0 as? Kind].compactMap { $0 } + views(Kind.self, in: $0) }
     }
 
-    private func press(_ label: String) throws {
-        let button = try XCTUnwrap(views(UIButton.self).first { $0.accessibilityLabel == label || $0.configuration?.title == label })
-        button.sendActions(for: .primaryActionTriggered)
-    }
-
     func testTouchesWriteCorrectedText() throws {
         try type("hwllo")
         try touch("g", dx: 60)
@@ -250,16 +245,16 @@ final class KeyboardTests: XCTestCase {
 
     func testAPageHasSwitchesAndChoicesThatWork() throws {
         var chosen: [String] = []
-        func row(_ id: String, _ kind: String, _ value: String, _ options: String) -> String {
-            #"{"id":"\#(id)","title":"\#(id)","value":"\#(value)","hint":"why","kind":"\#(kind)","options":[\#(options)]}"#
+        func row(_ id: String, _ kind: String, _ value: String, _ options: String, pictures: String = "") -> String {
+            #"{"id":"\#(id)","title":"\#(id)","value":"\#(value)","hint":"why","icon":"sound","pictures":[\#(pictures)],"kind":"\#(kind)","options":[\#(options)]}"#
         }
         let rows = [
             row("sound", "switch", "off", #""off","on""#), row("hand", "choice", "left", #""left","both""#),
-            row("action", "choice", "Agent", #""Agent","Dictionary","Clipboard","Settings""#), row("words", "open", "3", ""), row("typed", "info", "7", ""), row("flick", "word", "", ""),
+            row("action", "choice", "Agent", #""Agent","Dictionary","Clipboard","Settings""#, pictures: #""agent_tone","book","clip","sliders""#), row("words", "open", "3", ""), row("typed", "info", "7", ""), row("flick", "word", "", ""),
         ].joined(separator: ",")
         let text = #"{"title":"Settings","back":"done","sections":[{"title":"Now","bars":[{"label":"Mon","value":3}],"rows":[\#(rows)]}]}"#
         let page = try JSONDecoder().decode(Page.self, from: Data(text.utf8))
-        let host = UIHostingController(rootView: PageView(model: PageModel(page: page, labels: board.labels, needsAccess: true) { chosen.append("\($0) \($1)") }))
+        let host = UIHostingController(rootView: PageView(model: PageModel(page: page, labels: board.labels, needsAccess: true, picture: { [keyboard] in keyboard!.picture($0) }) { chosen.append("\($0) \($1)") }))
         window.rootViewController = host
         window.layoutIfNeeded()
         wait(0.3)
@@ -276,17 +271,15 @@ final class KeyboardTests: XCTestCase {
         try touch("back", dx: -60)
         wait(0.1)
         let grid = try XCTUnwrap(views(UICollectionView.self).first)
-        let smile = IndexPath(item: 0, section: 1)
-        grid.delegate?.collectionView?(grid, didSelectItemAt: smile)
+        grid.delegate?.collectionView?(grid, didSelectItemAt: IndexPath(item: 0, section: 1))
         XCTAssertEqual(field.text.count, 1)
         waitUntil { grid.contentSize.height > 1000 }
-        try press("Food & Drink")
+        try touch("3")
         XCTAssertGreaterThan(grid.contentOffset.y, 0)
-        let delete = try XCTUnwrap(views(UIButton.self).first { $0.accessibilityLabel == "Delete" })
-        delete.sendActions(for: .touchDown)
-        delete.sendActions(for: .touchUpInside)
+        XCTAssertEqual(board.emoji?.group, 3)
+        try touch("back")
         XCTAssertEqual(field.text, "")
-        try press("Search emoji")
+        try touch("search")
         try type("pizza")
         waitUntil { board.options.words.first == "🍕" }
         XCTAssertEqual(board.search?.text, "pizza")
@@ -294,12 +287,46 @@ final class KeyboardTests: XCTestCase {
         XCTAssertEqual(field.text, "🍕")
     }
 
+    func testTheHeadingFollowsTheScrolledEmoji() throws {
+        try touch("back", dx: -60)
+        wait(0.1)
+        let grid = try XCTUnwrap(views(UICollectionView.self).first)
+        for group in [1, 4, 8, 0] {
+            let first = try XCTUnwrap(grid.layoutAttributesForItem(at: IndexPath(item: 0, section: group)))
+            grid.contentOffset.y = first.frame.minY
+            XCTAssertEqual(board.emoji?.group, group)
+        }
+    }
+
+    func testASwipeOnBackspaceOpensAndClosesTheEmojiInOnePlace() throws {
+        let (place, height) = (try middle("back"), board.height)
+        for isOpen in [true, false, true, false] {
+            touch(at: place, dx: -60)
+            XCTAssertEqual(board.emoji != nil, isOpen)
+            XCTAssertEqual(views(EmojiView.self).isEmpty, !isOpen)
+            XCTAssertEqual(try middle("back"), place)
+            XCTAssertEqual(board.height, height)
+        }
+    }
+
+    func testVoiceOverKnowsTheKeysBesideTheEmoji() throws {
+        XCTAssertNil(boardView.accessibilityElements)
+        try touch("back", dx: -60)
+        func elements() throws -> [UIAccessibilityElement] { try XCTUnwrap(boardView.accessibilityElements as? [UIAccessibilityElement]) }
+        let names = try elements().map(\.accessibilityLabel)
+        XCTAssertEqual(try elements().filter { $0.accessibilityTraits.contains(.selected) }.map(\.accessibilityLabel), ["Recently used"])
+        try touch("3")
+        XCTAssertEqual(try elements().filter { $0.accessibilityTraits.contains(.selected) }.map(\.accessibilityLabel), ["Food & Drink"])
+        XCTAssertEqual(names.count, board.layout.keys.count)
+        for name in ["Delete", "Search emoji", "Food & Drink", "ABC"] { XCTAssertTrue(names.contains(name), name) }
+    }
+
     func testTheSearchFieldGoesBackToAllEmojiAndLettersCloseThem() throws {
         try touch("back", dx: -60)
-        try press("Search emoji")
+        try touch("search")
         touch(at: CGPoint(x: 100, y: 5))
         XCTAssertNotNil(board.emoji)
-        try press("Letters")
+        try touch("layer")
         XCTAssertNil(board.emoji)
         XCTAssertTrue(views(EmojiView.self).isEmpty)
     }
@@ -309,10 +336,7 @@ final class KeyboardTests: XCTestCase {
         keyboard.textDidChange(nil)
         wait(0.2)
         try touch("back", dx: -60)
-        let delete = try XCTUnwrap(views(UIButton.self).first { $0.accessibilityLabel == "Delete" })
-        delete.sendActions(for: .touchDown)
-        wait(0.7)
-        delete.sendActions(for: .touchUpInside)
+        touch(at: try middle("back"), hold: 0.9)
         let left = field.text.count
         XCTAssertLessThan(left, 11)
         wait(0.3)

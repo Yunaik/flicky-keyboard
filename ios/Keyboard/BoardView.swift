@@ -45,7 +45,26 @@ final class BoardView: UIView {
     private func boardChanged(from old: Board?) {
         guard let board, board != old else { return }
         overlay.board = board
-        if old.map(board.hasSameKeys) != true { keys.board = board }
+        if old.map(board.hasSameKeys) != true {
+            keys.board = board
+        }
+        // The same elements stay while only the colours change, or VoiceOver would lose its place.
+        if board.emoji == nil {
+            accessibilityElements = nil
+        } else if old?.emoji == nil || old?.layout != board.layout || old.map(board.hasSamePlaces) != true {
+            accessibilityElements = zip(board.layout.keys, board.faces).map { element(for: $0, $1, on: board) }
+        }
+        for (key, element) in zip(board.layout.keys, accessibilityElements as? [UIAccessibilityElement] ?? []) {
+            element.accessibilityTraits = key.kind == "emojiGroup" && key.label == board.emoji.map { "\($0.group)" } ? [.button, .selected] : .button
+        }
+    }
+
+    /// Lets VoiceOver name and press a key; it presses in the middle of the frame.
+    private func element(for key: Board.Key, _ face: Board.Face, on board: Board) -> UIAccessibilityElement {
+        let element = UIAccessibilityElement(accessibilityContainer: self)
+        element.accessibilityLabel = face.label
+        element.accessibilityFrameInContainerSpace = board.frame(of: key, width: bounds.width)
+        return element
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent?) {
