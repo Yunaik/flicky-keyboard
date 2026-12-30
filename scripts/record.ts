@@ -15,6 +15,8 @@ const ROOT = join(import.meta.dirname, '..');
 const WORK = mkdtempSync(join(tmpdir(), 'flicky-videos-'));
 const AT_ONCE = 5;
 const LONGEST_SIDE = 390;
+/** The keyboard first asks for the language of a computer that is not in English. */
+const IN_ENGLISH = '--accept-lang=en-US';
 const { chromium } = createRequire(import.meta.url)(playwright);
 
 const start = promisify(execFile);
@@ -30,7 +32,7 @@ async function encode(folder: string, list: string, demo: Demo): Promise<void> {
   await run('-vf', 'fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', join(WORK, `${demo.id}.mp4`));
 }
 
-const browser = await chromium.launch({ executablePath: chrome, headless: true });
+const browser = await chromium.launch({ executablePath: chrome, args: [IN_ENGLISH] });
 const waiting = DEMOS.filter(({ id }) => ids.length === 0 || ids.includes(id));
 const failures: string[] = [];
 mkdirSync(join(ROOT, 'docs/functions'), { recursive: true });

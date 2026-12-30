@@ -119,6 +119,20 @@ test('the page of settings stands above the keys, covers them on a low screen an
   await phone.press('.done');
   await phone.resize(780, 360);
   await phone.until("document.querySelector('#keys').hidden && !document.querySelector('#panel').hidden");
+  // A page that covers the keys takes 58% of a low screen.
+  assert.equal(await phone.evaluate("Math.round(document.querySelector('#panel').getBoundingClientRect().height)"), Math.round(0.58 * 360));
+});
+
+test('a page reports the row that was tapped, with option 0 for one without options', async () => {
+  const reported = await phone.evaluate(`(async () => {
+    const [{ Panel }, { themesPage }, { defaultSettings }, { EN }] = await Promise.all(['/playground/panels', '/entry/src/main/ets/engine/page', '/entry/src/main/ets/engine/settings', '/entry/src/main/ets/engine/texts/en'].map((path) => import(path)));
+    const calls = [];
+    const panel = new Panel(document.createElement('div'), (row, option) => calls.push([row, option]));
+    panel.draw({ page: themesPage(defaultSettings(), 1, false, EN), labels: EN.labels, stripHeight: 48, boardHeight: 200, pageHeight: 0 });
+    for (const button of ['.theme', '.done', '[data-tab]:nth-child(3)']) panel.place.querySelector(button).click();
+    return calls;
+  })()`);
+  assert.deepEqual(reported, [['theme signalBlue', 0], ['done', 0], ['tab', 2]]);
 });
 
 test('the picture of a theme has the colours of its keys, and its letters where it has no keys', async () => {
@@ -184,6 +198,13 @@ test('the emoji scroll on from the last used ones through all groups, and the he
   await heading('Recently used');
   await phone.press('#emoji .emoji');
   assert.equal(await phone.evaluate("document.querySelector('#emoji').scrollTop"), 30);
+});
+
+test('a scroll into the middle of a group of emoji stays there when the heading changes', async () => {
+  await phone.swipe('back', [-40, 0]);
+  const middle = await phone.evaluate<number>("(() => { const grid = document.querySelector('#emoji'); return grid.scrollTop = grid.children[3].offsetTop + 100; })()");
+  await phone.until("document.querySelector('#strip').textContent === 'Food & Drink'");
+  assert.equal(await phone.evaluate("document.querySelector('#emoji').scrollTop"), middle);
 });
 
 test('a jump to a group of emoji ends at its first row on every width', async () => {

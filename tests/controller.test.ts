@@ -3162,3 +3162,30 @@ test('a finger that starts to move up shows its word at once', () => {
   reader.move(1, { x: 100, y: 95 });
   assert.deepEqual(shares, [0]);
 });
+
+test('a sweep stops when the finger is 8 back from its farthest place, and goes on only past that place', () => {
+  const waiting = new Set<() => void>();
+  let sweeps = 0;
+  const reader = new GestureReader((callback) => {
+    waiting.add(callback);
+    return () => { waiting.delete(callback); };
+  }, () => false, ({ type }) => { if (type === 'sweep') sweeps++; });
+  const deletesAt = (x: number): boolean => {
+    reader.move(1, { x, y: 50 });
+    return waiting.size > 0;
+  };
+  reader.down(1, { x: 300, y: 50 }, 0);
+  assert.deepEqual([250, 257, 258, 250, 249].map(deletesAt), [true, true, false, false, true]);
+  assert.equal(sweeps, 0);
+});
+
+test('the keys stay below the settings down to rows of 28 and a page of 180', () => {
+  const sizes: { keys: number; page: number }[] = [];
+  for (let height = 380; height < 560; height += 0.5) {
+    start({ ...defaultSettings(), size: 4 });
+    controller.setScreen({ ...PHONE, height });
+    hold('123');
+    if (view.pageHeight > 0) sizes.push({ keys: view.boardHeight, page: view.pageHeight });
+  }
+  assert.deepEqual(sizes[0], { keys: 4 * 28, page: 180 });
+});

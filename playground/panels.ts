@@ -141,7 +141,7 @@ export class Panel {
   /** Returns whether a page covers the keys; one with a height stands above them. */
   draw({ page, labels, stripHeight, boardHeight, pageHeight }: View): boolean {
     this.place.hidden = page === null;
-    this.place.style.height = `${pageHeight > 0 ? pageHeight : stripHeight + boardHeight}px`;
+    this.place.style.height = `${pageHeight === 0 ? stripHeight + boardHeight : pageHeight}px`;
     const content = JSON.stringify(page);
     if (content !== this.drawn) {
       this.drawn = content;

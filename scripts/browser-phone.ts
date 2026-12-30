@@ -82,7 +82,7 @@ export class BrowserPhone {
 
   static async open(browser: Browser, address: string, demo: Demo, folder: string): Promise<BrowserPhone> {
     const [width, height] = demo.screen ?? PHONE;
-    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, colorScheme: 'light', locale: 'en-US' });
+    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, colorScheme: 'light' });
     const page = await context.newPage();
     const phone = new BrowserPhone(page, await context.newCDPSession(page), demo);
     page.on('filechooser', (chooser) => chooser.setFiles({ name: 'photo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(PICTURE) }));
